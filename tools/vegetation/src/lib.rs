@@ -4,6 +4,7 @@
 
 pub mod manifest;
 pub mod season;
+pub mod shape;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
@@ -23,15 +24,60 @@ impl Guest for Site {
             "pts": points.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>() })).unwrap_or_default()
     }
     fn upgrade(_kind: String, _schema: u32, data: Vec<u8>) -> Vec<u8> { data }
-    fn regen(_ctx: Context, _kind: String, _ty: String, data: Vec<u8>, _lod: u8) -> Output {
+    fn regen(ctx: Context, kind: String, ty: String, data: Vec<u8>, lod: u8) -> Output {
         let pts = points(&data);
+        let mut out = Output { meshes: vec![], materials: vec![], instances: vec![], outline: pts.clone() };
+        if kind != "plant" { return out; }
+        let Some(sp) = species_of(&ty) else { return out };
+        let m = crate::season::month_north(ctx.month, ctx.latitude);
+        let fol = crate::season::foliage(&sp, m);
         let z = bimopen::plugin::host::terrain_heights(&pts);
-        let _ = z;
-        Output { meshes: vec![], materials: vec![], instances: vec![], outline: pts }
+        let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
+        let key = format!("{}#{}", sp.name, lod);
+        let leaf = match fol {
+            crate::season::Foliage::Autumn => (0.75, 0.45, 0.15),
+            crate::season::Foliage::Budding => (0.55, 0.75, 0.35),
+            _ => (0.25, 0.45, 0.18),
+        };
+        let leaf = if crate::season::flowering(&sp, m) { sp.flower.as_ref().map(|f| hex(&f.color)).unwrap_or(leaf) } else { leaf };
+        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), roughness: 0.9, vegetation: false });
+        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, roughness: 0.7, vegetation: true });
+        out.meshes.push(mesh(format!("{key}/trunk"), trunk, "bark"));
+        let bare = fol == crate::season::Foliage::Bare;
+        if !bare { out.meshes.push(mesh(format!("{key}/crown"), crown, "leaf")); }
+        for (i, p) in pts.iter().enumerate() {
+            let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
+            let t = vec![1.0, 0.0, 0.0, p.x as f32, 0.0, 1.0, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz];
+            out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
+            if !bare { out.instances.push(Instance { mesh: format!("{key}/crown"), transform: t, tint: (leaf.0 as f32, leaf.1 as f32, leaf.2 as f32) }); }
+        }
+        out
     }
-    fn symbol(_ctx: Context, _kind: String, _ty: String, data: Vec<u8>, _v: ViewKind, _d: Detail) -> Vec<Polyline> {
-        vec![Polyline { points: points(&data), closed: true, fill: None, weight: 1 }]
+    fn symbol(_ctx: Context, kind: String, ty: String, data: Vec<u8>, v: ViewKind, d: Detail) -> Vec<Polyline> {
+        let pts = points(&data);
+        let det = match d { Detail::Coarse => 0, Detail::Medium => 1, Detail::Fine => 2 };
+        if kind != "plant" { return vec![Polyline { points: pts, closed: true, fill: None, weight: 1 }]; }
+        let Some(sp) = species_of(&ty) else { return vec![] };
+        let lines = match v { ViewKind::Plan | ViewKind::ThreeD => crate::shape::plan_symbol(sp.crown.unwrap_or(1.0) / 2.0, det), _ => crate::shape::side_symbol(&sp, det) };
+        pts.iter().flat_map(|o| lines.iter().map(move |(l, c)| Polyline {
+            points: l.iter().map(|&(x, y)| match v { ViewKind::Plan | ViewKind::ThreeD => Point2 { x: o.x + x, y: o.y + y }, _ => Point2 { x: x, y } }).collect(),
+            closed: *c, fill: None, weight: 1 })).collect()
     }
+}
+
+fn species_of(ty: &str) -> Option<crate::season::Species> {
+    let v: serde_json::Value = serde_json::from_str(ty).ok()?;
+    let n = v["species"].as_str()?;
+    crate::season::species().into_iter().find(|s| s.name == n)
+}
+
+fn hex(c: &str) -> (f64, f64, f64) {
+    let n = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0x406030);
+    (((n >> 16) & 255) as f64 / 255.0, ((n >> 8) & 255) as f64 / 255.0, (n & 255) as f64 / 255.0)
+}
+
+fn mesh(key: String, m: crate::shape::Mesh, material: &str) -> Mesh {
+    Mesh { key, positions: m.pos, normals: m.nrm, uvs: m.uv, sway: m.sway, indices: m.idx, material: material.into() }
 }
 
 fn points(data: &[u8]) -> Vec<Point2> {
