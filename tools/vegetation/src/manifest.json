@@ -1,0 +1,6 @@
+{"id":"vegetation","api":"0.1","kinds":[
+ {"id":"plant","placement":"point"},{"id":"lawn","placement":"sketch-region"},
+ {"id":"hedge","placement":"path"},{"id":"road","placement":"path"},{"id":"path","placement":"path"},
+ {"id":"parking","placement":"path"},{"id":"parking-area","placement":"sketch-region"},
+ {"id":"grading","placement":"sketch-region"}],
+ "commands":[{"id":"site.plant","kind":"plant","tab":"massing-site"},{"id":"site.lawn","kind":"lawn","tab":"massing-site"}]}
