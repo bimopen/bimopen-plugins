@@ -12,13 +12,17 @@ pub fn section(kind: &str, ty: &serde_json::Value) -> Vec<Band> {
     let f = |k: &str, d: f64| ty[k].as_f64().unwrap_or(d);
     match kind {
         "hedge" => { let w = f("width", 0.6); vec![Band { a: -w / 2.0, b: w / 2.0, h: f("height", 1.5), mat: "hedge" }] }
+        // Carriageway | verge | kerb | sidewalk, on both sides.
         "road" => {
-            let (w, s) = (f("width", 6.0) / 2.0, f("sidewalk", 1.5));
-            vec![
-                Band { a: -w - s, b: -w, h: 0.15, mat: "sidewalk" },
-                Band { a: -w, b: w, h: 0.02, mat: "asphalt" },
-                Band { a: w, b: w + s, h: 0.15, mat: "sidewalk" },
-            ]
+            let (w, v, k, s) = (f("width", 6.0) / 2.0, f("verge", 1.0), f("kerb", 0.15), f("sidewalk", 1.5));
+            let mut out = vec![Band { a: -w, b: w, h: 0.02, mat: "asphalt" }];
+            for sg in [-1.0, 1.0] {
+                let span = |a: f64, b: f64| if sg > 0.0 { (a, b) } else { (-b, -a) };
+                let (a, b) = span(w, w + v); out.push(Band { a, b, h: 0.05, mat: "verge" });
+                let (a, b) = span(w + v, w + v + k); out.push(Band { a, b, h: 0.18, mat: "kerb" });
+                let (a, b) = span(w + v + k, w + v + k + s); out.push(Band { a, b, h: 0.15, mat: "sidewalk" });
+            }
+            out
         }
         "path" => { let w = f("width", 1.2) / 2.0; vec![Band { a: -w, b: w, h: 0.03, mat: "gravel" }] }
         "parking" => { let d = f("depth", 5.0); vec![Band { a: 0.0, b: d, h: 0.02, mat: "asphalt" }] }
@@ -48,6 +52,42 @@ pub fn sweep(line: &[(f64, f64)], z: &[f64], band: &Band) -> Mesh {
         push_quad(&mut m, [at(p, band.b, z0), at(p, band.b, z0 + band.h), at(q, band.b, z1 + band.h), at(q, band.b, z1)], [nx as f32, ny as f32, 0.0]);
     }
     m
+}
+
+/// The offset of the sidewalk's middle from the axis (lamps and trees stand there).
+pub fn sidewalk_mid(ty: &serde_json::Value) -> f64 {
+    let f = |k: &str, d: f64| ty[k].as_f64().unwrap_or(d);
+    f("width", 6.0) / 2.0 + f("verge", 1.0) + f("kerb", 0.15) + f("sidewalk", 1.5) / 2.0
+}
+
+/// `line` cut where it first enters one of `regions` (an access road ends at the parking boundary).
+pub fn clip_at(line: &[(f64, f64)], regions: &[Vec<(f64, f64)>]) -> Vec<(f64, f64)> {
+    let mut out = vec![];
+    for i in 0..line.len() {
+        if regions.iter().any(|r| crate::lawn::inside(line[i], r)) {
+            if let Some(&p) = out.last() {
+                if let Some(x) = regions.iter().filter_map(|r| first_hit(p, line[i], r)).min_by(|a, b| d2(p, *a).total_cmp(&d2(p, *b))) { out.push(x); }
+            }
+            return out;
+        }
+        out.push(line[i]);
+    }
+    out
+}
+
+fn d2(a: (f64, f64), b: (f64, f64)) -> f64 { (a.0 - b.0).powi(2) + (a.1 - b.1).powi(2) }
+
+fn first_hit(p: (f64, f64), q: (f64, f64), r: &[(f64, f64)]) -> Option<(f64, f64)> {
+    let mut best: Option<f64> = None;
+    for i in 0..r.len() {
+        let (a, b) = (r[i], r[(i + 1) % r.len()]);
+        let den = (q.0 - p.0) * (b.1 - a.1) - (q.1 - p.1) * (b.0 - a.0);
+        if den.abs() < 1e-12 { continue }
+        let t = ((a.0 - p.0) * (b.1 - a.1) - (a.1 - p.1) * (b.0 - a.0)) / den;
+        let u = ((a.0 - p.0) * (q.1 - p.1) - (a.1 - p.1) * (q.0 - p.0)) / den;
+        if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u) { best = Some(best.map_or(t, |b: f64| b.min(t))); }
+    }
+    best.map(|t| (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t))
 }
 
 /// Points every `step` along `line` with the line's normal there.
@@ -113,7 +153,9 @@ mod tests {
     #[test]
     fn road_has_sidewalks_and_lights() {
         let ty = serde_json::json!({});
-        assert_eq!(section("road", &ty).len(), 3);
+        assert_eq!(section("road", &ty).len(), 7);
+        let park = vec![(20.0, -10.0), (40.0, -10.0), (40.0, 10.0), (20.0, 10.0)];
+        assert_eq!(clip_at(&[(0.0, 0.0), (30.0, 0.0)], &[park]), vec![(0.0, 0.0), (20.0, 0.0)]);
         assert_eq!(every(&[(0.0, 0.0), (100.0, 0.0)], 25.0).len(), 4);
         let m = sweep(&[(0.0, 0.0), (10.0, 0.0)], &[0.0, 1.0], &section("hedge", &ty)[0]);
         assert_eq!(m.idx.len(), 18);

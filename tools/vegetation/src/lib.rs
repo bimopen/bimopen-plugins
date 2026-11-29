@@ -77,7 +77,11 @@ impl Guest for Site {
         if kind == "lawn" { return vec![Polyline { points: pts, closed: true, fill: (det > 0).then_some((0.55, 0.75, 0.45)), weight: 1 }]; }
         if kind != "plant" {
             let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
-            let line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+            let mut line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+            if kind == "road" {
+                let parks: Vec<Vec<(f64, f64)>> = bimopen::plugin::host::regions("parking-area").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect();
+                if !parks.is_empty() { line = crate::linear::clip_at(&line, &parks); }
+            }
             let mut lines = match kind.as_str() {
                 "parking-area" => { let mut v = vec![(line.clone(), true)]; v.extend(crate::linear::area_stalls(&line, 2.5, 5.0).into_iter().map(|l| (l, false))); v }
                 "grading" => vec![(line.clone(), true)],
@@ -100,12 +104,18 @@ impl Guest for Site {
 }
 
 fn color(mat: &str) -> (f32, f32, f32, f32) {
-    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
+    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
 }
 
 fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut out: Output) -> Output {
     let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
-    let line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+    let mut line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+    // An access road ends at the parking boundary.
+    let parks: Vec<Vec<(f64, f64)>> = if kind == "road" { bimopen::plugin::host::regions("parking-area").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect() } else { vec![] };
+    let clipped = !parks.is_empty() && crate::linear::clip_at(&line, &parks).len() != line.len() || parks.iter().any(|r| line.last().is_some_and(|&p| crate::lawn::inside(p, r)));
+    if !parks.is_empty() { line = crate::linear::clip_at(&line, &parks); }
+    let pts: Vec<Point2> = line.iter().map(|&(x, y)| Point2 { x, y }).collect();
+    let pts = &pts[..];
     let z: Vec<f64> = bimopen::plugin::host::terrain_heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
     let key = format!("{kind}#{:x}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
     let id = vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
@@ -126,15 +136,52 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         out.meshes.push(mesh(k.clone(), crate::linear::sweep(&line, &z, &b), b.mat));
         out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
     }
+    // The sidewalk stops with a kerb across its end where the road meets the parking.
+    if kind == "road" && clipped && line.len() >= 2 {
+        let (p, q) = (line[line.len() - 2], line[line.len() - 1]);
+        let l = ((q.0 - p.0).powi(2) + (q.1 - p.1).powi(2)).sqrt().max(1e-9);
+        let (dx, dy) = ((q.0 - p.0) / l, (q.1 - p.1) / l);
+        let f = |k: &str, d: f64| tyv[k].as_f64().unwrap_or(d);
+        let (inner, outer) = (f("width", 6.0) / 2.0 + f("verge", 1.0), crate::linear::sidewalk_mid(&tyv) + f("sidewalk", 1.5) / 2.0);
+        let zq = z.last().copied().unwrap_or(0.0);
+        for sg in [-1.0, 1.0] {
+            let at = |o: f64| (q.0 - dy * o * sg, q.1 + dx * o * sg);
+            let end = [at(inner), at(outer)];
+            let b = crate::linear::Band { a: -0.075, b: 0.075, h: 0.18, mat: "kerb" };
+            let k = format!("{key}/end{sg}");
+            out.meshes.push(mesh(k.clone(), crate::linear::sweep(&end, &[zq, zq], &b), "kerb"));
+            out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
+        }
+    }
+    // Lamps and trees on the sidewalk, alternating, on both sides.
     if kind == "road" && lod < 2 {
         let (seg, _) = crate::shape::segments(lod);
         let pole = crate::shape::lathe(&|_| 0.06, 0.0, 6.0, seg.min(8), 1, false);
         out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, roughness: 0.4, vegetation: false });
         out.meshes.push(mesh("road-light".into(), pole, "pole"));
-        let off = tyv["width"].as_f64().unwrap_or(6.0) / 2.0 + 0.5;
-        for (p, n) in crate::linear::every(&line, tyv["light_spacing"].as_f64().unwrap_or(25.0)) {
-            let (x, y) = (p.0 + n.0 * off, p.1 + n.1 * off);
-            out.instances.push(Instance { mesh: "road-light".into(), transform: vec![1.0, 0.0, 0.0, x as f32, 0.0, 1.0, 0.0, y as f32, 0.0, 0.0, 1.0, 0.15], tint: (1.0, 1.0, 1.0) });
+        let tree = crate::season::species().into_iter().find(|s| s.name == "Small-leaved lime");
+        let mid = crate::linear::sidewalk_mid(&tyv);
+        let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
+        for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate() {
+            for sg in [-1.0, 1.0] {
+                let (x, y) = (p.0 + n.0 * mid * sg, p.1 + n.1 * mid * sg);
+                let t = vec![1.0, 0.0, 0.0, x as f32, 0.0, 1.0, 0.0, y as f32, 0.0, 0.0, 1.0, 0.15];
+                if i % 2 == 0 {
+                    out.instances.push(Instance { mesh: "road-light".into(), transform: t, tint: (1.0, 1.0, 1.0) });
+                } else if let Some(sp) = &tree {
+                    let mut sp = sp.clone();
+                    (sp.height, sp.crown) = (Some(8.0), Some(4.0));
+                    let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
+                    if !out.meshes.iter().any(|m| m.key == "street-tree/trunk") {
+                        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, roughness: 0.7, vegetation: true });
+                        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, roughness: 0.9, vegetation: false });
+                        out.meshes.push(mesh("street-tree/trunk".into(), trunk, "bark"));
+                        out.meshes.push(mesh("street-tree/crown".into(), crown, "leaf"));
+                    }
+                    out.instances.push(Instance { mesh: "street-tree/trunk".into(), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
+                    out.instances.push(Instance { mesh: "street-tree/crown".into(), transform: t, tint: (0.25, 0.45, 0.18) });
+                }
+            }
         }
     }
     out
