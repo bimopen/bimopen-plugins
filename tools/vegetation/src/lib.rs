@@ -6,6 +6,7 @@ pub mod manifest;
 pub mod season;
 pub mod shape;
 pub mod lawn;
+pub mod linear;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
@@ -44,7 +45,7 @@ impl Guest for Site {
             }
             return out;
         }
-        if kind != "plant" { return out; }
+        if kind != "plant" { return linear_regen(&kind, &ty, &data, &pts, lod, out); }
         let Some(sp) = species_of(&ty) else { return out };
         let m = crate::season::month_north(ctx.month, ctx.latitude);
         let fol = crate::season::foliage(&sp, m);
@@ -74,13 +75,69 @@ impl Guest for Site {
         let pts = points(&data);
         let det = match d { Detail::Coarse => 0, Detail::Medium => 1, Detail::Fine => 2 };
         if kind == "lawn" { return vec![Polyline { points: pts, closed: true, fill: (det > 0).then_some((0.55, 0.75, 0.45)), weight: 1 }]; }
-        if kind != "plant" { return vec![Polyline { points: pts, closed: false, fill: None, weight: 2 }]; }
+        if kind != "plant" {
+            let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
+            let line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+            let mut lines = match kind.as_str() {
+                "parking-area" => { let mut v = vec![(line.clone(), true)]; v.extend(crate::linear::area_stalls(&line, 2.5, 5.0).into_iter().map(|l| (l, false))); v }
+                "grading" => vec![(line.clone(), true)],
+                k => crate::linear::plan(k, &tyv, &line),
+            };
+            if !matches!(v, ViewKind::Plan | ViewKind::ThreeD) {
+                // Side views: the cross-section's top at each point (height above the line).
+                let h = crate::linear::section(&kind, &tyv).iter().map(|b| b.h).fold(0.0, f64::max);
+                lines = vec![(vec![(-0.5, 0.0), (-0.5, h), (0.5, h), (0.5, 0.0)], false)];
+                return pts.first().map(|_| lines.iter().map(|(l, c)| Polyline { points: l.iter().map(|&(x, y)| Point2 { x, y }).collect(), closed: *c, fill: None, weight: 1 }).collect()).unwrap_or_default();
+            }
+            return lines.into_iter().map(|(l, c)| Polyline { points: l.into_iter().map(|(x, y)| Point2 { x, y }).collect(), closed: c, fill: None, weight: 1 }).collect();
+        }
         let Some(sp) = species_of(&ty) else { return vec![] };
         let lines = match v { ViewKind::Plan | ViewKind::ThreeD => crate::shape::plan_symbol(sp.crown.unwrap_or(1.0) / 2.0, det), _ => crate::shape::side_symbol(&sp, det) };
         pts.iter().flat_map(|o| lines.iter().map(move |(l, c)| Polyline {
             points: l.iter().map(|&(x, y)| match v { ViewKind::Plan | ViewKind::ThreeD => Point2 { x: o.x + x, y: o.y + y }, _ => Point2 { x: x, y } }).collect(),
             closed: *c, fill: None, weight: 1 })).collect()
     }
+}
+
+fn color(mat: &str) -> (f32, f32, f32, f32) {
+    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
+}
+
+fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut out: Output) -> Output {
+    let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
+    let line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+    let z: Vec<f64> = bimopen::plugin::host::terrain_heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
+    let key = format!("{kind}#{:x}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
+    let id = vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+    let mut bands = crate::linear::section(kind, &tyv);
+    if matches!(kind, "parking-area" | "grading") {
+        let surf = crate::lawn::surface(&line);
+        let zz = tyv["elevation"].as_f64().unwrap_or(z.first().copied().unwrap_or(0.0)) as f32;
+        let m = if kind == "grading" { "gravel" } else { "asphalt" };
+        out.materials.push(Material { id: m.into(), base_color: color(m), texture: None, roughness: 0.9, vegetation: false });
+        out.meshes.push(mesh(key.clone(), surf, m));
+        let mut t = id.clone(); t[11] = zz + 0.02;
+        out.instances.push(Instance { mesh: key, transform: t, tint: (1.0, 1.0, 1.0) });
+        return out;
+    }
+    for (i, b) in bands.drain(..).enumerate() {
+        let k = format!("{key}/{i}");
+        out.materials.push(Material { id: b.mat.into(), base_color: color(b.mat), texture: None, roughness: 0.9, vegetation: b.mat == "hedge" });
+        out.meshes.push(mesh(k.clone(), crate::linear::sweep(&line, &z, &b), b.mat));
+        out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
+    }
+    if kind == "road" && lod < 2 {
+        let (seg, _) = crate::shape::segments(lod);
+        let pole = crate::shape::lathe(&|_| 0.06, 0.0, 6.0, seg.min(8), 1, false);
+        out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, roughness: 0.4, vegetation: false });
+        out.meshes.push(mesh("road-light".into(), pole, "pole"));
+        let off = tyv["width"].as_f64().unwrap_or(6.0) / 2.0 + 0.5;
+        for (p, n) in crate::linear::every(&line, tyv["light_spacing"].as_f64().unwrap_or(25.0)) {
+            let (x, y) = (p.0 + n.0 * off, p.1 + n.1 * off);
+            out.instances.push(Instance { mesh: "road-light".into(), transform: vec![1.0, 0.0, 0.0, x as f32, 0.0, 1.0, 0.0, y as f32, 0.0, 0.0, 1.0, 0.15], tint: (1.0, 1.0, 1.0) });
+        }
+    }
+    out
 }
 
 fn species_of(ty: &str) -> Option<crate::season::Species> {
