@@ -86,7 +86,12 @@ impl Guest for Site {
 fn species_of(ty: &str) -> Option<crate::season::Species> {
     let v: serde_json::Value = serde_json::from_str(ty).ok()?;
     let n = v["species"].as_str()?;
-    crate::season::species().into_iter().find(|s| s.name == n)
+    let mut s = crate::season::species().into_iter().find(|s| s.name == n)?;
+    if let Some(h) = v["height"].as_f64() { s.height = Some(h); }
+    if let Some(c) = v["crown"].as_f64() { s.crown = Some(c); }
+    if let Some(h) = v["habit"].as_str() { s.habit = h.into(); }
+    if let Some(h) = v["leaf_habit"].as_str() { s.leaf_habit = h.into(); }
+    Some(s)
 }
 
 fn hex(c: &str) -> (f64, f64, f64) {
