@@ -85,6 +85,26 @@ impl Guest for Site {
             let mut lines = match kind.as_str() {
                 "parking-area" => { let mut v = vec![(line.clone(), true)]; v.extend(crate::linear::area_stalls(&line, 2.5, 5.0).into_iter().map(|l| (l, false))); v }
                 "grading" => vec![(line.clone(), true)],
+                "road" => {
+                    // Band edges, side ones cut at junctions as in 3D.
+                    let others: Vec<Vec<(f64, f64)>> = bimopen::plugin::host::regions("road").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).filter(|o: &Vec<(f64, f64)>| *o != line).collect();
+                    let half = crate::linear::carriage(&tyv);
+                    let rr = tyv["verge"].as_f64().unwrap_or(1.0) + tyv["kerb"].as_f64().unwrap_or(0.15) + tyv["sidewalk"].as_f64().unwrap_or(1.5);
+                    let js = crate::linear::junctions(&line, &others, half);
+                    let total = crate::linear::stations(&line).last().copied().unwrap_or(0.0);
+                    let on = |p: (f64, f64)| others.iter().any(|o| o.windows(2).any(|w| dist_seg(p, w[0], w[1]) <= half + 0.01));
+                    let (s0, s1) = (if line.first().is_some_and(|&p| on(p)) { half + rr } else { 0.0 }, if line.last().is_some_and(|&p| on(p)) { half + rr } else { 0.0 });
+                    let mut v = vec![];
+                    for b in crate::linear::section("road", &tyv) {
+                        for o in [b.a, b.b] {
+                            if crate::linear::is_side(&b) {
+                                let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
+                                for (a, c) in crate::linear::kept(total, &js, side, half + rr, s0, s1) { v.push((crate::linear::plan_offset(&crate::linear::sub(&line, a, c), o), false)); }
+                            } else { v.push((crate::linear::plan_offset(&line, o), false)); }
+                        }
+                    }
+                    v
+                }
                 k => crate::linear::plan(k, &tyv, &line),
             };
             if !matches!(v, ViewKind::Plan | ViewKind::ThreeD) {
@@ -104,7 +124,7 @@ impl Guest for Site {
 }
 
 fn color(mat: &str) -> (f32, f32, f32, f32) {
-    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
+    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
 }
 
 fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut out: Output) -> Output {
@@ -130,11 +150,49 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         out.instances.push(Instance { mesh: key, transform: t, tint: (1.0, 1.0, 1.0) });
         return out;
     }
+    // Junctions: the joining road cuts the other's side bands; kerbs turn in at the corners.
+    let f = |k: &str, d: f64| tyv[k].as_f64().unwrap_or(d);
+    let rr = f("verge", 1.0) + f("kerb", 0.15) + f("sidewalk", 1.5);
+    let half = crate::linear::carriage(&tyv);
+    let others: Vec<Vec<(f64, f64)>> = if kind == "road" { bimopen::plugin::host::regions("road").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).filter(|o: &Vec<(f64, f64)>| *o != line).collect() } else { vec![] };
+    let js = crate::linear::junctions(&line, &others, half);
+    let total = crate::linear::stations(&line).last().copied().unwrap_or(0.0);
+    // This road's ends lying on another road: its side bands stop short of it, by its half width and the corner.
+    let on_other = |p: (f64, f64)| others.iter().any(|o| !crate::linear::junctions(o, &[vec![p, (p.0 + 1e-3, p.1)]], half).is_empty() || o.windows(2).any(|w| dist_seg(p, w[0], w[1]) <= half + 0.01));
+    let start_on = line.first().is_some_and(|&p| on_other(p));
+    let end_on = line.last().is_some_and(|&p| on_other(p));
+    let trim = half + rr;
     for (i, b) in bands.drain(..).enumerate() {
-        let k = format!("{key}/{i}");
         out.materials.push(Material { id: b.mat.into(), base_color: color(b.mat), texture: None, roughness: 0.9, vegetation: b.mat == "hedge" });
-        out.meshes.push(mesh(k.clone(), crate::linear::sweep(&line, &z, &b), b.mat));
-        out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
+        let parts: Vec<Vec<(f64, f64)>> = if kind == "road" && crate::linear::is_side(&b) {
+            let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
+            crate::linear::kept(total, &js, side, half + rr, if start_on { trim } else { 0.0 }, if end_on { trim } else { 0.0 }).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect()
+        } else { vec![line.clone()] };
+        for (j, part) in parts.iter().enumerate() {
+            let k = format!("{key}/{i}/{j}");
+            let pz: Vec<f64> = bimopen::plugin::host::terrain_heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0)).collect();
+            out.meshes.push(mesh(k.clone(), crate::linear::sweep(part, &pz, &b), b.mat));
+            out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
+        }
+    }
+    // Corner kerbs at this road's ends that join another road.
+    if kind == "road" && line.len() >= 2 {
+        let oj = half + f("verge", 1.0);
+        for (on, j, nxt) in [(start_on, line[0], line[1]), (end_on, line[line.len() - 1], line[line.len() - 2])] {
+            if !on { continue }
+            let l = ((nxt.0 - j.0).powi(2) + (nxt.1 - j.1).powi(2)).sqrt().max(1e-9);
+            let e = ((nxt.0 - j.0) / l, (nxt.1 - j.1) / l);
+            let n = (-e.1, e.0);
+            for sg in [-1.0f64, 1.0] {
+                let c = (j.0 + e.0 * (oj + rr) + n.0 * sg * (oj + rr), j.1 + e.1 * (oj + rr) + n.1 * sg * (oj + rr));
+                let arc = crate::linear::corner(c, (-e.0, -e.1), (-n.0 * sg, -n.1 * sg), rr);
+                let kb = crate::linear::Band { a: -0.075, b: 0.075, h: 0.18, mat: "kerb" };
+                let az = vec![z.first().copied().unwrap_or(0.0); arc.len()];
+                let k = format!("{key}/corner{}{sg}", if j == line[0] { 0 } else { 1 });
+                out.meshes.push(mesh(k.clone(), crate::linear::sweep(&arc, &az, &kb), "kerb"));
+                out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
+            }
+        }
     }
     // The sidewalk stops with a kerb across its end where the road meets the parking.
     if kind == "road" && clipped && line.len() >= 2 {
@@ -185,6 +243,12 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         }
     }
     out
+}
+
+fn dist_seg(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+    ((p.0 - a.0 - dx * t).powi(2) + (p.1 - a.1 - dy * t).powi(2)).sqrt()
 }
 
 fn species_of(ty: &str) -> Option<crate::season::Species> {

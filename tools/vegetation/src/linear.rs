@@ -13,11 +13,15 @@ pub fn section(kind: &str, ty: &serde_json::Value) -> Vec<Band> {
     match kind {
         "hedge" => { let w = f("width", 0.6); vec![Band { a: -w / 2.0, b: w / 2.0, h: f("height", 1.5), mat: "hedge" }] }
         // Carriageway | verge | kerb | sidewalk, on both sides.
+        // Carriageway | parking bay | verge | kerb | sidewalk, on both sides.
         "road" => {
             let (w, v, k, s) = (f("width", 6.0) / 2.0, f("verge", 1.0), f("kerb", 0.15), f("sidewalk", 1.5));
+            let bay = f("parking_bay", 0.0);
             let mut out = vec![Band { a: -w, b: w, h: 0.02, mat: "asphalt" }];
             for sg in [-1.0, 1.0] {
                 let span = |a: f64, b: f64| if sg > 0.0 { (a, b) } else { (-b, -a) };
+                if bay > 0.0 { let (a, b) = span(w, w + bay); out.push(Band { a, b, h: 0.02, mat: "bay" }); }
+                let w = w + bay;
                 let (a, b) = span(w, w + v); out.push(Band { a, b, h: 0.05, mat: "verge" });
                 let (a, b) = span(w + v, w + v + k); out.push(Band { a, b, h: 0.18, mat: "kerb" });
                 let (a, b) = span(w + v + k, w + v + k + s); out.push(Band { a, b, h: 0.15, mat: "sidewalk" });
@@ -57,7 +61,101 @@ pub fn sweep(line: &[(f64, f64)], z: &[f64], band: &Band) -> Mesh {
 /// The offset of the sidewalk's middle from the axis (lamps and trees stand there).
 pub fn sidewalk_mid(ty: &serde_json::Value) -> f64 {
     let f = |k: &str, d: f64| ty[k].as_f64().unwrap_or(d);
-    f("width", 6.0) / 2.0 + f("verge", 1.0) + f("kerb", 0.15) + f("sidewalk", 1.5) / 2.0
+    carriage(ty) + f("verge", 1.0) + f("kerb", 0.15) + f("sidewalk", 1.5) / 2.0
+}
+
+/// Half the paved width: carriageway and parking bay.
+pub fn carriage(ty: &serde_json::Value) -> f64 {
+    ty["width"].as_f64().unwrap_or(6.0) / 2.0 + ty["parking_bay"].as_f64().unwrap_or(0.0)
+}
+
+/// A side band (verge, kerb, sidewalk): cut by junctions.
+pub fn is_side(b: &Band) -> bool { matches!(b.mat, "verge" | "kerb" | "sidewalk") }
+
+/// Length along `line` of each vertex.
+pub fn stations(line: &[(f64, f64)]) -> Vec<f64> {
+    let mut s = vec![0.0];
+    for i in 1..line.len() { let d = d2(line[i - 1], line[i]).sqrt(); s.push(s[i - 1] + d); }
+    s
+}
+
+/// The part of `line` between lengths `a` and `b`.
+pub fn sub(line: &[(f64, f64)], a: f64, b: f64) -> Vec<(f64, f64)> {
+    let st = stations(line);
+    let at = |x: f64| {
+        let i = st.iter().position(|&v| v >= x).unwrap_or(st.len() - 1).max(1);
+        let t = ((x - st[i - 1]) / (st[i] - st[i - 1]).max(1e-9)).clamp(0.0, 1.0);
+        (line[i - 1].0 + (line[i].0 - line[i - 1].0) * t, line[i - 1].1 + (line[i].1 - line[i - 1].1) * t)
+    };
+    let mut out = vec![at(a)];
+    out.extend(line.iter().zip(&st).filter(|(_, s)| **s > a && **s < b).map(|(p, _)| *p));
+    out.push(at(b));
+    out
+}
+
+/// A junction on this road: where another road's axis meets it, its length along this line and
+/// on which side (+1 left, -1 right, 0 both: a crossing).
+pub struct Junction { pub s: f64, pub side: f64 }
+
+/// Junctions of `line` with `others`: crossings, and other roads ending on this one (T).
+pub fn junctions(line: &[(f64, f64)], others: &[Vec<(f64, f64)>], half: f64) -> Vec<Junction> {
+    let st = stations(line);
+    let mut out = vec![];
+    for o in others {
+        if o.as_slice() == line { continue }
+        for i in 0..line.len().saturating_sub(1) {
+            let (p, q) = (line[i], line[i + 1]);
+            let l = d2(p, q).sqrt().max(1e-9);
+            let (dx, dy) = ((q.0 - p.0) / l, (q.1 - p.1) / l);
+            for j in 0..o.len().saturating_sub(1) {
+                if let Some(x) = seg_hit(p, q, o[j], o[j + 1]) {
+                    out.push(Junction { s: st[i] + d2(p, x).sqrt(), side: 0.0 });
+                }
+            }
+            // An end of the other road within the carriageway: a T on its side.
+            for e in [o[0], o[o.len() - 1]] {
+                let (ex, ey) = (e.0 - p.0, e.1 - p.1);
+                let along = ex * dx + ey * dy;
+                let off = -ex * dy + ey * dx;
+                if (0.0..=l).contains(&along) && off.abs() <= half + 0.01 {
+                    let far = if e == o[0] { o[1] } else { o[o.len() - 2] };
+                    let side = if -(far.0 - p.0) * dy + (far.1 - p.1) * dx > 0.0 { 1.0 } else { -1.0 };
+                    out.push(Junction { s: st[i] + along, side });
+                }
+            }
+        }
+    }
+    out.sort_by(|a, b| a.s.total_cmp(&b.s));
+    out
+}
+
+fn seg_hit(p: (f64, f64), q: (f64, f64), a: (f64, f64), b: (f64, f64)) -> Option<(f64, f64)> {
+    let den = (q.0 - p.0) * (b.1 - a.1) - (q.1 - p.1) * (b.0 - a.0);
+    if den.abs() < 1e-12 { return None }
+    let t = ((a.0 - p.0) * (b.1 - a.1) - (a.1 - p.1) * (b.0 - a.0)) / den;
+    let u = ((a.0 - p.0) * (q.1 - p.1) - (a.1 - p.1) * (q.0 - p.0)) / den;
+    (t > 1e-6 && t < 1.0 - 1e-6 && u > 1e-6 && u < 1.0 - 1e-6).then(|| (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t))
+}
+
+/// The intervals of length where a side band on `side` (+1/-1) stays, `gap` cut each side of every junction.
+pub fn kept(total: f64, js: &[Junction], side: f64, gap: f64, start: f64, end: f64) -> Vec<(f64, f64)> {
+    let mut out = vec![];
+    let mut a = start;
+    for j in js.iter().filter(|j| j.side == 0.0 || j.side == side) {
+        if j.s - gap > a { out.push((a, j.s - gap)); }
+        a = a.max(j.s + gap);
+    }
+    if total - end > a { out.push((a, total - end)); }
+    out
+}
+
+/// A quarter-turn kerb at a corner: the arc of radius `r` about `c` from direction `u` to `v`.
+pub fn corner(c: (f64, f64), u: (f64, f64), v: (f64, f64), r: f64) -> Vec<(f64, f64)> {
+    (0..=8).map(|k| {
+        let t = k as f64 / 8.0 * std::f64::consts::FRAC_PI_2;
+        let (cs, sn) = (t.cos(), t.sin());
+        (c.0 + (u.0 * cs + v.0 * sn) * r, c.1 + (u.1 * cs + v.1 * sn) * r)
+    }).collect()
 }
 
 /// `line` cut where it first enters one of `regions` (an access road ends at the parking boundary).
@@ -121,6 +219,9 @@ pub fn plan(kind: &str, ty: &serde_json::Value, line: &[(f64, f64)]) -> Vec<(Vec
     out
 }
 
+/// `line` offset by `o` (left positive), for plan lines.
+pub fn plan_offset(line: &[(f64, f64)], o: f64) -> Vec<(f64, f64)> { offset(line, o) }
+
 fn offset(line: &[(f64, f64)], o: f64) -> Vec<(f64, f64)> {
     (0..line.len()).map(|i| {
         let (a, b) = (line[i.saturating_sub(1)], line[(i + 1).min(line.len() - 1)]);
@@ -154,6 +255,12 @@ mod tests {
     fn road_has_sidewalks_and_lights() {
         let ty = serde_json::json!({});
         assert_eq!(section("road", &ty).len(), 7);
+        assert_eq!(section("road", &serde_json::json!({"parking_bay": 2.5})).len(), 9);
+        // A T junction: the side road ends on the main road's axis, on its left.
+        let js = junctions(&[(0.0, 0.0), (100.0, 0.0)], &[vec![(50.0, 0.0), (50.0, 40.0)]], 3.0);
+        assert_eq!((js.len(), js[0].s, js[0].side), (1, 50.0, 1.0));
+        assert_eq!(kept(100.0, &js, 1.0, 5.0, 0.0, 0.0), vec![(0.0, 45.0), (55.0, 100.0)]);
+        assert_eq!(kept(100.0, &js, -1.0, 5.0, 0.0, 0.0), vec![(0.0, 100.0)]);
         let park = vec![(20.0, -10.0), (40.0, -10.0), (40.0, 10.0), (20.0, 10.0)];
         assert_eq!(clip_at(&[(0.0, 0.0), (30.0, 0.0)], &[park]), vec![(0.0, 0.0), (20.0, 0.0)]);
         assert_eq!(every(&[(0.0, 0.0), (100.0, 0.0)], 25.0).len(), 4);
