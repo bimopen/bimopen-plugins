@@ -64,6 +64,19 @@ pub fn sidewalk_mid(ty: &serde_json::Value) -> f64 {
     carriage(ty) + f("verge", 1.0) + f("kerb", 0.15) + f("sidewalk", 1.5) / 2.0
 }
 
+/// The kerb's outer edge from the axis: lamps and trees are set off from it.
+pub fn kerb_outer(ty: &serde_json::Value) -> f64 {
+    carriage(ty) + ty["verge"].as_f64().unwrap_or(1.0) + ty["kerb"].as_f64().unwrap_or(0.15)
+}
+
+/// The tree pit's outline about its centre (Square or Round, `tree_pit_size` across).
+pub fn pit(ty: &serde_json::Value) -> Vec<(f64, f64)> {
+    let r = ty["tree_pit_size"].as_f64().unwrap_or(1.2) / 2.0;
+    if ty["tree_pit"].as_str() == Some("Round") {
+        (0..24).map(|k| { let a = k as f64 / 24.0 * std::f64::consts::TAU; (r * a.cos(), r * a.sin()) }).collect()
+    } else { vec![(-r, -r), (r, -r), (r, r), (-r, r)] }
+}
+
 /// Half the paved width: carriageway and parking bay.
 pub fn carriage(ty: &serde_json::Value) -> f64 {
     ty["width"].as_f64().unwrap_or(6.0) / 2.0 + ty["parking_bay"].as_f64().unwrap_or(0.0)
@@ -256,6 +269,8 @@ mod tests {
         let ty = serde_json::json!({});
         assert_eq!(section("road", &ty).len(), 7);
         assert_eq!(section("road", &serde_json::json!({"parking_bay": 2.5})).len(), 9);
+        assert_eq!(pit(&serde_json::json!({"tree_pit": "Round"})).len(), 24);
+        assert_eq!(pit(&serde_json::json!({"tree_pit_size": 1.0}))[2], (0.5, 0.5));
         // A T junction: the side road ends on the main road's axis, on its left.
         let js = junctions(&[(0.0, 0.0), (100.0, 0.0)], &[vec![(50.0, 0.0), (50.0, 40.0)]], 3.0);
         assert_eq!((js.len(), js[0].s, js[0].side), (1, 50.0, 1.0));

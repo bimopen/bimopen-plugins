@@ -103,6 +103,19 @@ impl Guest for Site {
                             } else { v.push((crate::linear::plan_offset(&line, o), false)); }
                         }
                     }
+                    // Lamps (small circles) and tree pits, as in 3D.
+                    let kerb_out = crate::linear::kerb_outer(&tyv);
+                    let (lamp_o, tree_o) = (kerb_out + tyv["lamp_offset"].as_f64().unwrap_or(0.5), kerb_out + tyv["tree_offset"].as_f64().unwrap_or(1.2));
+                    let pit = crate::linear::pit(&tyv);
+                    for (i, (p, n)) in crate::linear::every(&line, tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0).into_iter().enumerate() {
+                        for sg in [-1.0, 1.0] {
+                            let o = if i % 2 == 0 { lamp_o } else { tree_o };
+                            let c = (p.0 + n.0 * o * sg, p.1 + n.1 * o * sg);
+                            let shape: Vec<(f64, f64)> = if i % 2 == 0 { (0..12).map(|k| { let a = k as f64 / 12.0 * std::f64::consts::TAU; (c.0 + 0.15 * a.cos(), c.1 + 0.15 * a.sin()) }).collect() }
+                                else { pit.iter().map(|&(x, y)| (c.0 + x * n.1 + y * n.0, c.1 - x * n.0 + y * n.1)).collect() };
+                            v.push((shape, true));
+                        }
+                    }
                     v
                 }
                 k => crate::linear::plan(k, &tyv, &line),
@@ -124,7 +137,7 @@ impl Guest for Site {
 }
 
 fn color(mat: &str) -> (f32, f32, f32, f32) {
-    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
+    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), "pit" => (0.28, 0.2, 0.14, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
 }
 
 fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut out: Output) -> Output {
@@ -211,19 +224,26 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
             out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
         }
     }
-    // Lamps and trees on the sidewalk, alternating, on both sides.
+    // Lamps and trees on the sidewalk, alternating, on both sides; each tree centred in its pit.
     if kind == "road" && lod < 2 {
         let (seg, _) = crate::shape::segments(lod);
         let pole = crate::shape::lathe(&|_| 0.06, 0.0, 6.0, seg.min(8), 1, false);
         out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, roughness: 0.4, vegetation: false });
+        out.materials.push(Material { id: "pit".into(), base_color: color("pit"), texture: None, roughness: 1.0, vegetation: false });
         out.meshes.push(mesh("road-light".into(), pole, "pole"));
         let tree = crate::season::species().into_iter().find(|s| s.name == "Small-leaved lime");
-        let mid = crate::linear::sidewalk_mid(&tyv);
+        let kerb_out = crate::linear::kerb_outer(&tyv);
+        let (lamp_o, tree_o) = (kerb_out + f("lamp_offset", 0.5), kerb_out + f("tree_offset", 1.2));
+        let pit = crate::linear::pit(&tyv);
+        out.meshes.push(mesh("tree-pit".into(), crate::lawn::surface(&pit), "pit"));
         let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
         for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate() {
             for sg in [-1.0, 1.0] {
-                let (x, y) = (p.0 + n.0 * mid * sg, p.1 + n.1 * mid * sg);
-                let t = vec![1.0, 0.0, 0.0, x as f32, 0.0, 1.0, 0.0, y as f32, 0.0, 0.0, 1.0, 0.15];
+                let o = if i % 2 == 0 { lamp_o } else { tree_o };
+                let (x, y) = (p.0 + n.0 * o * sg, p.1 + n.1 * o * sg);
+                let zz = bimopen::plugin::host::terrain_heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32;
+                // Turned with the road: the pit's sides follow the kerb.
+                let t = vec![n.1 as f32, n.0 as f32, 0.0, x as f32, -n.0 as f32, n.1 as f32, 0.0, y as f32, 0.0, 0.0, 1.0, zz + 0.15];
                 if i % 2 == 0 {
                     out.instances.push(Instance { mesh: "road-light".into(), transform: t, tint: (1.0, 1.0, 1.0) });
                 } else if let Some(sp) = &tree {
@@ -236,6 +256,9 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                         out.meshes.push(mesh("street-tree/trunk".into(), trunk, "bark"));
                         out.meshes.push(mesh("street-tree/crown".into(), crown, "leaf"));
                     }
+                    let mut tp = t.clone();
+                    tp[11] += 0.005;
+                    out.instances.push(Instance { mesh: "tree-pit".into(), transform: tp, tint: (1.0, 1.0, 1.0) });
                     out.instances.push(Instance { mesh: "street-tree/trunk".into(), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
                     out.instances.push(Instance { mesh: "street-tree/crown".into(), transform: t, tint: (0.25, 0.45, 0.18) });
                 }

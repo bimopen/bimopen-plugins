@@ -76,5 +76,33 @@
    "kind": "grading",
    "label": "Grading"
   }
- ]
+ ],
+ "defaults": {
+  "road": {
+   "width": 6.0,
+   "parking_bay": 0.0,
+   "verge": 1.0,
+   "kerb": 0.15,
+   "sidewalk": 2.0,
+   "light_spacing": 25.0,
+   "lamp_offset": 0.5,
+   "tree_offset": 1.2,
+   "tree_pit": "Square",
+   "tree_pit_size": 1.2
+  },
+  "hedge": {
+   "width": 0.6,
+   "height": 1.5
+  },
+  "path": {
+   "width": 1.2
+  },
+  "parking": {
+   "depth": 5.0,
+   "stall": 2.5
+  },
+  "grading": {
+   "elevation": 0.5
+  }
+ }
 }
