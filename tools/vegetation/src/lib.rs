@@ -5,6 +5,7 @@
 pub mod manifest;
 pub mod season;
 pub mod shape;
+pub mod lawn;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
@@ -27,6 +28,22 @@ impl Guest for Site {
     fn regen(ctx: Context, kind: String, ty: String, data: Vec<u8>, lod: u8) -> Output {
         let pts = points(&data);
         let mut out = Output { meshes: vec![], materials: vec![], instances: vec![], outline: pts.clone() };
+        if kind == "lawn" {
+            let poly: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+            let z = bimopen::plugin::host::terrain_heights(&pts).first().copied().flatten().unwrap_or(0.0) as f32;
+            out.materials.push(Material { id: "grass".into(), base_color: (0.3, 0.55, 0.2, 1.0), texture: None, roughness: 0.9, vegetation: true });
+            out.meshes.push(mesh(format!("lawn#{}", data.len()), crate::lawn::surface(&poly), "grass"));
+            out.meshes.push(mesh("tuft".into(), crate::lawn::tuft_mesh(), "grass"));
+            let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z];
+            out.instances.push(Instance { mesh: format!("lawn#{}", data.len()), transform: id.to_vec(), tint: (0.32, 0.55, 0.22) });
+            let tp: Vec<Point2> = crate::lawn::tufts(&poly, lod).into_iter().map(|(x, y)| Point2 { x, y }).collect();
+            let tz = bimopen::plugin::host::terrain_heights(&tp);
+            for (i, p) in tp.iter().enumerate() {
+                let zz = tz.get(i).copied().flatten().map(|v| v as f32).unwrap_or(z);
+                out.instances.push(Instance { mesh: "tuft".into(), transform: vec![1.0, 0.0, 0.0, p.x as f32, 0.0, 1.0, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz], tint: (0.28, 0.5, 0.2) });
+            }
+            return out;
+        }
         if kind != "plant" { return out; }
         let Some(sp) = species_of(&ty) else { return out };
         let m = crate::season::month_north(ctx.month, ctx.latitude);
@@ -56,7 +73,8 @@ impl Guest for Site {
     fn symbol(_ctx: Context, kind: String, ty: String, data: Vec<u8>, v: ViewKind, d: Detail) -> Vec<Polyline> {
         let pts = points(&data);
         let det = match d { Detail::Coarse => 0, Detail::Medium => 1, Detail::Fine => 2 };
-        if kind != "plant" { return vec![Polyline { points: pts, closed: true, fill: None, weight: 1 }]; }
+        if kind == "lawn" { return vec![Polyline { points: pts, closed: true, fill: (det > 0).then_some((0.55, 0.75, 0.45)), weight: 1 }]; }
+        if kind != "plant" { return vec![Polyline { points: pts, closed: false, fill: None, weight: 2 }]; }
         let Some(sp) = species_of(&ty) else { return vec![] };
         let lines = match v { ViewKind::Plan | ViewKind::ThreeD => crate::shape::plan_symbol(sp.crown.unwrap_or(1.0) / 2.0, det), _ => crate::shape::side_symbol(&sp, det) };
         pts.iter().flat_map(|o| lines.iter().map(move |(l, c)| Polyline {

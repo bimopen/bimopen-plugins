@@ -1,6 +1,80 @@
-{"id":"vegetation","api":"0.1","kinds":[
- {"id":"plant","placement":"point"},{"id":"lawn","placement":"sketch-region"},
- {"id":"hedge","placement":"path"},{"id":"road","placement":"path"},{"id":"path","placement":"path"},
- {"id":"parking","placement":"path"},{"id":"parking-area","placement":"sketch-region"},
- {"id":"grading","placement":"sketch-region"}],
- "commands":[{"id":"site.plant","kind":"plant","tab":"massing-site"},{"id":"site.lawn","kind":"lawn","tab":"massing-site"}]}
+{
+ "id": "vegetation",
+ "api": "0.1",
+ "kinds": [
+  {
+   "id": "plant",
+   "placement": "point"
+  },
+  {
+   "id": "lawn",
+   "placement": "sketch-region"
+  },
+  {
+   "id": "hedge",
+   "placement": "path"
+  },
+  {
+   "id": "road",
+   "placement": "path"
+  },
+  {
+   "id": "path",
+   "placement": "path"
+  },
+  {
+   "id": "parking",
+   "placement": "path"
+  },
+  {
+   "id": "parking-area",
+   "placement": "sketch-region"
+  },
+  {
+   "id": "grading",
+   "placement": "sketch-region"
+  }
+ ],
+ "commands": [
+  {
+   "id": "site.plant",
+   "kind": "plant",
+   "label": "Plant"
+  },
+  {
+   "id": "site.lawn",
+   "kind": "lawn",
+   "label": "Lawn"
+  },
+  {
+   "id": "site.hedge",
+   "kind": "hedge",
+   "label": "Hedge"
+  },
+  {
+   "id": "site.road",
+   "kind": "road",
+   "label": "Road"
+  },
+  {
+   "id": "site.path",
+   "kind": "path",
+   "label": "Path"
+  },
+  {
+   "id": "site.parking",
+   "kind": "parking",
+   "label": "Parking"
+  },
+  {
+   "id": "site.parking-area",
+   "kind": "parking-area",
+   "label": "Parking Area"
+  },
+  {
+   "id": "site.grading",
+   "kind": "grading",
+   "label": "Grading"
+  }
+ ]
+}
