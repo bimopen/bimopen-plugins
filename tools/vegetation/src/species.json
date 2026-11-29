@@ -1,0 +1,1330 @@
+[
+{
+"name": "English oak",
+"category": "tree",
+"habit": "spreading",
+"height": 16.0,
+"crown": 14.0,
+"leaf": "lobed",
+"leaf_habit": "deciduous",
+"bark": "brown",
+"fruit": {
+"form": "nut",
+"color": "#7a6a3a",
+"size_cm": 2.0,
+"set": 5,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "European beech",
+"category": "tree",
+"habit": "round",
+"height": 20.0,
+"crown": 14.0,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "grey",
+"fruit": {
+"form": "nut",
+"color": "#7a5a3a",
+"size_cm": 2.0,
+"set": 5,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "Silver birch",
+"category": "tree",
+"habit": "weeping",
+"height": 15.0,
+"crown": 7.2,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "white"
+},
+{
+"name": "Small-leaved lime",
+"category": "tree",
+"habit": "round",
+"height": 18.0,
+"crown": 13.0,
+"leaf": "cordate",
+"leaf_habit": "deciduous",
+"bark": "grey",
+"flower": {
+"form": "umbel",
+"color": "#ddd6a8",
+"from": 6,
+"to": 6
+}
+},
+{
+"name": "London plane",
+"category": "tree",
+"habit": "spreading",
+"height": 22.0,
+"crown": 16.0,
+"leaf": "palmate",
+"leaf_habit": "deciduous",
+"bark": "plane",
+"fruit": {
+"form": "nut",
+"color": "#6a5a3a",
+"size_cm": 3.0,
+"set": 5,
+"ripe": 10,
+"drop": 3
+}
+},
+{
+"name": "Field maple",
+"category": "tree",
+"habit": "round",
+"height": 10.0,
+"crown": 9.0,
+"leaf": "palmate",
+"leaf_habit": "deciduous",
+"bark": "brown"
+},
+{
+"name": "Red maple",
+"category": "tree",
+"habit": "round",
+"height": 14.0,
+"crown": 10.0,
+"leaf": "palmate",
+"leaf_habit": "deciduous",
+"bark": "grey"
+},
+{
+"name": "Horse chestnut",
+"category": "tree",
+"habit": "round",
+"height": 20.0,
+"crown": 14.0,
+"leaf": "palmate",
+"leaf_habit": "deciduous",
+"bark": "brown",
+"flower": {
+"form": "spike",
+"color": "#ece6da",
+"from": 4,
+"to": 5
+},
+"fruit": {
+"form": "nut",
+"color": "#7a6a2a",
+"size_cm": 6.0,
+"set": 5,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "Common ash",
+"category": "tree",
+"habit": "round",
+"height": 20.0,
+"crown": 12.0,
+"leaf": "lanceolate",
+"leaf_habit": "deciduous",
+"bark": "grey"
+},
+{
+"name": "Lombardy poplar",
+"category": "tree",
+"habit": "columnar",
+"height": 25.0,
+"crown": 4.4,
+"leaf": "cordate",
+"leaf_habit": "deciduous",
+"bark": "grey"
+},
+{
+"name": "Weeping willow",
+"category": "tree",
+"habit": "weeping",
+"height": 12.0,
+"crown": 12.0,
+"leaf": "lanceolate",
+"leaf_habit": "deciduous",
+"bark": "brown"
+},
+{
+"name": "Ornamental cherry",
+"category": "tree",
+"habit": "spreading",
+"height": 8.0,
+"crown": 8.0,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "cherry",
+"flower": {
+"form": "single",
+"color": "#ecc8d2",
+"from": 3,
+"to": 4
+},
+"fruit": {
+"form": "sphere",
+"color": "#8a1a20",
+"size_cm": 2.0,
+"set": 4,
+"ripe": 6,
+"drop": 6
+}
+},
+{
+"name": "Ginkgo",
+"category": "tree",
+"habit": "columnar",
+"height": 18.0,
+"crown": 8.0,
+"leaf": "fan",
+"leaf_habit": "deciduous",
+"bark": "grey"
+},
+{
+"name": "Walnut",
+"category": "tree",
+"habit": "spreading",
+"height": 18.0,
+"crown": 16.0,
+"leaf": "lanceolate",
+"leaf_habit": "deciduous",
+"bark": "grey",
+"fruit": {
+"form": "drupe",
+"color": "#6a7a3a",
+"size_cm": 4.0,
+"set": 5,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "Common fig",
+"category": "tree",
+"habit": "spreading",
+"height": 6.0,
+"crown": 8.0,
+"leaf": "palmate",
+"leaf_habit": "deciduous",
+"bark": "grey",
+"fruit": {
+"form": "pear",
+"color": "#5e3a48",
+"size_cm": 6.0,
+"set": 5,
+"ripe": 8,
+"drop": 9
+}
+},
+{
+"name": "Hornbeam",
+"category": "tree",
+"habit": "round",
+"height": 15.0,
+"crown": 10.0,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "grey"
+},
+{
+"name": "Jacaranda",
+"category": "tree",
+"habit": "umbrella",
+"height": 12.0,
+"crown": 12.0,
+"leaf": "scale",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#8c7cc8",
+"from": 5,
+"to": 6
+}
+},
+{
+"name": "Orange tree",
+"category": "tree",
+"habit": "round",
+"height": 5.0,
+"crown": 4.4,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#f4f0e0",
+"from": 3,
+"to": 4
+},
+"fruit": {
+"form": "sphere",
+"color": "#e8822a",
+"size_cm": 8.0,
+"set": 6,
+"ripe": 12,
+"drop": 4
+}
+},
+{
+"name": "Mandarin",
+"category": "tree",
+"habit": "round",
+"height": 4.0,
+"crown": 4.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#f4f0e0",
+"from": 3,
+"to": 4
+},
+"fruit": {
+"form": "sphere",
+"color": "#ec8a26",
+"size_cm": 6.0,
+"set": 6,
+"ripe": 11,
+"drop": 2
+}
+},
+{
+"name": "Apple tree",
+"category": "tree",
+"habit": "spreading",
+"height": 6.0,
+"crown": 7.0,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "brown",
+"flower": {
+"form": "single",
+"color": "#f0d4dc",
+"from": 4,
+"to": 4
+},
+"fruit": {
+"form": "sphere",
+"color": "#b8382e",
+"size_cm": 8.0,
+"set": 5,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "Pear tree",
+"category": "tree",
+"habit": "columnar",
+"height": 8.0,
+"crown": 5.6,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "brown",
+"flower": {
+"form": "single",
+"color": "#f2eee4",
+"from": 3,
+"to": 4
+},
+"fruit": {
+"form": "pear",
+"color": "#c8b24a",
+"size_cm": 7.0,
+"set": 5,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "Plum tree",
+"category": "tree",
+"habit": "round",
+"height": 6.0,
+"crown": 6.0,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "cherry",
+"flower": {
+"form": "single",
+"color": "#f4f0e8",
+"from": 3,
+"to": 4
+},
+"fruit": {
+"form": "sphere",
+"color": "#46285e",
+"size_cm": 4.0,
+"set": 4,
+"ripe": 7,
+"drop": 8
+}
+},
+{
+"name": "Apricot tree",
+"category": "tree",
+"habit": "round",
+"height": 6.0,
+"crown": 6.4,
+"leaf": "cordate",
+"leaf_habit": "deciduous",
+"bark": "cherry",
+"flower": {
+"form": "single",
+"color": "#f2d8dc",
+"from": 3,
+"to": 3
+},
+"fruit": {
+"form": "oblate",
+"color": "#eea23a",
+"size_cm": 4.0,
+"set": 4,
+"ripe": 6,
+"drop": 7
+}
+},
+{
+"name": "Peach tree",
+"category": "tree",
+"habit": "spreading",
+"height": 5.0,
+"crown": 6.0,
+"leaf": "lanceolate",
+"leaf_habit": "deciduous",
+"bark": "cherry",
+"flower": {
+"form": "single",
+"color": "#e89ab4",
+"from": 3,
+"to": 4
+},
+"fruit": {
+"form": "oblate",
+"color": "#e8a440",
+"size_cm": 7.0,
+"set": 4,
+"ripe": 7,
+"drop": 8
+}
+},
+{
+"name": "Persimmon",
+"category": "tree",
+"habit": "round",
+"height": 8.0,
+"crown": 8.0,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#f0ecd0",
+"from": 5,
+"to": 5
+},
+"fruit": {
+"form": "sphere",
+"color": "#e8701e",
+"size_cm": 7.0,
+"set": 6,
+"ripe": 10,
+"drop": 12
+}
+},
+{
+"name": "Pomegranate",
+"category": "tree",
+"habit": "round",
+"height": 4.0,
+"crown": 4.0,
+"leaf": "lanceolate",
+"leaf_habit": "deciduous",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#d8402e",
+"from": 5,
+"to": 6
+},
+"fruit": {
+"form": "sphere",
+"color": "#a8282a",
+"size_cm": 9.0,
+"set": 6,
+"ripe": 9,
+"drop": 11
+}
+},
+{
+"name": "Olive",
+"category": "tree",
+"habit": "spreading",
+"height": 7.0,
+"crown": 8.0,
+"leaf": "lanceolate",
+"leaf_habit": "evergreen",
+"bark": "olive",
+"flower": {
+"form": "single",
+"color": "#ece8cc",
+"from": 5,
+"to": 5
+},
+"fruit": {
+"form": "ovoid",
+"color": "#2e2a2a",
+"size_cm": 2.0,
+"set": 6,
+"ripe": 11,
+"drop": 12
+}
+},
+{
+"name": "Holm oak",
+"category": "tree",
+"habit": "round",
+"height": 15.0,
+"crown": 12.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"fruit": {
+"form": "ovoid",
+"color": "#5a4a2a",
+"size_cm": 2.0,
+"set": 5,
+"ripe": 10,
+"drop": 11
+}
+},
+{
+"name": "Cork oak",
+"category": "tree",
+"habit": "spreading",
+"height": 12.0,
+"crown": 12.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "cork",
+"fruit": {
+"form": "ovoid",
+"color": "#5a4a2a",
+"size_cm": 2.0,
+"set": 5,
+"ripe": 10,
+"drop": 11
+}
+},
+{
+"name": "Carob",
+"category": "tree",
+"habit": "round",
+"height": 10.0,
+"crown": 10.0,
+"leaf": "orbicular",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"fruit": {
+"form": "sphere",
+"color": "#4a2e1e",
+"size_cm": 2.0,
+"set": 5,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "Lemon tree",
+"category": "tree",
+"habit": "round",
+"height": 4.5,
+"crown": 4.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#f0ecdc",
+"from": 3,
+"to": 5
+},
+"fruit": {
+"form": "sphere",
+"color": "#e8d23a",
+"size_cm": 8.0,
+"set": 5,
+"ripe": 11,
+"drop": 4
+}
+},
+{
+"name": "Southern magnolia",
+"category": "tree",
+"habit": "round",
+"height": 14.0,
+"crown": 10.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "cup",
+"color": "#eeeadc",
+"from": 5,
+"to": 7
+}
+},
+{
+"name": "Strawberry tree",
+"category": "tree",
+"habit": "round",
+"height": 6.0,
+"crown": 6.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "cherry",
+"flower": {
+"form": "single",
+"color": "#ece4d4",
+"from": 10,
+"to": 11
+},
+"fruit": {
+"form": "sphere",
+"color": "#c8321e",
+"size_cm": 2.0,
+"set": 9,
+"ripe": 11,
+"drop": 12
+}
+},
+{
+"name": "European larch",
+"category": "conifer",
+"habit": "conical",
+"height": 25.0,
+"crown": 8.0,
+"leaf": "needle",
+"leaf_habit": "deciduous",
+"bark": "brown"
+},
+{
+"name": "Italian cypress",
+"category": "conifer",
+"habit": "narrow",
+"height": 18.0,
+"crown": 2.6,
+"leaf": "scale",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"fruit": {
+"form": "sphere",
+"color": "#6a6a50",
+"size_cm": 3.0,
+"set": 4,
+"ripe": 9,
+"drop": 12
+}
+},
+{
+"name": "Stone pine",
+"category": "conifer",
+"habit": "umbrella",
+"height": 18.0,
+"crown": 14.0,
+"leaf": "needle",
+"leaf_habit": "evergreen",
+"bark": "pine",
+"fruit": {
+"form": "ovoid",
+"color": "#7a5a32",
+"size_cm": 10.0,
+"set": 4,
+"ripe": 10,
+"drop": 1
+}
+},
+{
+"name": "Atlas cedar",
+"category": "conifer",
+"habit": "layered",
+"height": 25.0,
+"crown": 16.0,
+"leaf": "needle",
+"leaf_habit": "evergreen",
+"bark": "grey"
+},
+{
+"name": "Norway spruce",
+"category": "conifer",
+"habit": "conical",
+"height": 25.0,
+"crown": 8.0,
+"leaf": "needle",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"fruit": {
+"form": "ovoid",
+"color": "#6a4a2a",
+"size_cm": 4.0,
+"set": 5,
+"ripe": 9,
+"drop": 12
+}
+},
+{
+"name": "Silver fir",
+"category": "conifer",
+"habit": "conical",
+"height": 28.0,
+"crown": 9.0,
+"leaf": "needle",
+"leaf_habit": "evergreen",
+"bark": "grey"
+},
+{
+"name": "Scots pine",
+"category": "conifer",
+"habit": "umbrella",
+"height": 20.0,
+"crown": 10.0,
+"leaf": "needle",
+"leaf_habit": "evergreen",
+"bark": "pine"
+},
+{
+"name": "Yew",
+"category": "conifer",
+"habit": "round",
+"height": 8.0,
+"crown": 6.0,
+"leaf": "needle",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"fruit": {
+"form": "sphere",
+"color": "#c03028",
+"size_cm": 1.0,
+"set": 8,
+"ripe": 9,
+"drop": 10
+}
+},
+{
+"name": "Date palm",
+"category": "palm",
+"habit": "pinnate",
+"height": 15.0,
+"crown": 9.0,
+"leaf": "pinnate frond",
+"leaf_habit": "evergreen",
+"bark": "palm",
+"fruit": {
+"form": "sphere",
+"color": "#c8782a",
+"size_cm": 3.0,
+"set": 4,
+"ripe": 9,
+"drop": 11
+}
+},
+{
+"name": "Canary Island palm",
+"category": "palm",
+"habit": "pinnate",
+"height": 12.0,
+"crown": 11.0,
+"leaf": "pinnate frond",
+"leaf_habit": "evergreen",
+"bark": "palm",
+"fruit": {
+"form": "sphere",
+"color": "#d8902a",
+"size_cm": 2.0,
+"set": 5,
+"ripe": 10,
+"drop": 12
+}
+},
+{
+"name": "Mexican fan palm",
+"category": "palm",
+"habit": "fan",
+"height": 20.0,
+"crown": 5.0,
+"leaf": "fan",
+"leaf_habit": "evergreen",
+"bark": "palm"
+},
+{
+"name": "Dwarf fan palm",
+"category": "palm",
+"habit": "fanclump",
+"height": 2.5,
+"crown": 3.0,
+"leaf": "fan",
+"leaf_habit": "evergreen",
+"bark": "palm"
+},
+{
+"name": "Coconut palm",
+"category": "palm",
+"habit": "pinnate",
+"height": 18.0,
+"crown": 10.0,
+"leaf": "pinnate frond",
+"leaf_habit": "evergreen",
+"bark": "palm",
+"fruit": {
+"form": "sphere",
+"color": "#6a5a2a",
+"size_cm": 25.0,
+"set": 1,
+"ripe": 12,
+"drop": 12
+}
+},
+{
+"name": "Banana",
+"category": "palm",
+"habit": "banana",
+"height": 4.0,
+"crown": 4.0,
+"leaf": "broad",
+"leaf_habit": "evergreen",
+"bark": "green"
+},
+{
+"name": "Bay laurel",
+"category": "shrub",
+"habit": "dome",
+"height": 4.0,
+"crown": 3.2,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"fruit": {
+"form": "sphere",
+"color": "#1e1e24",
+"size_cm": 1.0,
+"set": 5,
+"ripe": 10,
+"drop": 11
+}
+},
+{
+"name": "Boxwood",
+"category": "shrub",
+"habit": "dome",
+"height": 1.0,
+"crown": 1.4,
+"leaf": "orbicular",
+"leaf_habit": "evergreen",
+"bark": "brown"
+},
+{
+"name": "Oleander",
+"category": "shrub",
+"habit": "dome",
+"height": 3.0,
+"crown": 3.2,
+"leaf": "lanceolate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#d88ca4",
+"from": 6,
+"to": 9
+}
+},
+{
+"name": "Photinia",
+"category": "shrub",
+"habit": "dome",
+"height": 3.0,
+"crown": 2.8,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"fruit": {
+"form": "sphere",
+"color": "#a8282a",
+"size_cm": 1.0,
+"set": 6,
+"ripe": 10,
+"drop": 12
+}
+},
+{
+"name": "Pittosporum",
+"category": "shrub",
+"habit": "dome",
+"height": 2.5,
+"crown": 2.8,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#ece6d0",
+"from": 4,
+"to": 5
+}
+},
+{
+"name": "Hydrangea",
+"category": "shrub",
+"habit": "dome",
+"height": 1.4,
+"crown": 2.2,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "brown",
+"flower": {
+"form": "umbel",
+"color": "#8ea0d0",
+"from": 6,
+"to": 8
+}
+},
+{
+"name": "Shrub rose",
+"category": "shrub",
+"habit": "cane",
+"height": 1.3,
+"crown": 1.6,
+"leaf": "compound pinnate",
+"leaf_habit": "deciduous",
+"bark": "brown",
+"flower": {
+"form": "double",
+"color": "#b8404a",
+"from": 5,
+"to": 9
+},
+"fruit": {
+"form": "sphere",
+"color": "#b8321e",
+"size_cm": 2.0,
+"set": 7,
+"ripe": 9,
+"drop": 12
+}
+},
+{
+"name": "Viburnum",
+"category": "shrub",
+"habit": "dome",
+"height": 3.0,
+"crown": 3.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "single",
+"color": "#ece8dc",
+"from": 3,
+"to": 4
+},
+"fruit": {
+"form": "sphere",
+"color": "#34345e",
+"size_cm": 1.0,
+"set": 5,
+"ripe": 9,
+"drop": 11
+}
+},
+{
+"name": "Myrtle",
+"category": "shrub",
+"habit": "dome",
+"height": 2.0,
+"crown": 2.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"flower": {
+"form": "single",
+"color": "#f2efe6",
+"from": 6,
+"to": 7
+},
+"fruit": {
+"form": "sphere",
+"color": "#23233a",
+"size_cm": 1.0,
+"set": 7,
+"ripe": 10,
+"drop": 1
+}
+},
+{
+"name": "Rosemary",
+"category": "shrub",
+"habit": "dome",
+"height": 1.0,
+"crown": 1.4,
+"leaf": "needle",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"flower": {
+"form": "single",
+"color": "#8c9cd0",
+"from": 3,
+"to": 4
+}
+},
+{
+"name": "Cherry laurel hedge",
+"category": "hedge",
+"habit": "hedge",
+"height": 2.0,
+"crown": 5.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "brown"
+},
+{
+"name": "Privet hedge",
+"category": "hedge",
+"habit": "hedge",
+"height": 1.8,
+"crown": 5.0,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"flower": {
+"form": "single",
+"color": "#ece8dc",
+"from": 6,
+"to": 6
+}
+},
+{
+"name": "Box hedge",
+"category": "hedge",
+"habit": "hedge",
+"height": 0.6,
+"crown": 4.0,
+"leaf": "orbicular",
+"leaf_habit": "evergreen",
+"bark": "brown"
+},
+{
+"name": "Ivy",
+"category": "climber",
+"habit": "climber",
+"height": 3.0,
+"crown": 2.4,
+"leaf": "palmate",
+"leaf_habit": "evergreen",
+"bark": "green",
+"fruit": {
+"form": "sphere",
+"color": "#1e1e28",
+"size_cm": 1.0,
+"set": 10,
+"ripe": 2,
+"drop": 4
+}
+},
+{
+"name": "Wisteria",
+"category": "climber",
+"habit": "climber",
+"height": 3.5,
+"crown": 3.0,
+"leaf": "lanceolate",
+"leaf_habit": "deciduous",
+"bark": "grey",
+"flower": {
+"form": "spike",
+"color": "#b0a0d8",
+"from": 4,
+"to": 5
+}
+},
+{
+"name": "Bougainvillea",
+"category": "climber",
+"habit": "climber",
+"height": 3.0,
+"crown": 2.8,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"flower": {
+"form": "single",
+"color": "#b8407e",
+"from": 5,
+"to": 10
+}
+},
+{
+"name": "Star jasmine",
+"category": "climber",
+"habit": "climber",
+"height": 2.5,
+"crown": 2.4,
+"leaf": "ovate",
+"leaf_habit": "evergreen",
+"bark": "green",
+"flower": {
+"form": "single",
+"color": "#f2eee4",
+"from": 5,
+"to": 6
+}
+},
+{
+"name": "Virginia creeper",
+"category": "climber",
+"habit": "climber",
+"height": 3.5,
+"crown": 3.0,
+"leaf": "palmate",
+"leaf_habit": "deciduous",
+"bark": "brown",
+"fruit": {
+"form": "sphere",
+"color": "#202040",
+"size_cm": 1.0,
+"set": 8,
+"ripe": 10,
+"drop": 11
+}
+},
+{
+"name": "Miscanthus",
+"category": "grass",
+"habit": "clump",
+"height": 1.8,
+"crown": 1.4,
+"leaf": "linear",
+"leaf_habit": "deciduous",
+"bark": "green",
+"flower": {
+"form": "catkin",
+"color": "#dcd0b4",
+"from": 8,
+"to": 11
+}
+},
+{
+"name": "Fountain grass",
+"category": "grass",
+"habit": "clump",
+"height": 0.9,
+"crown": 1.2,
+"leaf": "linear",
+"leaf_habit": "deciduous",
+"bark": "green",
+"flower": {
+"form": "single",
+"color": "#d4c6b2",
+"from": 7,
+"to": 10
+}
+},
+{
+"name": "Feather grass",
+"category": "grass",
+"habit": "clump",
+"height": 0.7,
+"crown": 0.8,
+"leaf": "linear",
+"leaf_habit": "evergreen",
+"bark": "green",
+"flower": {
+"form": "single",
+"color": "#e4dcc0",
+"from": 5,
+"to": 7
+}
+},
+{
+"name": "Blue fescue",
+"category": "grass",
+"habit": "clump",
+"height": 0.3,
+"crown": 0.5,
+"leaf": "linear",
+"leaf_habit": "evergreen",
+"bark": "green",
+"flower": {
+"form": "single",
+"color": "#c4bca0",
+"from": 6,
+"to": 7
+}
+},
+{
+"name": "Pampas grass",
+"category": "grass",
+"habit": "clump",
+"height": 2.8,
+"crown": 2.4,
+"leaf": "linear",
+"leaf_habit": "evergreen",
+"bark": "green",
+"flower": {
+"form": "catkin",
+"color": "#ece4d2",
+"from": 8,
+"to": 11
+}
+},
+{
+"name": "Agave",
+"category": "succulent",
+"habit": "rosette",
+"height": 1.4,
+"crown": 2.4,
+"leaf": "succulent",
+"leaf_habit": "evergreen",
+"bark": "green"
+},
+{
+"name": "Aloe",
+"category": "succulent",
+"habit": "rosette",
+"height": 0.8,
+"crown": 1.2,
+"leaf": "succulent",
+"leaf_habit": "evergreen",
+"bark": "green",
+"flower": {
+"form": "spike",
+"color": "#d4743e",
+"from": 1,
+"to": 3
+}
+},
+{
+"name": "Yucca",
+"category": "succulent",
+"habit": "yucca",
+"height": 3.0,
+"crown": 2.0,
+"leaf": "succulent",
+"leaf_habit": "evergreen",
+"bark": "grey",
+"flower": {
+"form": "bell",
+"color": "#eeeadc",
+"from": 7,
+"to": 8
+}
+},
+{
+"name": "Echeveria",
+"category": "succulent",
+"habit": "rosette",
+"height": 0.2,
+"crown": 0.4,
+"leaf": "succulent",
+"leaf_habit": "evergreen",
+"bark": "green"
+},
+{
+"name": "Cordyline",
+"category": "succulent",
+"habit": "yucca",
+"height": 4.0,
+"crown": 2.4,
+"leaf": "succulent",
+"leaf_habit": "evergreen",
+"bark": "grey"
+},
+{
+"name": "Lavender",
+"category": "flower",
+"habit": "mound",
+"height": 0.6,
+"crown": 1.0,
+"leaf": "lanceolate",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"flower": {
+"form": "spike",
+"color": "#8474b8",
+"from": 6,
+"to": 8
+}
+},
+{
+"name": "Salvia",
+"category": "flower",
+"habit": "mound",
+"height": 0.6,
+"crown": 0.8,
+"leaf": "ovate",
+"leaf_habit": "deciduous",
+"bark": "green",
+"flower": {
+"form": "spike",
+"color": "#5c48a0",
+"from": 5,
+"to": 9
+}
+},
+{
+"name": "Agapanthus",
+"category": "flower",
+"habit": "clump",
+"height": 0.8,
+"crown": 1.0,
+"leaf": "linear",
+"leaf_habit": "evergreen",
+"bark": "green",
+"flower": {
+"form": "umbel",
+"color": "#5c78c8",
+"from": 6,
+"to": 8
+}
+},
+{
+"name": "Iris",
+"category": "flower",
+"habit": "clump",
+"height": 0.7,
+"crown": 0.7,
+"leaf": "linear",
+"leaf_habit": "deciduous",
+"bark": "green",
+"flower": {
+"form": "cup",
+"color": "#6656a8",
+"from": 4,
+"to": 5
+}
+},
+{
+"name": "Daylily",
+"category": "flower",
+"habit": "clump",
+"height": 0.8,
+"crown": 1.0,
+"leaf": "linear",
+"leaf_habit": "deciduous",
+"bark": "green",
+"flower": {
+"form": "bell",
+"color": "#d48a3a",
+"from": 6,
+"to": 8
+}
+}
+]

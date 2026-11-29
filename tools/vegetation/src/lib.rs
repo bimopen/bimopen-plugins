@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Site plugin (API 0.1): Plant, Lawn, Hedge, Road, Path, Parking, ParkingArea, Grading.
 
+pub mod manifest;
+pub mod season;
+
+#[cfg(target_arch = "wasm32")]
+mod guest {
 wit_bindgen::generate!({ path: "../../crates/plugin/api/wit", world: "plugin" });
 
 use exports::bimopen::plugin::element::Guest;
@@ -9,10 +14,9 @@ use bimopen::plugin::types::*;
 
 struct Site;
 
-const MANIFEST: &str = include_str!("manifest.json");
 
 impl Guest for Site {
-    fn manifest() -> String { MANIFEST.into() }
+    fn manifest() -> String { crate::manifest::manifest() }
     fn create(kind: String, _ty: String, inst: String, points: Vec<Point2>) -> Vec<u8> {
         serde_json::to_vec(&serde_json::json!({
             "kind": kind, "inst": serde_json::from_str::<serde_json::Value>(&inst).unwrap_or_default(),
@@ -37,3 +41,4 @@ fn points(data: &[u8]) -> Vec<Point2> {
 }
 
 export!(Site);
+}
