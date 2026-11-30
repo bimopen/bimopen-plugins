@@ -90,7 +90,8 @@
    "tree_pit": "Square",
    "tree_pit_size": 1.2,
    "verge_material": "Grass",
-   "pit_recess": 0.05
+   "pit_recess": 0.05,
+   "pit_finish": "Mulch"
   },
   "hedge": {
    "width": 0.6,

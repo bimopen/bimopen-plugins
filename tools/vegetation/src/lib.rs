@@ -137,7 +137,7 @@ impl Guest for Site {
 }
 
 fn color(mat: &str) -> (f32, f32, f32, f32) {
-    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.7, 0.68, 0.64, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), "pit" => (0.28, 0.2, 0.14, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
+    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.54, 0.54, 0.53, 1.0), "joint" => (0.36, 0.36, 0.36, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), "pit" => (0.28, 0.2, 0.14, 1.0), "pit-Soil" => (0.29, 0.23, 0.16, 1.0), "pit-Mulch" => (0.24, 0.17, 0.12, 1.0), "pit-Grass" => (0.36, 0.5, 0.26, 1.0), "pit-Grate" => (0.17, 0.17, 0.18, 1.0), "concrete" => (0.66, 0.65, 0.62, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
 }
 
 fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut out: Output) -> Output {
@@ -185,6 +185,20 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
             crate::linear::kept(total, &js, side, half + rr, if start_on { trim } else { 0.0 }, if end_on { trim } else { 0.0 }).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect()
         } else { vec![line.clone()] };
         for (j, part) in parts.iter().enumerate() {
+            // Mid-grey sidewalk slabs: a joint across every metre.
+            if b.mat == "sidewalk" && lod < 2 {
+                if !out.meshes.iter().any(|m| m.key == "sidewalk-joint") {
+                    out.materials.push(Material { id: "joint".into(), base_color: color("joint"), texture: None, roughness: 1.0, vegetation: false });
+                    out.meshes.push(mesh("sidewalk-joint".into(), crate::shape::beam((-0.006, 0.0), (0.006, 0.0), 0.0, &[(-0.5, 0.0), (0.5, 0.0), (0.5, 0.002), (-0.5, 0.002)]), "joint"));
+                }
+                let mid = (b.a + b.b) / 2.0;
+                let scale = (b.b - b.a).abs() as f32;
+                for (p, n) in crate::linear::every(part, 1.0) {
+                    let (x, y) = (p.0 + n.0 * mid, p.1 + n.1 * mid);
+                    let zz = bimopen::plugin::host::terrain_heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32 + b.h as f32;
+                    out.instances.push(Instance { mesh: "sidewalk-joint".into(), transform: vec![n.1 as f32, n.0 as f32 * scale, 0.0, x as f32, -n.0 as f32, n.1 as f32 * scale, 0.0, y as f32, 0.0, 0.0, 1.0, zz], tint: (1.0, 1.0, 1.0) });
+                }
+            }
             let k = format!("{key}/{i}/{j}");
             let pz: Vec<f64> = bimopen::plugin::host::terrain_heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0)).collect();
             out.meshes.push(mesh(k.clone(), crate::linear::sweep(part, &pz, &b), b.mat));
@@ -238,7 +252,6 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         let kerb_out = crate::linear::kerb_outer(&tyv);
         let (lamp_o, tree_o) = (kerb_out + f("lamp_offset", 0.5), kerb_out + f("tree_offset", 1.2));
         let pit = crate::linear::pit(&tyv);
-        out.meshes.push(mesh("tree-pit".into(), crate::lawn::surface(&pit), "pit"));
         let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
         for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate() {
             for sg in [-1.0, 1.0] {
@@ -264,7 +277,35 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                     tp[11] += 0.003;
                     let mut soil = t.clone();
                     soil[11] -= f("pit_recess", 0.05) as f32;
-                    out.instances.push(Instance { mesh: "tree-pit".into(), transform: tp, tint: (1.0, 1.0, 1.0) });
+                    // «Pit finish»: soil, mulch, grass at the soil; a grate flush with the paving.
+                    let fin = tyv["pit_finish"].as_str().unwrap_or("Mulch");
+                    let shape_key = format!("{}-{}-{}", tyv["tree_pit"].as_str().unwrap_or("Square"), f("tree_pit_size", 1.2), f("pit_recess", 0.05));
+                    let pk = format!("tree-pit/{fin}/{shape_key}");
+                    let kk = format!("tree-pit/kerb/{shape_key}");
+                    if !out.meshes.iter().any(|m| m.key == pk) {
+                        out.materials.push(Material { id: pk.clone(), base_color: color(&format!("pit-{fin}")), texture: None, roughness: if fin == "Grate" { 0.5 } else { 1.0 }, vegetation: false });
+                        out.meshes.push(mesh(pk.clone(), crate::lawn::surface(&pit), &pk));
+                        // The 9 cm bevelled concrete kerb round the pit, its top flush with the paving.
+                        let rec = f("pit_recess", 0.05);
+                        let prof = crate::shape::kerb_profile(rec + 0.013);
+                        let mut k = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+                        for i in 0..pit.len() {
+                            let (a, b) = (pit[i], pit[(i + 1) % pit.len()]);
+                            let e = crate::shape::beam(b, a, 0.0, &prof);
+                            let base = k.sway.len() as u32;
+                            k.pos.extend(e.pos); k.nrm.extend(e.nrm); k.uv.extend(e.uv); k.sway.extend(e.sway);
+                            k.idx.extend(e.idx.iter().map(|x| x + base));
+                        }
+                        out.materials.push(Material { id: "pit-kerb".into(), base_color: color("concrete"), texture: None, roughness: 0.8, vegetation: false });
+                        out.meshes.push(mesh(kk.clone(), k, "pit-kerb"));
+                        // Root flare blended into the trunk, standing on the soil.
+                        let rt = (8.0f64 * 0.018).max(0.02);
+                        out.meshes.push(mesh("street-tree/flare".into(), crate::shape::root_flare(rt, 0.5, 11, lod), "bark"));
+                    }
+                    if fin == "Grate" { tp[11] = t[11] - 0.005; } else { tp[11] = soil[11] + 0.004; }
+                    out.instances.push(Instance { mesh: pk.clone(), transform: tp, tint: (1.0, 1.0, 1.0) });
+                    out.instances.push(Instance { mesh: kk, transform: t.clone(), tint: (1.0, 1.0, 1.0) });
+                    out.instances.push(Instance { mesh: "street-tree/flare".into(), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
                     out.instances.push(Instance { mesh: "street-tree/trunk".into(), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
                     out.instances.push(Instance { mesh: "street-tree/crown".into(), transform: soil, tint: (0.25, 0.45, 0.18) });
                 }

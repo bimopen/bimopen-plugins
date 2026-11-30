@@ -56,6 +56,50 @@ pub fn lathe(r: &dyn Fn(f64) -> f64, z0: f64, z1: f64, seg: u32, rings: u32, swa
     m
 }
 
+/// The root flare: a short sleeve of radius `r` and height `h` swelling into 3–5 buttresses at its foot,
+/// blended into the trunk at its top (seeded per species).
+pub fn root_flare(r: f64, h: f64, seed: u32, lod: u8) -> Mesh {
+    let mut x = seed.wrapping_mul(2654435761).max(1);
+    let mut rnd = || { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x as f64 / u32::MAX as f64 };
+    let (nb, ph) = (3.0 + (rnd() * 3.0).floor(), rnd() * TAU);
+    let (seg, rings) = match lod { 0 => (40, 8), 1 => (20, 4), _ => (10, 2) };
+    let mut m = lathe(&|_| r, 0.0, h, seg, rings, false);
+    for k in 0..m.sway.len() {
+        let (px, py, pz) = (m.pos[3 * k] as f64, m.pos[3 * k + 1] as f64, m.pos[3 * k + 2] as f64);
+        let u = 1.0 - pz / h;
+        let but = (nb * py.atan2(px) + ph).cos().max(0.0).powi(4);
+        let f = 1.0 + (0.9 + 3.2 * but) * u * u * u;
+        m.pos[3 * k] = (px * f) as f32;
+        m.pos[3 * k + 1] = (py * f) as f32;
+    }
+    m
+}
+
+/// A straight beam of `profile` (width offset, height) from `a` to `b` at height `z`: the pit's bevelled kerb.
+pub fn beam(a: (f64, f64), b: (f64, f64), z: f64, profile: &[(f64, f64)]) -> Mesh {
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+    let l = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt().max(1e-9);
+    let n = (-(b.1 - a.1) / l, (b.0 - a.0) / l);
+    for k in 0..profile.len() {
+        let (p, q) = (profile[k], profile[(k + 1) % profile.len()]);
+        let base = m.sway.len() as u32;
+        for (e, o) in [(a, p), (b, p), (b, q), (a, q)] {
+            m.pos.extend([(e.0 + n.0 * o.0) as f32, (e.1 + n.1 * o.0) as f32, (z + o.1) as f32]);
+            m.nrm.extend([0.0, 0.0, 1.0]);
+            m.uv.extend([0.0, 0.0]);
+            m.sway.push(0.0);
+        }
+        m.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+    m
+}
+
+/// The pit kerb's section: 9 cm wide, its top flush with the paving at 0, bevelled 12 mm, down to `-depth`.
+pub fn kerb_profile(depth: f64) -> Vec<(f64, f64)> {
+    let (w, b) = (0.09, 0.012);
+    vec![(0.0, -depth), (w, -depth), (w, -b), (w - b, 0.0), (b, 0.0), (0.0, -b)]
+}
+
 /// Segments around per level of detail (0 = finest).
 pub fn segments(lod: u8) -> (u32, u32) { match lod { 0 => (24, 16), 1 => (12, 8), _ => (6, 4) } }
 
@@ -126,6 +170,15 @@ mod tests {
     fn lod_reduces_triangles() {
         let s = &crate::season::species()[0];
         assert!(plant_meshes(s, 0).1.idx.len() > plant_meshes(s, 2).1.idx.len());
+    }
+    #[test]
+    fn flare_swells_at_the_foot() {
+        let m = root_flare(0.15, 0.5, 7, 1);
+        let r = |k: usize| ((m.pos[3 * k] as f64).powi(2) + (m.pos[3 * k + 1] as f64).powi(2)).sqrt();
+        let top = (0..m.sway.len()).filter(|&k| m.pos[3 * k + 2] > 0.49).map(r).fold(0.0, f64::max);
+        let foot = (0..m.sway.len()).filter(|&k| m.pos[3 * k + 2] < 0.01).map(r).fold(0.0, f64::max);
+        assert!((top - 0.15).abs() < 1e-3 && foot > 0.15 * 2.0, "{top} {foot}");
+        assert_eq!(beam((0.0, 0.0), (1.0, 0.0), 0.0, &kerb_profile(0.08)).idx.len(), 36);
     }
     #[test]
     fn symbols_per_detail() {
