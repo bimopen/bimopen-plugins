@@ -259,11 +259,14 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                         out.meshes.push(mesh("street-tree/trunk".into(), trunk, "bark"));
                         out.meshes.push(mesh("street-tree/crown".into(), crown, "leaf"));
                     }
+                    // The tree stands on the pit's soil: the sidewalk's top less the recess.
                     let mut tp = t.clone();
-                    tp[11] += 0.005;
+                    tp[11] += 0.003;
+                    let mut soil = t.clone();
+                    soil[11] -= f("pit_recess", 0.05) as f32;
                     out.instances.push(Instance { mesh: "tree-pit".into(), transform: tp, tint: (1.0, 1.0, 1.0) });
-                    out.instances.push(Instance { mesh: "street-tree/trunk".into(), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
-                    out.instances.push(Instance { mesh: "street-tree/crown".into(), transform: t, tint: (0.25, 0.45, 0.18) });
+                    out.instances.push(Instance { mesh: "street-tree/trunk".into(), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
+                    out.instances.push(Instance { mesh: "street-tree/crown".into(), transform: soil, tint: (0.25, 0.45, 0.18) });
                 }
             }
         }

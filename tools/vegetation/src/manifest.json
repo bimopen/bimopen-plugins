@@ -89,7 +89,8 @@
    "tree_offset": 1.2,
    "tree_pit": "Square",
    "tree_pit_size": 1.2,
-   "verge_material": "Grass"
+   "verge_material": "Grass",
+   "pit_recess": 0.05
   },
   "hedge": {
    "width": 0.6,
