@@ -33,6 +33,10 @@
   {
    "id": "grading",
    "placement": "sketch-region"
+  },
+  {
+   "id": "junction",
+   "placement": "none"
   }
  ],
  "commands": [

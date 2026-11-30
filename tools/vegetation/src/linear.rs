@@ -281,6 +281,10 @@ mod tests {
         assert_eq!(bays.len(), 9);
         assert_eq!([bays[1].mat, bays[2].mat, bays[3].mat, bays[4].mat], ["verge", "bay", "kerb", "sidewalk"]);
         assert_eq!(pit(&serde_json::json!({"tree_pit": "Round"})).len(), 24);
+        let ring: Vec<(f64, f64)> = (0..48).map(|k| { let a = k as f64 / 48.0 * std::f64::consts::TAU; (50.0 + 13.0 * a.cos(), 13.0 * a.sin()) }).collect();
+        let g = inside_gaps(&[(0.0, 0.0), (100.0, 0.0)], &[ring]);
+        assert!(g.len() == 1 && (g[0].0 - 37.0).abs() < 0.3 && (g[0].1 - 63.0).abs() < 0.3, "{g:?}");
+        assert_eq!(minus(vec![(0.0, 100.0)], &g).len(), 2);
         assert_eq!((sides("Alternating", 0), sides("Alternating", 1), sides("Symmetric", 3).len()), (&[1.0][..], &[-1.0][..], 2));
         assert_eq!(pit(&serde_json::json!({"tree_pit_size": 1.0}))[2], (0.5, 0.5));
         // A T junction: the side road ends on the main road's axis, on its left.
@@ -311,4 +315,39 @@ pub fn sides(arrangement: &str, k: usize) -> &'static [f64] {
         "Right only" => &[-1.0],
         _ => &[-1.0, 1.0],
     }
+}
+
+/// The stretches of `line` (by length) inside any of `regions`: a road passing through a roundabout.
+pub fn inside_gaps(line: &[(f64, f64)], regions: &[Vec<(f64, f64)>]) -> Vec<(f64, f64)> {
+    let st = stations(line);
+    let total = st.last().copied().unwrap_or(0.0);
+    let n = (total / 0.25).ceil().max(1.0) as usize;
+    let mut out: Vec<(f64, f64)> = vec![];
+    let mut start: Option<f64> = None;
+    for k in 0..=n {
+        let s = total * k as f64 / n as f64;
+        let p = sub(line, s, s)[0];
+        let ins = regions.iter().any(|r| crate::lawn::inside(p, r));
+        match (ins, start) {
+            (true, None) => start = Some(s),
+            (false, Some(a)) => { out.push((a, s)); start = None; }
+            _ => {}
+        }
+    }
+    if let Some(a) = start { out.push((a, total)); }
+    out
+}
+
+/// `intervals` less `gaps`.
+pub fn minus(intervals: Vec<(f64, f64)>, gaps: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut out = intervals;
+    for &(g0, g1) in gaps {
+        out = out.into_iter().flat_map(|(a, b)| {
+            let mut v = vec![];
+            if g0 > a { v.push((a, b.min(g0))); }
+            if g1 < b { v.push((a.max(g1), b)); }
+            v.into_iter().filter(|(x, y)| y - x > 1e-6).collect::<Vec<_>>()
+        }).collect();
+    }
+    out
 }

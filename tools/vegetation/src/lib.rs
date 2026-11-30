@@ -7,6 +7,7 @@ pub mod season;
 pub mod shape;
 pub mod lawn;
 pub mod linear;
+pub mod junction;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
@@ -45,6 +46,20 @@ impl Guest for Site {
             }
             return out;
         }
+        if kind == "junction" {
+            let v: serde_json::Value = serde_json::from_slice(&data).unwrap_or_default();
+            let spec = crate::junction::Spec::from_json(&v["inst"]);
+            let z = bimopen::plugin::host::terrain_heights(&[Point2 { x: spec.centre.0, y: spec.centre.1 }]).first().copied().flatten().unwrap_or(0.0);
+            for (i, part) in crate::junction::parts(&spec).into_iter().enumerate() {
+                let k = format!("junction#{:x}/{i}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
+                let mut m = crate::lawn::surface(&part.poly);
+                m.pos.chunks_exact_mut(3).for_each(|p| p[2] = (z + part.h) as f32);
+                out.materials.push(Material { id: part.mat.into(), base_color: color(part.mat), texture: None, roughness: 0.9, vegetation: false });
+                out.meshes.push(mesh(k.clone(), m, part.mat));
+                out.instances.push(Instance { mesh: k, transform: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], tint: (1.0, 1.0, 1.0) });
+            }
+            return out;
+        }
         if kind != "plant" { return linear_regen(&kind, &ty, &data, &pts, lod, out); }
         let Some(sp) = species_of(&ty) else { return out };
         let m = crate::season::month_north(ctx.month, ctx.latitude);
@@ -74,12 +89,17 @@ impl Guest for Site {
     fn symbol(_ctx: Context, kind: String, ty: String, data: Vec<u8>, v: ViewKind, d: Detail) -> Vec<Polyline> {
         let pts = points(&data);
         let det = match d { Detail::Coarse => 0, Detail::Medium => 1, Detail::Fine => 2 };
+        if kind == "junction" {
+            let v: serde_json::Value = serde_json::from_slice(&data).unwrap_or_default();
+            let spec = crate::junction::Spec::from_json(&v["inst"]);
+            return crate::junction::parts(&spec).into_iter().map(|p| Polyline { points: p.poly.into_iter().map(|(x, y)| Point2 { x, y }).collect(), closed: true, fill: None, weight: 1 }).collect();
+        }
         if kind == "lawn" { return vec![Polyline { points: pts, closed: true, fill: (det > 0).then_some((0.55, 0.75, 0.45)), weight: 1 }]; }
         if kind != "plant" {
             let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
             let mut line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
             if kind == "road" {
-                let parks: Vec<Vec<(f64, f64)>> = bimopen::plugin::host::regions("parking-area").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect();
+                let parks: Vec<Vec<(f64, f64)>> = bimopen::plugin::host::regions("parking-area").into_iter().chain(bimopen::plugin::host::regions("junction")).map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect();
                 if !parks.is_empty() { line = crate::linear::clip_at(&line, &parks); }
             }
             let mut lines = match kind.as_str() {
@@ -138,16 +158,20 @@ impl Guest for Site {
 }
 
 fn color(mat: &str) -> (f32, f32, f32, f32) {
-    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.54, 0.54, 0.53, 1.0), "joint" => (0.36, 0.36, 0.36, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), "pit" => (0.28, 0.2, 0.14, 1.0), "pit-Soil" => (0.29, 0.23, 0.16, 1.0), "pit-Mulch" => (0.24, 0.17, 0.12, 1.0), "pit-Grass" => (0.36, 0.5, 0.26, 1.0), "pit-Grate" => (0.17, 0.17, 0.18, 1.0), "concrete" => (0.66, 0.65, 0.62, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
+    match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.54, 0.54, 0.53, 1.0), "joint" => (0.36, 0.36, 0.36, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), "pit" => (0.28, 0.2, 0.14, 1.0), "marking" => (0.95, 0.95, 0.93, 1.0), "marking-area" => (0.8, 0.8, 0.78, 1.0), "pit-Soil" => (0.29, 0.23, 0.16, 1.0), "pit-Mulch" => (0.24, 0.17, 0.12, 1.0), "pit-Grass" => (0.36, 0.5, 0.26, 1.0), "pit-Grate" => (0.17, 0.17, 0.18, 1.0), "concrete" => (0.66, 0.65, 0.62, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
 }
 
 fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut out: Output) -> Output {
     let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
     let mut line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
     // An access road ends at the parking boundary.
-    let parks: Vec<Vec<(f64, f64)>> = if kind == "road" { bimopen::plugin::host::regions("parking-area").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect() } else { vec![] };
+    let parks: Vec<Vec<(f64, f64)>> = if kind == "road" { bimopen::plugin::host::regions("parking-area").into_iter().chain(bimopen::plugin::host::regions("junction")).map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect() } else { vec![] };
+    // A road crossing a roundabout keeps both ends: the stretch inside is cut from every band.
+    let jun: Vec<Vec<(f64, f64)>> = if kind == "road" { bimopen::plugin::host::regions("junction").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect() } else { vec![] };
+    let parks: Vec<Vec<(f64, f64)>> = parks.into_iter().filter(|r| !jun.contains(r)).collect();
     let clipped = !parks.is_empty() && crate::linear::clip_at(&line, &parks).len() != line.len() || parks.iter().any(|r| line.last().is_some_and(|&p| crate::lawn::inside(p, r)));
     if !parks.is_empty() { line = crate::linear::clip_at(&line, &parks); }
+    let ring_gaps = crate::linear::inside_gaps(&line, &jun);
     let pts: Vec<Point2> = line.iter().map(|&(x, y)| Point2 { x, y }).collect();
     let pts = &pts[..];
     let z: Vec<f64> = bimopen::plugin::host::terrain_heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
@@ -185,6 +209,14 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
             let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
             crate::linear::kept(total, &js, side, half + rr, if start_on { trim } else { 0.0 }, if end_on { trim } else { 0.0 }).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect()
         } else { vec![line.clone()] };
+        let parts: Vec<Vec<(f64, f64)>> = if ring_gaps.is_empty() { parts } else {
+            let full = crate::linear::stations(&line).last().copied().unwrap_or(0.0);
+            let spans = if crate::linear::is_side(&b) && kind == "road" {
+                let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
+                crate::linear::kept(full, &js, side, half + rr, if start_on { trim } else { 0.0 }, if end_on { trim } else { 0.0 })
+            } else { vec![(0.0, full)] };
+            crate::linear::minus(spans, &ring_gaps).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect()
+        };
         for (j, part) in parts.iter().enumerate() {
             // Mid-grey sidewalk slabs: a joint across every metre.
             if b.mat == "sidewalk" && lod < 2 {
@@ -257,7 +289,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
         // They stand on the paving: a sidewalk's top, a path's surface.
         let top = crate::linear::section(kind, &tyv).last().map_or(0.15, |b| b.h) as f32;
-        for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate() {
+        for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate().filter(|(_, (p, _))| !jun.iter().any(|r| crate::lawn::inside(*p, r))) {
             let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
             for &sg in crate::linear::sides(arr, i / 2) {
                 let o = if i % 2 == 0 { lamp_o } else { tree_o };
