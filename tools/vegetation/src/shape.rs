@@ -28,11 +28,11 @@ pub fn trunk_share(s: &Species) -> f64 {
     }
 }
 
-pub struct Mesh { pub pos: Vec<f32>, pub nrm: Vec<f32>, pub uv: Vec<f32>, pub sway: Vec<f32>, pub idx: Vec<u32> }
+pub struct Mesh { pub pos: Vec<f32>, pub nrm: Vec<f32>, pub uv: Vec<f32>, pub sway: Vec<f32>, pub idx: Vec<u32>, pub col: Vec<f32> }
 
 /// Surface of revolution of `r(t)` from z0 to z1, `seg` around, `rings` up; sway grows with height.
 pub fn lathe(r: &dyn Fn(f64) -> f64, z0: f64, z1: f64, seg: u32, rings: u32, sway: bool) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
     for j in 0..=rings {
         let t = j as f64 / rings as f64;
         let z = z0 + (z1 - z0) * t;
@@ -77,7 +77,7 @@ pub fn root_flare(r: f64, h: f64, seed: u32, lod: u8) -> Mesh {
 
 /// A straight beam of `profile` (width offset, height) from `a` to `b` at height `z`: the pit's bevelled kerb.
 pub fn beam(a: (f64, f64), b: (f64, f64), z: f64, profile: &[(f64, f64)]) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
     let l = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt().max(1e-9);
     let n = (-(b.1 - a.1) / l, (b.0 - a.0) / l);
     for k in 0..profile.len() {

@@ -35,7 +35,7 @@ struct Card { p: V, dir: Option<V>, len: f64, wid: f64 }
 
 struct Build { bark: Mesh, cards: Vec<Card>, sides: [u32; 3], r_tip: f64, r_root: f64, ph: f64 }
 
-fn empty() -> Mesh { Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] } }
+fn empty() -> Mesh { Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] } }
 
 impl Build {
     /// Sway from radius: 0 at the trunk, 1 at the thinnest twigs.
@@ -108,7 +108,7 @@ fn leaf_len(s: &Species) -> f64 {
 }
 
 /// The mockup's leaf-texture shape for a species leaf description.
-fn js_shape(leaf: &str) -> &'static str {
+pub fn js_shape(leaf: &str) -> &'static str {
     match leaf.split(' ').next().unwrap_or("") {
         "lobed" => "lobed", "cordate" => "heart", "palmate" => "palmate", "lanceolate" => "narrow", "fan" => "fan",
         "orbicular" => "round", "compound" => "compound", "needle" => "needle", "scale" => "scale", "linear" => "blade",
@@ -118,235 +118,6 @@ fn js_shape(leaf: &str) -> &'static str {
 
 /// Card side / leaf length (the mockup's cardRatio).
 fn card_ratio(shape: &str) -> f64 { match shape { "palmate" => 0.234, "compound" => 0.29, _ => 0.18 } }
-
-type P2 = [f64; 2];
-fn quad(out: &mut Vec<P2>, p0: P2, c: P2, p1: P2) {
-    for i in 1..=12 { let t = i as f64 / 12.0; let u = 1.0 - t; out.push([u * u * p0[0] + 2.0 * u * t * c[0] + t * t * p1[0], u * u * p0[1] + 2.0 * u * t * c[1] + t * t * p1[1]]); }
-}
-fn cubic(out: &mut Vec<P2>, p0: P2, a: P2, b: P2, p1: P2) {
-    for i in 1..=12 {
-        let t = i as f64 / 12.0; let u = 1.0 - t;
-        let k = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
-        out.push([k[0] * p0[0] + k[1] * a[0] + k[2] * b[0] + k[3] * p1[0], k[0] * p0[1] + k[1] * a[1] + k[2] * b[1] + k[3] * p1[1]]);
-    }
-}
-fn ellipse(cx: f64, cy: f64, rx: f64, ry: f64, n: usize, serr: f64) -> Vec<P2> {
-    (0..n).map(|a| { let t = a as f64 / n as f64 * TAU; let rr = 1.0 + serr * if a % 2 == 1 { 1.0 } else { -1.0 }; [cx + t.cos() * rx * rr, cy + t.sin() * ry * rr] }).collect()
-}
-
-/// Outline polygons of one leaf as `leafPath` draws it (canvas axes: base at 0, tip at (0,-1)), plus the ray centre.
-fn leaf_path(shape: &str) -> (Vec<Vec<P2>>, P2) {
-    let lanceo = |k: f64| { let mut v = vec![[0.0, 0.0]]; quad(&mut v, [0.0, 0.0], [k, -0.45], [0.0, -1.0]); quad(&mut v, [0.0, -1.0], [-k, -0.45], [0.0, 0.0]); v };
-    match shape {
-        "lobed" => {
-            let mut v = vec![ellipse(0.0, -0.5, 0.16, 0.5, 24, 0.0)];
-            for (t, r) in [(0.3, 0.13), (0.5, 0.15), (0.7, 0.13), (0.86, 0.09)] { for sd in [-1.0, 1.0] { v.push(ellipse(sd * 0.12, -t, r, r, 16, 0.0)); } }
-            (v, [0.0, -0.5])
-        }
-        "palmate" => {
-            let v = (-2..=2).map(|i| {
-                let (c, s) = ((i as f64 * 0.55).cos(), (i as f64 * 0.55).sin());
-                let tip = -(1.0 - (i as f64).abs() * 0.15);
-                let mut p = vec![[0.0, 0.0]];
-                quad(&mut p, [0.0, 0.0], [0.2, -0.45], [0.0, tip]); quad(&mut p, [0.0, tip], [-0.2, -0.45], [0.0, 0.0]);
-                p.into_iter().map(|q| [q[0] * c - q[1] * s, q[0] * s + q[1] * c]).collect()
-            }).collect();
-            (v, [0.0, -0.08])
-        }
-        "heart" => {
-            let mut v = vec![[0.0, -1.0]];
-            cubic(&mut v, [0.0, -1.0], [0.55, -0.7], [0.55, -0.05], [0.0, -0.12]); cubic(&mut v, [0.0, -0.12], [-0.55, -0.05], [-0.55, -0.7], [0.0, -1.0]);
-            (vec![v], [0.0, -0.45])
-        }
-        "round" => (vec![ellipse(0.0, -0.45, 0.36, 0.45, 24, 0.0)], [0.0, -0.45]),
-        "narrow" => (vec![lanceo(0.13)], [0.0, -0.5]),
-        "fanleaf" => { let mut v = vec![[0.0, 0.0], [0.5, -0.8]]; quad(&mut v, [0.5, -0.8], [0.0, -1.05], [-0.5, -0.8]); (vec![v], [0.0, -0.55]) }
-        _ => (vec![lanceo(0.32)], [0.0, -0.45]),
-    }
-}
-
-/// Star outline of the union of polygons seen from `c`: `n` rays, farthest edge hit on each.
-fn star(polys: &[Vec<P2>], c: P2, n: usize) -> Vec<P2> {
-    (0..n).map(|i| {
-        let a = i as f64 / n as f64 * TAU - PI / 2.0;
-        let d = [a.cos(), a.sin()];
-        let mut best = 0.0f64;
-        for p in polys {
-            for k in 0..p.len() {
-                let (e0, e1) = (p[k], p[(k + 1) % p.len()]);
-                let e = [e1[0] - e0[0], e1[1] - e0[1]];
-                let den = d[0] * e[1] - d[1] * e[0];
-                if den.abs() < 1e-12 { continue; }
-                let w = [e0[0] - c[0], e0[1] - c[1]];
-                let t = (w[0] * e[1] - w[1] * e[0]) / den;
-                let u = (w[0] * d[1] - w[1] * d[0]) / den;
-                if t > 0.0 && (0.0..=1.0).contains(&u) { best = best.max(t); }
-            }
-        }
-        [c[0] + d[0] * best, c[1] + d[1] * best]
-    }).collect()
-}
-
-/// A flat leaf-card template: vertices in card space (x right, y up, both in -0.5..0.5) and triangles.
-#[derive(Default)]
-struct Tpl { v: Vec<P2>, i: Vec<u32> }
-impl Tpl {
-    /// Canvas point (0..1, y down) to card space.
-    fn push(&mut self, p: P2) -> u32 { self.v.push([p[0] - 0.5, 0.5 - p[1]]); self.v.len() as u32 - 1 }
-    fn fan(&mut self, c: P2, ring: &[P2]) {
-        let o = self.push(c);
-        let b = self.v.len() as u32;
-        for &p in ring { self.push(p); }
-        let n = ring.len() as u32;
-        for k in 0..n { self.i.extend([o, b + k, b + (k + 1) % n]); }
-    }
-    fn tri(&mut self, a: P2, b: P2, c: P2) { let x = self.push(a); let y = self.push(b); let z = self.push(c); self.i.extend([x, y, z]); }
-    /// Stroke a segment of width `w` as a quad.
-    fn line(&mut self, a: P2, b: P2, w: f64) {
-        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-        let l = dx.hypot(dy).max(1e-9);
-        let (nx, ny) = (-dy / l * w * 0.5, dx / l * w * 0.5);
-        let k = self.push([a[0] + nx, a[1] + ny]); self.push([a[0] - nx, a[1] - ny]); self.push([b[0] - nx, b[1] - ny]); self.push([b[0] + nx, b[1] + ny]);
-        self.i.extend([k, k + 1, k + 2, k, k + 2, k + 3]);
-    }
-    /// One leaf at canvas (x,y), turned by `ang`, length `l`, outline cut with `rays` rays.
-    fn leaf(&mut self, x: f64, y: f64, ang: f64, l: f64, sh: &str, rays: usize) {
-        let (c, s) = (ang.cos(), ang.sin());
-        let tf = |q: P2| [x + (q[0] * c - q[1] * s) * l, y + (q[0] * s + q[1] * c) * l];
-        if sh == "compound" {
-            self.line(tf([0.0, 0.0]), tf([0.0, -1.0]), 1.2 / 256.0);
-            for k in 0..7 {
-                let (t, sd) = if k < 6 { (0.18 + (k / 2) as f64 * 0.28, if k % 2 == 1 { 1.0 } else { -1.0 }) } else { (0.96, 0.0) };
-                let ring: Vec<P2> = ellipse(sd * 0.2, -t, 0.11, 0.16, rays.max(6) & !1, 0.12).into_iter().map(tf).collect();
-                self.fan(tf([sd * 0.2, -t]), &ring);
-            }
-            return;
-        }
-        let (polys, cen) = leaf_path(sh);
-        let ring: Vec<P2> = star(&polys, cen, rays).into_iter().map(tf).collect();
-        self.fan(tf(cen), &ring);
-    }
-}
-
-/// The leaf card as `leafTexture` paints quadrant `q`, cut into geometry. `lod` thins outlines and strokes.
-fn card_tpl(shape: &str, q: u32, lod: u8) -> Tpl {
-    let mut r = Rng::new(shape.len() as u32 * 97 + 3 + q * 131);
-    let mut g = Tpl::default();
-    let rays = [12, 8, 5][lod as usize];
-    let px = 1.0 / 256.0;
-    if lod == 2 && !matches!(shape, "frond" | "fan" | "needle" | "scale" | "blade") {
-        // Coarsest: one leaf filling the card.
-        let sh = if shape == "broad" { "narrow" } else { shape };
-        g.leaf(0.5, 0.99, 0.0, 0.95, sh, rays);
-        return g;
-    }
-    match shape {
-        "needle" | "scale" => {
-            let per = if shape == "needle" { 44 } else { 26 };
-            let step = [1, 2, 4][lod as usize];
-            for t in 0..5 {
-                let a = -PI / 2.0 + (t as f64 - 2.0) * 0.35;
-                let (x0, y0) = (0.5, 1.0);
-                let (x1, y1) = (x0 + a.cos() * 0.6, y0 + a.sin() * 0.95);
-                g.line([x0, y0], [x1, y1], 1.4 * px * step as f64);
-                for k in 0..per {
-                    let u = k as f64 / 44.0;
-                    let (x, y) = (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u);
-                    r.f();
-                    if shape == "needle" {
-                        let aa = a + if k % 2 == 1 { 1.0 } else { -1.0 } * (0.5 + r.f() * 0.4);
-                        if k % step == 0 { g.line([x, y], [x + aa.cos() * 0.11, y + aa.sin() * 0.11], 1.1 * px * step as f64); }
-                    } else {
-                        let ox = r.c() * 14.0 * px;
-                        if k % step == 0 {
-                            let (ca, sa) = (a.cos(), a.sin());
-                            let (rx, ry) = (9.0 * px, 14.0 * px);
-                            let e: Vec<P2> = (0..4).map(|j| { let th = j as f64 * PI / 2.0; let (ex, ey) = (th.cos() * rx, th.sin() * ry); [x + ox + ex * ca - ey * sa, y + ex * sa + ey * ca] }).collect();
-                            g.fan([x + ox, y], &e);
-                        }
-                    }
-                }
-            }
-        }
-        "frond" => {
-            g.line([0.5, 1.0], [0.5, 0.0], 3.0 * px);
-            let step = [1, 2, 3][lod as usize];
-            for k in 0..26 {
-                let y = 1.0 - k as f64 / 26.0;
-                let len = 0.45 * (0.6 + 0.4 * (k as f64 / 26.0 * PI).sin());
-                for sd in [-1.0, 1.0] {
-                    r.f();
-                    let tip = [0.5 + sd * len, y + (12.0 + r.f() * 8.0) * px];
-                    if k % step == 0 { g.tri([0.5, y - 2.0 * px], [0.5, y + 2.0 * px], tip); }
-                }
-            }
-        }
-        "fan" => {
-            let step = [1, 2, 3][lod as usize];
-            for k in 0..34 {
-                let a = -PI * 0.95 + k as f64 / 33.0 * PI * 0.9;
-                r.f();
-                if k % step != 0 { continue; }
-                let (b, e) = ([0.5, 0.95], [0.5 + a.cos() * 0.48, 0.95 + a.sin() * 0.9]);
-                let w = 6.0 * px * step as f64;
-                let (nx, ny) = (-a.sin() * w * 0.5, a.cos() * w * 0.5);
-                g.tri(b, [e[0] + nx, e[1] + ny], [e[0] - nx, e[1] - ny]);
-            }
-        }
-        "broad" => {
-            // The narrow outline widened 3.2x, rooted at the card's bottom centre.
-            let (polys, cen) = leaf_path("narrow");
-            let ring: Vec<P2> = star(&polys, cen, rays * 2).into_iter().map(|p| [0.5 + p[0] * 3.2, 1.0 + p[1]]).collect();
-            g.fan([0.5, 1.0 + cen[1]], &ring);
-        }
-        "blade" => {
-            let n = [6, 3, 2][lod as usize];
-            for k in 0..5 {
-                r.f();
-                let x = 0.3 + k as f64 * 0.1;
-                let (c1, tip, c2) = (x + r.c() * 40.0 * px, x + r.c() * 60.0 * px, x + r.c() * 20.0 * px);
-                let mut left = vec![]; quad(&mut left, [x - 6.0 * px, 1.0], [c1, 0.4], [tip, 0.0]);
-                let mut right = vec![]; quad(&mut right, [tip, 0.0], [c2, 0.4], [x + 6.0 * px, 1.0]);
-                let (l, rr): (Vec<P2>, Vec<P2>) = (left.into_iter().step_by(12 / n).collect(), right.into_iter().step_by(12 / n).collect());
-                // Strip between the two sides, base to tip.
-                let b0 = g.push([x - 6.0 * px, 1.0]); g.push([x + 6.0 * px, 1.0]);
-                let m = l.len().min(rr.len());
-                let mut prev = (b0, b0 + 1);
-                for j in 0..m {
-                    let a = g.push(l[j]); let c = g.push(rr[m - 1 - j]);
-                    g.i.extend([prev.0, prev.1, c, prev.0, c, a]);
-                    prev = (a, c);
-                }
-            }
-        }
-        "thick" => {
-            let mut v = vec![[0.28, 1.0]];
-            quad(&mut v, [0.28, 1.0], [0.3, 0.3], [0.5, 0.0]); quad(&mut v, [0.5, 0.0], [0.7, 0.3], [0.72, 1.0]);
-            let v: Vec<P2> = v.into_iter().step_by([1, 2, 4][lod as usize]).collect();
-            g.fan([0.5, 0.6], &v);
-        }
-        _ => {
-            // A thin curved shoot, leaves alternating along it.
-            let sh = shape;
-            let bend = r.c() * 0.5;
-            let pts: Vec<P2> = (0..=12).map(|k| { let u = k as f64 / 12.0; [0.5 + (u * 1.6).sin() * 0.18 * bend * 2.0 + u * u * 0.08 * bend.signum(), 0.98 - u * 0.9] }).collect();
-            for k in 0..12 { g.line(pts[k], pts[k + 1], (1.6 * (1.0 - k as f64 / 13.0) + 0.3) * px); }
-            let nl = if matches!(shape, "palmate" | "compound") { 7 } else { 13 };
-            let mul = match shape { "palmate" => 1.3, "compound" => 1.6, _ => 1.0 };
-            for k in 0..nl {
-                let u = 0.12 + k as f64 / nl as f64 * 0.86;
-                let i = ((u * 12.0) as usize).min(11);
-                let (pa, pb) = (pts[i], pts[i + 1]);
-                let dir = (pb[1] - pa[1]).atan2(pb[0] - pa[0]);
-                let side = if k % 2 == 1 { 1.0 } else { -1.0 };
-                let ang = dir + PI / 2.0 + side * (0.55 + r.f() * 0.45);
-                let l = (0.15 + r.f() * 0.06) * (1.0 - u * 0.25) * mul;
-                g.leaf(pa[0], pa[1], ang, l, sh, rays);
-            }
-        }
-    }
-    g
-}
 
 /// Clipped hedge: upright stems, leaves mostly on the outer shell and the top (x along, y across).
 fn hedge(b: &mut Build, rng: &mut Rng, h: f64, lh: f64, ls: f64) {
@@ -666,9 +437,8 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, Mesh) {
         "tree" | "conifer" if tree_habit => broadleaf(&mut b, s, &mut rng, h, ra, lod, ls),
         _ => shrub(&mut b, s, &mut rng, h, ls),
     }
-    // Four card variants, as the texture's four quadrants.
-    let tpl: Vec<Tpl> = (0..4).map(|q| card_tpl(shape, q, lod)).collect();
-    let per = tpl.iter().map(|t| t.i.len() / 3).max().unwrap_or(1).max(1);
+    // A quad per card: two triangles.
+    let per = 2usize;
     let budget = [60_000usize, 15_000, 3_000][lod as usize];
     let bark_tris = b.bark.idx.len() / 3;
     let room = budget.saturating_sub(bark_tris).max(budget / 5);
@@ -696,16 +466,17 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, Mesh) {
         };
         let wid = if c.wid > 0.0 { c.wid } else { c.len };
         let n = norm(cross(side, u));
-        let t = &tpl[ci % 4];
+        // The card shows quadrant `ci % 4` of the shape's 2x2 leaf texture (v up).
+        let (qx, qy) = ((ci % 2) as f32, ((ci / 2) % 2) as f32);
         let base = leaves.sway.len() as u32;
-        for v in &t.v {
+        for v in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
             let q = add(add(c.p, mul(side, v[0] * wid)), mul(u, v[1] * c.len));
             leaves.pos.extend(q.map(|x| x as f32));
             leaves.nrm.extend(n.map(|x| x as f32));
-            leaves.uv.extend([(v[0] + 0.5) as f32, (v[1] + 0.5) as f32]);
+            leaves.uv.extend([(qx + v[0] as f32 + 0.5) * 0.5, 1.0 - (qy + 0.5 - v[1] as f32) * 0.5]);
             leaves.sway.push(1.0);
         }
-        leaves.idx.extend(t.i.iter().map(|i| base + i));
+        leaves.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
     }
     // fit to the species height and crown, base on the ground (hedges and climbers keep their size)
     let (mut mz, mut mr) = (0.01f64, 0.01f64);

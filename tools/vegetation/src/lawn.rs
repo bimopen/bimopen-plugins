@@ -34,7 +34,7 @@ const MEADOW: (f64, f64, f64, f64, f64, f64, f64) = (0.16, 140.0, 0.5, 0.35, 0.0
 
 /// A turf patch (side `1/sqrt(density)`): the mockup's blade template and per-blade hashes, baked.
 pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
     let side = 1.0 / density(lod).max(1.0).sqrt();
     let (sp, per, width, hk, dref) = band(lod);
     let (hgt, dens, var, mix, flow, clover, worn0) = MEADOW;
@@ -65,7 +65,21 @@ pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
                 let fdir = (-sa, ca);
                 let lean = (0.12 + 0.55 * h2) * bh;
                 let base = m.sway.len() as u32;
+                // BLADE_MAIN's per-blade colour as a factor of the patch tint (hue, wide, clover, dark base, flowers, dry tips).
+                let k0 = mixc((0.88, 1.02, 0.86), (1.06, 0.99, 0.9), h1 as f32);
+                let mut k = (k0.0 / 0.97, k0.1 / 1.005, k0.2 / 0.88);
+                if is_w { k = (k.0 * 0.86, k.1 * 0.95, k.2 * 0.9); }
+                if is_c { k = (k.0 * 0.75, k.1 * 0.95, k.2 * 0.8); }
+                let rb = srgb(0x56703a);
+                let rel = |c: (f32, f32, f32)| (c.0 / rb.0, c.1 / rb.1, c.2 / rb.2);
+                let fc = rel(if h2 < 0.5 { srgb(0xf4f1ea) } else if h2 < 0.75 { (0.95, 0.78, 0.15) } else { (0.55, 0.42, 0.85) });
+                let dry = rel(srgb(0x8c8a5c));
+                let mut col = vec![];
                 let mut vert = |x: f64, y: f64| {
+                    let mut c = mixc((k.0 * 0.12, k.1 * 0.12, k.2 * 0.12), k, smooth(0.0, 0.75, y) as f32);
+                    if is_f { c = mixc(c, fc, smooth(0.78, 0.86, y) as f32); }
+                    c = mixc(c, dry, (smooth(0.6, 1.0, y) * if h4 >= 0.8 { 0.5 } else { 0.0 } * if sp <= 0.1 { 1.0 } else { 0.0 }) as f32);
+                    col.extend([c.0.max(0.0).powf(2.2), c.1.max(0.0).powf(2.2), c.2.max(0.0).powf(2.2)]);
                     let w = if is_f { width * (0.6 + smooth(0.75, 0.9, y) * 6.0) * (1.0 - smooth(0.92, 1.0, y)) }
                         else { width * (1.0 - y * y * 0.92) * (0.7 + 0.6 * h2) * if is_w { 1.9 } else { 1.0 } * if is_c { 4.5 } else { 1.0 } };
                     let (px, py) = (p.0 + x * w * ca + fdir.0 * y * y * lean, p.1 + x * w * sa + fdir.1 * y * y * lean);
@@ -76,6 +90,7 @@ pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
                 };
                 for k in 0..5 { let y = k as f64 / 5.0; vert(-0.5, y); vert(0.5, y); }
                 vert(0.0, 1.0);
+                m.col.extend(col);
                 for k in 0..4 { let a = base + k * 2; m.idx.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]); }
                 let a = base + 8;
                 m.idx.extend([a, a + 1, a + 2]);
@@ -143,7 +158,7 @@ pub fn tufts(poly: &[(f64, f64)], lod: u8) -> Vec<(f64, f64)> {
 
 /// The region as a fan of triangles at z = 0 (convex or star-shaped outlines).
 pub fn surface(poly: &[(f64, f64)]) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
     for &(x, y) in poly { m.pos.extend([x as f32, y as f32, 0.0]); m.nrm.extend([0.0, 0.0, 1.0]); m.uv.extend([x as f32, y as f32]); m.sway.push(0.0); }
     for i in 1..poly.len().saturating_sub(1) as u32 { m.idx.extend([0, i, i + 1]); }
     m
@@ -151,7 +166,7 @@ pub fn surface(poly: &[(f64, f64)]) -> Mesh {
 
 /// Fallen leaves under a crown of radius `rc`: small flat cards, denser near the trunk.
 pub fn litter_mesh(rc: f64, count: u32, seed: u32) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
     let mut s = seed.wrapping_mul(2246822519) | 1;
     let mut r = || { s ^= s << 13; s ^= s >> 17; s ^= s << 5; s as f64 / u32::MAX as f64 };
     for _ in 0..count {
@@ -161,7 +176,7 @@ pub fn litter_mesh(rc: f64, count: u32, seed: u32) -> Mesh {
         let k = m.sway.len() as u32;
         for (u, v) in [(-1.0, -0.4), (1.0, -0.4), (1.0, 0.4), (-1.0, 0.4)] {
             m.pos.extend([(x + l * (u * b.cos() - v * b.sin())) as f32, (y + l * (u * b.sin() + v * b.cos())) as f32, z as f32]);
-            m.nrm.extend([0.0, 0.0, 1.0]); m.uv.extend([(u as f32 + 1.0) / 2.0, (v as f32 + 0.4) / 0.8]); m.sway.push(0.0);
+            m.nrm.extend([0.0, 0.0, 1.0]); m.uv.extend([(v as f32 + 0.4) / 0.8 * 0.5, 0.5 + (u as f32 + 1.0) / 4.0]); m.sway.push(0.0);
         }
         m.idx.extend([k, k + 1, k + 2, k, k + 2, k + 3]);
     }

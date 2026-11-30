@@ -78,7 +78,8 @@ impl Guest for Site {
         };
         let leaf = if crate::season::flowering(&sp, m) { sp.flower.as_ref().map(|f| hex(&f.color)).unwrap_or(leaf) } else { leaf };
         out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), roughness: 0.9, vegetation: false });
-        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, roughness: 0.7, vegetation: true });
+        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(&sp.leaf))), roughness: 0.7, vegetation: true });
+        out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some("leaf:leaflet".into()), roughness: 0.7, vegetation: false });
         out.meshes.push(mesh(format!("{key}/trunk"), trunk, "bark"));
         // Every tree: the root flare blended into its trunk, scaled with it.
         let is_tree = matches!(sp.category.as_str(), "tree" | "conifer" | "palm");
@@ -91,7 +92,7 @@ impl Guest for Site {
         let litter = is_tree && sp.leaf_habit == "deciduous" && matches!(m, 10 | 11 | 12 | 1) && lod < 2;
         if litter {
             let rc = sp.crown.unwrap_or(4.0) / 2.0;
-            out.meshes.push(mesh(format!("{key}/litter{m}"), crate::lawn::litter_mesh(rc, if m == 10 { 250 } else { 700 } / (lod as u32 + 1), sp.name.len() as u32), "leaf"));
+            out.meshes.push(mesh(format!("{key}/litter{m}"), crate::lawn::litter_mesh(rc, if m == 10 { 250 } else { 700 } / (lod as u32 + 1), sp.name.len() as u32), "litter"));
         }
         if !bare { out.meshes.push(mesh(format!("{key}/crown"), crown, "leaf")); }
         for (i, p) in pts.iter().enumerate() {
@@ -301,7 +302,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         if let Some(sp) = crate::season::species().into_iter().find(|s| s.name == "Privet hedge") {
             let (_, leaves) = crate::tree::tree_meshes(&sp, lod, 3);
             let lk = format!("hedge-leaves#{lod}");
-            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, roughness: 0.7, vegetation: true });
+            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(&sp.leaf))), roughness: 0.7, vegetation: true });
             out.meshes.push(mesh(lk.clone(), leaves, "leaf"));
             let zs = bimopen::plugin::host::terrain_heights(pts);
             let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
@@ -344,7 +345,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                     (sp.height, sp.crown) = (Some(8.0), Some(4.0));
                     let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
                     if !out.meshes.iter().any(|m| m.key == "street-tree/trunk") {
-                        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, roughness: 0.7, vegetation: true });
+                        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(&sp.leaf))), roughness: 0.7, vegetation: true });
                         out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, roughness: 0.9, vegetation: false });
                         out.meshes.push(mesh("street-tree/trunk".into(), trunk, "bark"));
                         out.meshes.push(mesh("street-tree/crown".into(), crown, "leaf"));
@@ -365,7 +366,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                         // The 9 cm bevelled concrete kerb round the pit, its top flush with the paving.
                         let rec = f("pit_recess", 0.05);
                         let prof = crate::shape::kerb_profile(rec + 0.013);
-                        let mut k = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
+                        let mut k = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
                         for i in 0..pit.len() {
                             let (a, b) = (pit[i], pit[(i + 1) % pit.len()]);
                             let e = crate::shape::beam(b, a, 0.0, &prof);
@@ -424,7 +425,7 @@ fn hex(c: &str) -> (f64, f64, f64) {
 }
 
 fn mesh(key: String, m: crate::shape::Mesh, material: &str) -> Mesh {
-    Mesh { key, positions: m.pos, normals: m.nrm, uvs: m.uv, sway: m.sway, indices: m.idx, material: material.into() }
+    Mesh { key, positions: m.pos, normals: m.nrm, uvs: m.uv, sway: m.sway, colors: m.col, indices: m.idx, material: material.into() }
 }
 
 fn points(data: &[u8]) -> Vec<Point2> {
