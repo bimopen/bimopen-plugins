@@ -83,7 +83,7 @@ impl Guest for Site {
         };
         let leaf = if crate::season::flowering(&sp, m) { sp.flower.as_ref().map(|f| hex(&f.color)).unwrap_or(leaf) } else { leaf };
         out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), image: None, roughness: 0.9, sways: false, casts_shadow: true });
-        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image(crate::tree::js_shape(&sp.leaf))), roughness: 0.7, sways: true, casts_shadow: true });
+        leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf));
         out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image("leaflet")), roughness: 0.7, sways: false, casts_shadow: false });
         out.meshes.push(mesh(format!("{key}/trunk"), trunk, "bark"));
         // Every tree: the root flare blended into its trunk, scaled with it.
@@ -99,14 +99,14 @@ impl Guest for Site {
             let rc = sp.crown.unwrap_or(4.0) / 2.0;
             out.meshes.push(mesh(format!("{key}/litter{m}"), crate::lawn::litter_mesh(rc, if m == 10 { 250 } else { 700 } / (lod as u32 + 1), sp.name.len() as u32), "litter"));
         }
-        if !bare { out.meshes.push(mesh(format!("{key}/crown"), crown, "leaf")); }
+        let crowns = if bare { vec![] } else { leaf_meshes(&mut out, &format!("{key}/crown"), crown) };
         for (i, p) in pts.iter().enumerate() {
             let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
             let t = vec![1.0, 0.0, 0.0, p.x as f32, 0.0, 1.0, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz];
             out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
             if is_tree { out.instances.push(Instance { mesh: format!("{key}/flare"), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
             if litter { out.instances.push(Instance { mesh: format!("{key}/litter{m}"), transform: t.clone(), tint: (0.55, 0.36, 0.16) }); }
-            if !bare { out.instances.push(Instance { mesh: format!("{key}/crown"), transform: t, tint: ((leaf.0 / 0.25).min(4.0) as f32, (leaf.1 / 0.45).min(4.0) as f32, (leaf.2 / 0.18).min(4.0) as f32) }); }
+            for k in &crowns { out.instances.push(Instance { mesh: k.clone(), transform: t.clone(), tint: ((leaf.0 / 0.25).min(4.0) as f32, (leaf.1 / 0.45).min(4.0) as f32, (leaf.2 / 0.18).min(4.0) as f32) }); }
         }
         out
     }
@@ -310,16 +310,15 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
             // plan (x, y) -> generator (x, z = -y)
             let segs: Vec<([f64; 2], [f64; 2])> = line.windows(2).map(|s| ([s[0].0, -s[0].1], [s[1].0, -s[1].1])).collect();
             let inst = crate::tree::build_hedge(&segs, &t, 11, 0, 0.0, 0.0);
-            let mut leaves = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+            let mut leaves: [crate::shape::Mesh; 8] = std::array::from_fn(|_| crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] });
             let mut cc = [0.0; 3];
             for i in &inst { for k in 0..3 { cc[k] += i.o[k] / inst.len().max(1) as f64; } }
-            crate::tree::leaf_quads(&mut leaves, &inst, 1.0, 1.0, cc, 0.0, crate::tree::greens(id), t.h);
-            let lk = format!("{key}/leaves{lod}");
-            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image(crate::tree::js_shape(t.leaf))), roughness: 0.7, sways: true, casts_shadow: true });
-            out.meshes.push(mesh(lk.clone(), leaves, "leaf"));
+            crate::tree::leaf_instances(&mut leaves, &inst, 1.0, 1.0, cc, 0.0, crate::tree::greens(id), t.h);
+            leaf_materials(&mut out, crate::tree::js_shape(t.leaf));
+            let keys = leaf_meshes(&mut out, &format!("{key}/leaves{lod}"), leaves);
             let zs = bimopen::plugin::host::terrain_heights(pts);
             let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
-            out.instances.push(Instance { mesh: lk, transform: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z0], tint: (1.0, 1.0, 1.0) });
+            for lk in keys { out.instances.push(Instance { mesh: lk, transform: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z0], tint: (1.0, 1.0, 1.0) }); }
         }
     }
     if matches!(kind, "road" | "path") && lod < 2 {
@@ -350,10 +349,10 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                     (sp.height, sp.crown) = (Some(8.0), Some(4.0));
                     let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
                     if !out.meshes.iter().any(|m| m.key == "street-tree/trunk") {
-                        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image(crate::tree::js_shape(&sp.leaf))), roughness: 0.7, sways: true, casts_shadow: true });
+                        leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf));
                         out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
                         out.meshes.push(mesh("street-tree/trunk".into(), trunk, "bark"));
-                        out.meshes.push(mesh("street-tree/crown".into(), crown, "leaf"));
+                        leaf_meshes(&mut out, "street-tree/crown", crown);
                     }
                     // The tree stands on the pit's soil: the sidewalk's top less the recess.
                     let mut tp = t.clone();
@@ -371,7 +370,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                         // The 9 cm bevelled concrete kerb round the pit, its top flush with the paving.
                         let rec = f("pit_recess", 0.05);
                         let prof = crate::shape::kerb_profile(rec + 0.013);
-                        let mut k = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+                        let mut k = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
                         for i in 0..pit.len() {
                             let (a, b) = (pit[i], pit[(i + 1) % pit.len()]);
                             let e = crate::shape::beam(b, a, 0.0, &prof);
@@ -390,7 +389,9 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                     out.instances.push(Instance { mesh: kk, transform: t.clone(), tint: (1.0, 1.0, 1.0) });
                     out.instances.push(Instance { mesh: "street-tree/flare".into(), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
                     out.instances.push(Instance { mesh: "street-tree/trunk".into(), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
-                    out.instances.push(Instance { mesh: "street-tree/crown".into(), transform: soil, tint: (0.25, 0.45, 0.18) });
+                    for k in out.meshes.iter().filter(|m| m.key.starts_with("street-tree/crown")).map(|m| m.key.clone()).collect::<Vec<_>>() {
+                        out.instances.push(Instance { mesh: k, transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
+                    }
                 }
             }
         }
@@ -430,7 +431,7 @@ fn hex(c: &str) -> (f64, f64, f64) {
 }
 
 fn mesh(key: String, m: crate::shape::Mesh, material: &str) -> Mesh {
-    Mesh { key, positions: m.pos, normals: m.nrm, uvs: m.uv, sway: m.sway, colors: m.col, indices: m.idx, material: material.into() }
+    Mesh { key, positions: m.pos, normals: m.nrm, uvs: m.uv, sway: m.sway, colors: m.col, instances: m.inst, indices: m.idx, material: material.into() }
 }
 
 fn points(data: &[u8]) -> Vec<Point2> {
@@ -442,6 +443,28 @@ fn points(data: &[u8]) -> Vec<Point2> {
 /// A leaf shape's card texture (512 texels, cut at alpha 0.5 as the mockup's alphaTest).
 fn leaf_image(shape: &str) -> Image {
     Image { width: 512, height: 512, rgba: crate::leaftex::leaf_texture(shape, 512), alpha_cutoff: 0.5 }
+}
+
+/// The four card variants of a leaf shape: materials `leaf0`..`leaf3`, each a quadrant.
+fn leaf_materials(out: &mut Output, shape: &str) {
+    let full = crate::leaftex::leaf_texture(shape, 512);
+    for q in 0..4usize {
+        let (ox, oy) = ((q % 2) * 256, (q / 2) * 256);
+        let rgba: Vec<u8> = (0..256).flat_map(|y| full[((oy + y) * 512 + ox) * 4..((oy + y) * 512 + ox + 256) * 4].to_vec()).collect();
+        let image = Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 });
+        out.materials.push(Material { id: format!("leaf{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image, roughness: 0.7, sways: true, casts_shadow: true });
+    }
+}
+
+/// The card templates with instances, as meshes `{base}{j}`; their keys.
+fn leaf_meshes(out: &mut Output, base: &str, leaves: [crate::shape::Mesh; 8]) -> Vec<String> {
+    let mut keys = vec![];
+    for (j, m) in leaves.into_iter().enumerate().filter(|(_, m)| !m.inst.is_empty()) {
+        let k = format!("{base}{j}");
+        out.meshes.push(mesh(k.clone(), m, &format!("leaf{}", j % 4)));
+        keys.push(k);
+    }
+    keys
 }
 
 export!(Site);

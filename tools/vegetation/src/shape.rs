@@ -28,11 +28,12 @@ pub fn trunk_share(s: &Species) -> f64 {
     }
 }
 
-pub struct Mesh { pub pos: Vec<f32>, pub nrm: Vec<f32>, pub uv: Vec<f32>, pub sway: Vec<f32>, pub idx: Vec<u32>, pub col: Vec<f32> }
+#[derive(Clone)]
+pub struct Mesh { pub pos: Vec<f32>, pub nrm: Vec<f32>, pub uv: Vec<f32>, pub sway: Vec<f32>, pub idx: Vec<u32>, pub col: Vec<f32>, /** Instances of this mesh: 12 floats of map rows + rgb each (empty: drawn once). */ pub inst: Vec<f32> }
 
 /// Surface of revolution of `r(t)` from z0 to z1, `seg` around, `rings` up; sway grows with height.
 pub fn lathe(r: &dyn Fn(f64) -> f64, z0: f64, z1: f64, seg: u32, rings: u32, sway: bool) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
     for j in 0..=rings {
         let t = j as f64 / rings as f64;
         let z = z0 + (z1 - z0) * t;
@@ -77,7 +78,7 @@ pub fn root_flare(r: f64, h: f64, seed: u32, lod: u8) -> Mesh {
 
 /// A straight beam of `profile` (width offset, height) from `a` to `b` at height `z`: the pit's bevelled kerb.
 pub fn beam(a: (f64, f64), b: (f64, f64), z: f64, profile: &[(f64, f64)]) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
     let l = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt().max(1e-9);
     let n = (-(b.1 - a.1) / l, (b.0 - a.0) / l);
     for k in 0..profile.len() {
@@ -104,9 +105,17 @@ pub fn kerb_profile(depth: f64) -> Vec<(f64, f64)> {
 pub fn segments(lod: u8) -> (u32, u32) { match lod { 0 => (24, 16), 1 => (12, 8), _ => (6, 4) } }
 
 /// Trunk and crown prototypes of a species at unit scale (height and crown in metres).
-pub fn plant_meshes(s: &Species, lod: u8) -> (Mesh, Mesh) {
-    // Branching skeleton with leaf cards, as the species grows.
-    crate::tree::tree_meshes(s, lod, 1)
+pub fn plant_meshes(s: &Species, lod: u8) -> (Mesh, [Mesh; 8]) {
+    // Branching skeleton with leaf cards, as the species grows: once per species, size and LOD.
+    type Key = (String, u64, u64, u8);
+    thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<Key, (Mesh, [Mesh; 8])>> = Default::default(); }
+    let key = (s.name.clone(), s.height.unwrap_or(-1.0).to_bits(), s.crown.unwrap_or(-1.0).to_bits(), lod);
+    if let Some(m) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return m;
+    }
+    let m = crate::tree::tree_meshes(s, lod, 1);
+    CACHE.with(|c| c.borrow_mut().insert(key, m.clone()));
+    m
 }
 
 /// Lathe trunk and crown (the plain massing shape).
@@ -165,6 +174,7 @@ mod tests {
     fn meshes_have_matching_buffers() {
         for s in crate::season::species() {
             let (t, c) = plant_meshes(&s, 1);
+            let c = crate::tree::baked(&c);
             for m in [t, c] {
                 assert_eq!(m.pos.len(), m.nrm.len());
                 assert_eq!(m.pos.len() / 3, m.sway.len());
@@ -175,7 +185,7 @@ mod tests {
     #[test]
     fn lod_reduces_triangles() {
         let s = &crate::season::species()[0];
-        assert!(plant_meshes(s, 0).1.idx.len() > plant_meshes(s, 2).1.idx.len());
+        assert!(crate::tree::baked(&plant_meshes(s, 0).1).idx.len() > crate::tree::baked(&plant_meshes(s, 2).1).idx.len());
     }
     #[test]
     fn flare_swells_at_the_foot() {

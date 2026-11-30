@@ -953,7 +953,7 @@ pub fn build_hedge(segs: &[([f64; 2], [f64; 2])], t: &HedgeType, seed: u32, loc:
 
 // ---------- Output (Z up) ----------
 fn zup(p: V) -> [f32; 3] { [p[0] as f32, -p[2] as f32, p[1] as f32] }
-fn empty() -> Mesh { Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] } }
+fn empty() -> Mesh { Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] } }
 
 /// Leaf quads of instances: corners of the curled reference card, UV quadrant from the instance hash.
 /// `keep`/`sz` thin and grow cards by the per-instance hash; `cc` = crown centre (normals point away from it).
@@ -980,28 +980,71 @@ fn leaf_colour(ip: V, g: (V, V), cc: V, h: f64) -> [f32; 3] {
     c.map(|v| (v.powf(1.3) * 1.5).min(0.7) as f32)
 }
 
-pub fn leaf_quads(out: &mut Mesh, list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64, g: (V, V), h: f64) {
+/// A leaf card template (`dir`: rooted at its bottom edge), curled as the mockup's cardC/cardB;
+/// image coordinates of a quadrant image (v up).
+fn card_template(dir: bool) -> Mesh {
+    let mut m = empty();
+    let n = 4usize;
+    for j in 0..=n {
+        for i in 0..=n {
+            let (cx, cy) = (i as f64 / n as f64 - 0.5, j as f64 / n as f64 - 0.5);
+            let (x, y) = if dir { (cx, cy + 0.5) } else { (cx, cy) };
+            let z = if dir { 0.12 * x * x + 0.25 * y * y } else { 0.35 * x * x + 0.18 * y * y };
+            m.pos.extend([x as f32, y as f32, z as f32]);
+            m.nrm.extend([0.0, 0.0, 1.0]);
+            m.uv.extend([(cx + 0.5) as f32, (cy + 0.5) as f32]);
+            m.sway.push(1.0);
+        }
+    }
+    for j in 0..n as u32 {
+        for i in 0..n as u32 {
+            let a = j * (n as u32 + 1) + i;
+            let b = a + n as u32 + 1;
+            m.idx.extend([a, a + 1, b + 1, a, b + 1, b]);
+        }
+    }
+    m
+}
+
+/// The leaf cards of `list` as instances of the card templates: `out[kind * 4 + quadrant]`
+/// (kind 1: rooted cards), each instance its map (rows, z up) and colour, as LEAF_BEGIN keeps,
+/// sizes and colours them.
+pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64, g: (V, V), h: f64) {
     for l in list {
         let ip = v3(l.o[0], l.o[1] + y_off, l.o[2]);
         if h21(ip[0] * 7.9 + ip[1] * 1.3, ip[2] * 7.9 + ip[1] * 1.3) > keep { continue; }
         let k = (0.87 + 0.26 * h21(ip[0] * 3.3 + ip[1] * 9.1, ip[2] * 3.3 + ip[1] * 9.1)) * sz;
         let hq = fract((dot(l.o, v3(12.9898, 78.233, 37.719))).sin() * 43758.5453);
-        let (qx, qy) = (if hq >= 0.5 { 0.5 } else { 0.0 }, if fract(hq * 7.31) >= 0.5 { 0.5 } else { 0.0 });
-        let n = norm(add(add(sub(l.o, cc), v3(0.0, 0.25, 0.0)), v3(0.0, 0.0, 0.25)));
-        let base = out.sway.len() as u32;
-        let lc = leaf_colour(ip, g, cc, h);
-        for c in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
-            let (x, y, uvx, uvy) = if l.dir { (c[0], c[1] + 0.5, c[0] + 0.5, c[1] + 0.5) } else { (c[0], c[1], c[0] + 0.5, c[1] + 0.5) };
-            let z = if l.dir { 0.12 * x * x + 0.25 * y * y } else { 0.35 * x * x + 0.18 * y * y };
-            let q = add(ip, mul(add(add(mul(l.c[0], x), mul(l.c[1], y)), mul(l.c[2], z)), k));
-            out.pos.extend(zup(q));
-            out.nrm.extend(zup(n));
-            out.uv.extend([(uvx * 0.5 + qx) as f32, (1.0 - (uvy * 0.5 + qy)) as f32]);
-            out.sway.push(1.0);
-            out.col.extend(lc);
+        let q = usize::from(hq >= 0.5) + 2 * usize::from(fract(hq * 7.31) >= 0.5);
+        let m = &mut out[usize::from(l.dir) * 4 + q];
+        if m.idx.is_empty() {
+            let t = card_template(l.dir);
+            (m.pos, m.nrm, m.uv, m.sway, m.idx) = (t.pos, t.nrm, t.uv, t.sway, t.idx);
         }
-        out.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        let (c0, c1, c2, o) = (zup(mul(l.c[0], k)), zup(mul(l.c[1], k)), zup(mul(l.c[2], k)), zup(ip));
+        for r in 0..3 { m.inst.extend([c0[r], c1[r], c2[r], o[r]]); }
+        m.inst.extend(leaf_colour(ip, g, cc, h));
     }
+}
+
+/// The card instances baked into one plain mesh (tests, measures).
+pub fn baked(ls: &[Mesh; 8]) -> Mesh {
+    let mut out = empty();
+    for m in ls {
+        for r in m.inst.chunks_exact(15) {
+            let base = out.sway.len() as u32;
+            for v in m.pos.chunks_exact(3) {
+                out.pos.extend((0..3).map(|k| r[k * 4] * v[0] + r[k * 4 + 1] * v[1] + r[k * 4 + 2] * v[2] + r[k * 4 + 3]));
+            }
+            for n in m.nrm.chunks_exact(3) {
+                out.nrm.extend((0..3).map(|k| r[k * 4] * n[0] + r[k * 4 + 1] * n[1] + r[k * 4 + 2] * n[2]));
+            }
+            out.uv.extend(&m.uv);
+            out.sway.extend(&m.sway);
+            out.idx.extend(m.idx.iter().map(|i| base + i));
+        }
+    }
+    out
 }
 
 /// Bark mesh with area-weighted vertex normals; sway from ring radius.
@@ -1041,17 +1084,18 @@ pub fn js_shape(leaf: &str) -> &'static str {
 pub const LOD_DIST: [f64; 3] = [0.0, 10.0, 100.0];
 
 /// Bark and leaf meshes of a species (metres, Z up, origin at the plant's ground point). LOD 0 finest .. 2 coarse.
-pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, Mesh) {
+pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, [Mesh; 8]) {
     let sp = sp_by_name(&s.name).unwrap_or_else(|| Sp { id: "", cat: "shrub", habit: "dome", h: s.height.unwrap_or(2.0), r: s.crown.unwrap_or(1.2) / 2.0, leaf: "oval", ls: 0.08, ls_def: 0.08, ls0: 0.2, fl: false, bark: "brown", fshape: "", fsize: 0.0 });
     let p = Plant { height: sp.h, radius: sp.r, variation: 0.25, seed };
     let o = build_plant(&sp, &p);
     let st = lod_plant(o.n, o.tall, LOD_DIST[lod.min(2) as usize]);
     let y_off = -0.15;
-    let bark = bark_mesh(&o, if st.bark_full || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
-    let mut leaves = empty();
-    if st.im { leaf_quads(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off, greens(sp.id), o.h); }
-    if st.clump { leaf_quads(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off, greens(sp.id), o.h); }
-    leaf_quads(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off, greens(sp.id), o.h);
+    // Twigs only at the finest level; the main branches otherwise (the mockup's far bark).
+    let bark = bark_mesh(&o, if (st.bark_full && lod == 0) || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
+    let mut leaves: [Mesh; 8] = std::array::from_fn(|_| empty());
+    if st.im { leaf_instances(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off, greens(sp.id), o.h); }
+    if st.clump { leaf_instances(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off, greens(sp.id), o.h); }
+    leaf_instances(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off, greens(sp.id), o.h);
     (bark, leaves)
 }
 
@@ -1091,6 +1135,7 @@ mod tests {
             let s = sp(name);
             for lod in 0..3u8 {
                 let (b, l) = tree_meshes(&s, lod, 7);
+                let l = baked(&l);
                 ok(&b); ok(&l);
                 assert!(!l.idx.is_empty(), "{name} leaves lod {lod}");
                 let mz = b.pos.chunks(3).chain(l.pos.chunks(3)).fold(0f64, |a, v| a.max(v[2] as f64));
@@ -1118,7 +1163,7 @@ mod tests {
         for r in SP_ROWS { for seed in [1, 2] { println!("M|{seed}|{}", metrics(r.1, seed)); } }
         for r in SP_ROWS {
             let Some(s) = species().into_iter().find(|s| s.name == r.1) else { continue };
-            let c: Vec<String> = (0..3).map(|l| { let (b, f) = tree_meshes(&s, l, 1); format!("{}/{}", b.idx.len() / 3, f.idx.len() / 6) }).collect();
+            let c: Vec<String> = (0..3).map(|l| { let (b, f) = tree_meshes(&s, l, 1); let f = baked(&f); format!("{}/{}", b.idx.len() / 3, f.idx.len() / 6) }).collect();
             println!("L|{}|{}", r.1, c.join("|"));
         }
     }

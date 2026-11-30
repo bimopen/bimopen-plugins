@@ -34,7 +34,7 @@ const MEADOW: (f64, f64, f64, f64, f64, f64, f64) = (0.16, 140.0, 0.5, 0.35, 0.0
 
 /// A turf patch (side `1/sqrt(density)`): the mockup's blade template and per-blade hashes, baked.
 pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
     let side = 1.0 / density(lod).max(1.0).sqrt();
     let (sp, per, width, hk, dref) = band(lod);
     let (hgt, dens, var, mix, flow, clover, worn0) = MEADOW;
@@ -160,7 +160,7 @@ pub fn tufts(poly: &[(f64, f64)], lod: u8) -> Vec<(f64, f64)> {
 
 /// The region as a fan of triangles at z = 0 (convex or star-shaped outlines).
 pub fn surface(poly: &[(f64, f64)]) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
     for &(x, y) in poly { m.pos.extend([x as f32, y as f32, 0.0]); m.nrm.extend([0.0, 0.0, 1.0]); m.uv.extend([x as f32, y as f32]); m.sway.push(0.0); }
     for i in 1..poly.len().saturating_sub(1) as u32 { m.idx.extend([0, i, i + 1]); }
     m
@@ -168,7 +168,7 @@ pub fn surface(poly: &[(f64, f64)]) -> Mesh {
 
 /// Fallen leaves under a crown of radius `rc`: small flat cards, denser near the trunk.
 pub fn litter_mesh(rc: f64, count: u32, seed: u32) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
     let mut s = seed.wrapping_mul(2246822519) | 1;
     let mut r = || { s ^= s << 13; s ^= s >> 17; s ^= s << 5; s as f64 / u32::MAX as f64 };
     for _ in 0..count {

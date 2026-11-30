@@ -42,7 +42,7 @@ fn push_quad(m: &mut Mesh, p: [[f64; 3]; 4], n: [f32; 3]) {
 
 /// The band swept along `line` as a box per segment (top and both sides), terrain heights `z` per point.
 pub fn sweep(line: &[(f64, f64)], z: &[f64], band: &Band) -> Mesh {
-    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+    let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
     for i in 0..line.len().saturating_sub(1) {
         let (p, q) = (line[i], line[i + 1]);
         let (dx, dy) = (q.0 - p.0, q.1 - p.1);
