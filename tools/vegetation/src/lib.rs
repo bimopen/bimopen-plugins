@@ -36,14 +36,17 @@ impl Guest for Site {
             let z = bimopen::plugin::host::terrain_heights(&pts).first().copied().flatten().unwrap_or(0.0) as f32;
             out.materials.push(Material { id: "grass".into(), base_color: (0.3, 0.55, 0.2, 1.0), texture: None, roughness: 0.9, vegetation: true });
             out.meshes.push(mesh(format!("lawn#{}", data.len()), crate::lawn::surface(&poly), "grass"));
-            out.meshes.push(mesh("tuft".into(), crate::lawn::tuft_mesh(), "grass"));
+            let base = crate::lawn::lawn_colour(crate::season::month_north(ctx.month, ctx.latitude));
+            for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
             let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z];
-            out.instances.push(Instance { mesh: format!("lawn#{}", data.len()), transform: id.to_vec(), tint: (0.32, 0.55, 0.22) });
+            out.instances.push(Instance { mesh: format!("lawn#{}", data.len()), transform: id.to_vec(), tint: (base.0 * 0.8, base.1 * 0.8, base.2 * 0.8) });
             let tp: Vec<Point2> = crate::lawn::tufts(&poly, lod).into_iter().map(|(x, y)| Point2 { x, y }).collect();
             let tz = bimopen::plugin::host::terrain_heights(&tp);
             for (i, p) in tp.iter().enumerate() {
                 let zz = tz.get(i).copied().flatten().map(|v| v as f32).unwrap_or(z);
-                out.instances.push(Instance { mesh: "tuft".into(), transform: vec![1.0, 0.0, 0.0, p.x as f32, 0.0, 1.0, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz], tint: (0.28, 0.5, 0.2) });
+                // Four patch variants, each turned a quarter: no visible tiling.
+                let (c, s) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][i % 4];
+                out.instances.push(Instance { mesh: format!("turf{lod}/{}", (i / 4 + i * 7) % 4), transform: vec![c, -s, 0.0, p.x as f32, s, c, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz], tint: crate::lawn::patch_tint(base, (p.x, p.y)) });
             }
             return out;
         }
@@ -84,12 +87,19 @@ impl Guest for Site {
             out.meshes.push(mesh(format!("{key}/flare"), crate::shape::root_flare(rt, (rt * 3.5).max(0.15), sp.name.len() as u32, lod), "bark"));
         }
         let bare = fol == crate::season::Foliage::Bare;
+        // Autumn and winter: deciduous trees drop leaves on the ground under the crown.
+        let litter = is_tree && sp.leaf_habit == "deciduous" && matches!(m, 10 | 11 | 12 | 1) && lod < 2;
+        if litter {
+            let rc = sp.crown.unwrap_or(4.0) / 2.0;
+            out.meshes.push(mesh(format!("{key}/litter{m}"), crate::lawn::litter_mesh(rc, if m == 10 { 250 } else { 700 } / (lod as u32 + 1), sp.name.len() as u32), "leaf"));
+        }
         if !bare { out.meshes.push(mesh(format!("{key}/crown"), crown, "leaf")); }
         for (i, p) in pts.iter().enumerate() {
             let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
             let t = vec![1.0, 0.0, 0.0, p.x as f32, 0.0, 1.0, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz];
             out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
             if is_tree { out.instances.push(Instance { mesh: format!("{key}/flare"), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
+            if litter { out.instances.push(Instance { mesh: format!("{key}/litter{m}"), transform: t.clone(), tint: (0.55, 0.36, 0.16) }); }
             if !bare { out.instances.push(Instance { mesh: format!("{key}/crown"), transform: t, tint: (leaf.0 as f32, leaf.1 as f32, leaf.2 as f32) }); }
         }
         out
