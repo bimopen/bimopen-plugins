@@ -9,6 +9,7 @@ pub mod lawn;
 pub mod linear;
 pub mod junction;
 pub mod tree;
+pub mod leaftex;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
@@ -34,12 +35,15 @@ impl Guest for Site {
         if kind == "lawn" {
             let poly: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
             let z = bimopen::plugin::host::terrain_heights(&pts).first().copied().flatten().unwrap_or(0.0) as f32;
-            out.materials.push(Material { id: "grass".into(), base_color: (0.3, 0.55, 0.2, 1.0), texture: None, roughness: 0.9, vegetation: true });
-            out.meshes.push(mesh(format!("lawn#{}", data.len()), crate::lawn::surface(&poly), "grass"));
+            out.materials.push(Material { id: "grass".into(), base_color: (0.3, 0.55, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: true, casts_shadow: false });
             let base = crate::lawn::lawn_colour(crate::season::month_north(ctx.month, ctx.latitude));
+            // The ground under the blades: the mockup's lawn texture times the season's colour (taken as linear).
+            let gt = [base.0, base.1, base.2].map(|c| c.powf(1.0 / 2.2));
+            out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
+            out.meshes.push(mesh(format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
             let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z];
-            out.instances.push(Instance { mesh: format!("lawn#{}", data.len()), transform: id.to_vec(), tint: (base.0 * 0.8, base.1 * 0.8, base.2 * 0.8) });
+            out.instances.push(Instance { mesh: format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), transform: id.to_vec(), tint: (1.0, 1.0, 1.0) });
             let tp: Vec<Point2> = crate::lawn::tufts(&poly, lod).into_iter().map(|(x, y)| Point2 { x, y }).collect();
             let tz = bimopen::plugin::host::terrain_heights(&tp);
             for (i, p) in tp.iter().enumerate() {
@@ -58,7 +62,7 @@ impl Guest for Site {
                 let k = format!("junction#{:x}/{i}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
                 let mut m = crate::lawn::surface(&part.poly);
                 m.pos.chunks_exact_mut(3).for_each(|p| p[2] = (z + part.h) as f32);
-                out.materials.push(Material { id: part.mat.into(), base_color: color(part.mat), texture: None, roughness: 0.9, vegetation: false });
+                out.materials.push(Material { id: part.mat.into(), base_color: color(part.mat), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
                 out.meshes.push(mesh(k.clone(), m, part.mat));
                 out.instances.push(Instance { mesh: k, transform: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], tint: (1.0, 1.0, 1.0) });
             }
@@ -77,9 +81,9 @@ impl Guest for Site {
             _ => (0.25, 0.45, 0.18),
         };
         let leaf = if crate::season::flowering(&sp, m) { sp.flower.as_ref().map(|f| hex(&f.color)).unwrap_or(leaf) } else { leaf };
-        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), roughness: 0.9, vegetation: false });
-        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(&sp.leaf))), roughness: 0.7, vegetation: true });
-        out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some("leaf:leaflet".into()), roughness: 0.7, vegetation: false });
+        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), image: None, roughness: 0.9, sways: false, casts_shadow: true });
+        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image(crate::tree::js_shape(&sp.leaf))), roughness: 0.7, sways: true, casts_shadow: true });
+        out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image("leaflet")), roughness: 0.7, sways: false, casts_shadow: false });
         out.meshes.push(mesh(format!("{key}/trunk"), trunk, "bark"));
         // Every tree: the root flare blended into its trunk, scaled with it.
         let is_tree = matches!(sp.category.as_str(), "tree" | "conifer" | "palm");
@@ -101,7 +105,7 @@ impl Guest for Site {
             out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
             if is_tree { out.instances.push(Instance { mesh: format!("{key}/flare"), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
             if litter { out.instances.push(Instance { mesh: format!("{key}/litter{m}"), transform: t.clone(), tint: (0.55, 0.36, 0.16) }); }
-            if !bare { out.instances.push(Instance { mesh: format!("{key}/crown"), transform: t, tint: (leaf.0 as f32, leaf.1 as f32, leaf.2 as f32) }); }
+            if !bare { out.instances.push(Instance { mesh: format!("{key}/crown"), transform: t, tint: ((leaf.0 / 0.25).min(4.0) as f32, (leaf.1 / 0.45).min(4.0) as f32, (leaf.2 / 0.18).min(4.0) as f32) }); }
         }
         out
     }
@@ -201,7 +205,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         let surf = crate::lawn::surface(&line);
         let zz = tyv["elevation"].as_f64().unwrap_or(z.first().copied().unwrap_or(0.0)) as f32;
         let m = if kind == "grading" { "gravel" } else { "asphalt" };
-        out.materials.push(Material { id: m.into(), base_color: color(m), texture: None, roughness: 0.9, vegetation: false });
+        out.materials.push(Material { id: m.into(), base_color: color(m), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
         out.meshes.push(mesh(key.clone(), surf, m));
         let mut t = id.clone(); t[11] = zz + 0.02;
         out.instances.push(Instance { mesh: key, transform: t, tint: (1.0, 1.0, 1.0) });
@@ -223,7 +227,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         // «Verge material»: Grass, Gravel or Paving.
         let vm = tyv["verge_material"].as_str().unwrap_or("Grass");
         let base = if b.mat == "verge" { color(match vm { "Gravel" => "gravel", "Paving" => "sidewalk", _ => "verge" }) } else { color(b.mat) };
-        out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, roughness: 0.9, vegetation: b.mat == "hedge" });
+        out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, image: None, roughness: 0.9, sways: b.mat == "hedge", casts_shadow: true });
         let parts: Vec<Vec<(f64, f64)>> = if kind == "road" && crate::linear::is_side(&b) {
             let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
             crate::linear::kept(total, &js, side, half + rr, if start_on { trim } else { 0.0 }, if end_on { trim } else { 0.0 }).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect()
@@ -240,7 +244,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
             // Mid-grey sidewalk slabs: a joint across every metre.
             if b.mat == "sidewalk" && lod < 2 {
                 if !out.meshes.iter().any(|m| m.key == "sidewalk-joint") {
-                    out.materials.push(Material { id: "joint".into(), base_color: color("joint"), texture: None, roughness: 1.0, vegetation: false });
+                    out.materials.push(Material { id: "joint".into(), base_color: color("joint"), texture: None, image: None, roughness: 1.0, sways: false, casts_shadow: true });
                     out.meshes.push(mesh("sidewalk-joint".into(), crate::shape::beam((-0.006, 0.0), (0.006, 0.0), 0.0, &[(-0.5, 0.0), (0.5, 0.0), (0.5, 0.002), (-0.5, 0.002)]), "joint"));
                 }
                 let mid = (b.a + b.b) / 2.0;
@@ -308,9 +312,9 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
             let mut leaves = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
             let mut cc = [0.0; 3];
             for i in &inst { for k in 0..3 { cc[k] += i.o[k] / inst.len().max(1) as f64; } }
-            crate::tree::leaf_quads(&mut leaves, &inst, 1.0, 1.0, cc, 0.0);
+            crate::tree::leaf_quads(&mut leaves, &inst, 1.0, 1.0, cc, 0.0, crate::tree::greens(id), t.h);
             let lk = format!("{key}/leaves{lod}");
-            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(t.leaf))), roughness: 0.7, vegetation: true });
+            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image(crate::tree::js_shape(t.leaf))), roughness: 0.7, sways: true, casts_shadow: true });
             out.meshes.push(mesh(lk.clone(), leaves, "leaf"));
             let zs = bimopen::plugin::host::terrain_heights(pts);
             let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
@@ -320,8 +324,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     if matches!(kind, "road" | "path") && lod < 2 {
         let (seg, _) = crate::shape::segments(lod);
         let pole = crate::shape::lathe(&|_| 0.06, 0.0, 6.0, seg.min(8), 1, false);
-        out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, roughness: 0.4, vegetation: false });
-        out.materials.push(Material { id: "pit".into(), base_color: color("pit"), texture: None, roughness: 1.0, vegetation: false });
+        out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, image: None, roughness: 0.4, sways: false, casts_shadow: true });
+        out.materials.push(Material { id: "pit".into(), base_color: color("pit"), texture: None, image: None, roughness: 1.0, sways: false, casts_shadow: true });
         out.meshes.push(mesh("road-light".into(), pole, "pole"));
         let tree = crate::season::species().into_iter().find(|s| s.name == "Small-leaved lime");
         let kerb_out = crate::linear::kerb_outer(&tyv);
@@ -345,8 +349,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                     (sp.height, sp.crown) = (Some(8.0), Some(4.0));
                     let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
                     if !out.meshes.iter().any(|m| m.key == "street-tree/trunk") {
-                        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(&sp.leaf))), roughness: 0.7, vegetation: true });
-                        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, roughness: 0.9, vegetation: false });
+                        out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image(crate::tree::js_shape(&sp.leaf))), roughness: 0.7, sways: true, casts_shadow: true });
+                        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
                         out.meshes.push(mesh("street-tree/trunk".into(), trunk, "bark"));
                         out.meshes.push(mesh("street-tree/crown".into(), crown, "leaf"));
                     }
@@ -361,7 +365,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                     let pk = format!("tree-pit/{fin}/{shape_key}");
                     let kk = format!("tree-pit/kerb/{shape_key}");
                     if !out.meshes.iter().any(|m| m.key == pk) {
-                        out.materials.push(Material { id: pk.clone(), base_color: color(&format!("pit-{fin}")), texture: None, roughness: if fin == "Grate" { 0.5 } else { 1.0 }, vegetation: false });
+                        out.materials.push(Material { id: pk.clone(), base_color: color(&format!("pit-{fin}")), texture: None, image: None, roughness: if fin == "Grate" { 0.5 } else { 1.0 }, sways: false, casts_shadow: true });
                         out.meshes.push(mesh(pk.clone(), crate::lawn::surface(&pit), &pk));
                         // The 9 cm bevelled concrete kerb round the pit, its top flush with the paving.
                         let rec = f("pit_recess", 0.05);
@@ -374,7 +378,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                             k.pos.extend(e.pos); k.nrm.extend(e.nrm); k.uv.extend(e.uv); k.sway.extend(e.sway);
                             k.idx.extend(e.idx.iter().map(|x| x + base));
                         }
-                        out.materials.push(Material { id: "pit-kerb".into(), base_color: color("concrete"), texture: None, roughness: 0.8, vegetation: false });
+                        out.materials.push(Material { id: "pit-kerb".into(), base_color: color("concrete"), texture: None, image: None, roughness: 0.8, sways: false, casts_shadow: true });
                         out.meshes.push(mesh(kk.clone(), k, "pit-kerb"));
                         // Root flare blended into the trunk, standing on the soil.
                         let rt = (8.0f64 * 0.018).max(0.02);
@@ -434,5 +438,11 @@ fn points(data: &[u8]) -> Vec<Point2> {
         .filter_map(|p| Some(Point2 { x: p[0].as_f64()?, y: p[1].as_f64()? })).collect()
 }
 
+/// A leaf shape's card texture (512 texels, cut at alpha 0.5 as the mockup's alphaTest).
+fn leaf_image(shape: &str) -> Image {
+    Image { width: 512, height: 512, rgba: crate::leaftex::leaf_texture(shape, 512), alpha_cutoff: 0.5 }
+}
+
 export!(Site);
 }
+

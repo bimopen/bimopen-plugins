@@ -957,7 +957,30 @@ fn empty() -> Mesh { Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], 
 
 /// Leaf quads of instances: corners of the curled reference card, UV quadrant from the instance hash.
 /// `keep`/`sz` thin and grow cards by the per-instance hash; `cc` = crown centre (normals point away from it).
-pub fn leaf_quads(out: &mut Mesh, list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64) {
+/// The greens of species or hedge `id` as the leaf shader reads them (hex values, taken as linear).
+pub fn greens(id: &str) -> (V, V) {
+    let hx = |h: &str| { let n = u32::from_str_radix(&h[1..], 16).unwrap_or(0x56703a); v3(((n >> 16) & 255) as f64 / 255.0, ((n >> 8) & 255) as f64 / 255.0, (n & 255) as f64 / 255.0) };
+    GREENS.iter().find(|g| g.0 == id).map_or((hx("#56653a"), hx("#6b7546")), |g| (hx(g.1), hx(g.2)))
+}
+
+/// LEAF_BEGIN's summer colour of the card at `ip` (crown centre `cc`, plant height `h`).
+fn leaf_colour(ip: V, g: (V, V), cc: V, h: f64) -> [f32; 3] {
+    let hh = h21(ip[0] * 13.1 + ip[1] * 3.7, ip[2] * 13.1 + ip[1] * 3.7);
+    let h2 = h21(ip[0] * 5.3 + ip[1], ip[2] * 5.3 + ip[1]);
+    let mut c = add(g.0, mul(sub(g.1, g.0), h2));
+    let k = (ip[1] / h.max(0.1)).clamp(0.0, 1.0);
+    let d = sub(ip, cc);
+    let inner = (dot(d, d).sqrt() / (h * 0.35).max(0.3)).clamp(0.0, 1.0);
+    c = mul(c, (0.55 + 0.45 * inner) * (0.8 + 0.3 * k) * (0.85 + 0.3 * h2));
+    let old = (1.0 - inner) * if h21(ip[2] * 7.7, ip[1] * 7.7) >= 0.7 { 1.0 } else { 0.0 };
+    c = add(c, mul(sub([c[0] * 1.25, c[1] * 1.12, c[2] * 0.6], c), old * 0.45));
+    let lum = (c[0] + c[1] + c[2]) * 0.33;
+    let sat = 1.12 + 0.08 * hh;
+    let c = [0, 1, 2].map(|i| (lum + (c[i] - lum) * sat).max(0.0));
+    c.map(|v| (v.powf(1.3) * 1.5).min(0.7) as f32)
+}
+
+pub fn leaf_quads(out: &mut Mesh, list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64, g: (V, V), h: f64) {
     for l in list {
         let ip = v3(l.o[0], l.o[1] + y_off, l.o[2]);
         if h21(ip[0] * 7.9 + ip[1] * 1.3, ip[2] * 7.9 + ip[1] * 1.3) > keep { continue; }
@@ -966,6 +989,7 @@ pub fn leaf_quads(out: &mut Mesh, list: &[Inst], keep: f64, sz: f64, cc: V, y_of
         let (qx, qy) = (if hq >= 0.5 { 0.5 } else { 0.0 }, if fract(hq * 7.31) >= 0.5 { 0.5 } else { 0.0 });
         let n = norm(add(add(sub(l.o, cc), v3(0.0, 0.25, 0.0)), v3(0.0, 0.0, 0.25)));
         let base = out.sway.len() as u32;
+        let lc = leaf_colour(ip, g, cc, h);
         for c in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
             let (x, y, uvx, uvy) = if l.dir { (c[0], c[1] + 0.5, c[0] + 0.5, c[1] + 0.5) } else { (c[0], c[1], c[0] + 0.5, c[1] + 0.5) };
             let z = if l.dir { 0.12 * x * x + 0.25 * y * y } else { 0.35 * x * x + 0.18 * y * y };
@@ -974,6 +998,7 @@ pub fn leaf_quads(out: &mut Mesh, list: &[Inst], keep: f64, sz: f64, cc: V, y_of
             out.nrm.extend(zup(n));
             out.uv.extend([(uvx * 0.5 + qx) as f32, (1.0 - (uvy * 0.5 + qy)) as f32]);
             out.sway.push(1.0);
+            out.col.extend(lc);
         }
         out.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
     }
@@ -1024,9 +1049,9 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, Mesh) {
     let y_off = -0.15;
     let bark = bark_mesh(&o, if st.bark_full || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
     let mut leaves = empty();
-    if st.im { leaf_quads(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off); }
-    if st.clump { leaf_quads(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off); }
-    leaf_quads(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off);
+    if st.im { leaf_quads(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off, greens(sp.id), o.h); }
+    if st.clump { leaf_quads(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off, greens(sp.id), o.h); }
+    leaf_quads(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off, greens(sp.id), o.h);
     (bark, leaves)
 }
 
@@ -1098,3 +1123,106 @@ mod tests {
         }
     }
 }
+/// Leaf greens g1, g2 (the mockup's species and hedge rows).
+pub const GREENS: &[(&str, &str, &str)] = &[
+    ("oak", "#56653a", "#6b7546"),
+    ("beech", "#56693a", "#6f7d44"),
+    ("birch", "#64773e", "#7b8a4a"),
+    ("lime", "#5c6c3a", "#727f46"),
+    ("plane", "#5b6b3a", "#717d45"),
+    ("maple", "#576a38", "#6e7e44"),
+    ("redmaple", "#566838", "#6a7a42"),
+    ("chestnut", "#516434", "#66763f"),
+    ("ash", "#5c6e3c", "#738246"),
+    ("poplar", "#5b6e3b", "#728346"),
+    ("willow", "#6c7d44", "#839250"),
+    ("cherry", "#566a3a", "#6a7c44"),
+    ("ginkgo", "#647a40", "#7a8c4a"),
+    ("walnut", "#56683a", "#6c7c44"),
+    ("fig", "#566c38", "#6c8244"),
+    ("hornbeam", "#56693a", "#6c7e44"),
+    ("jacaranda", "#5f7440", "#74864a"),
+    ("orange", "#3c5530", "#4f6a38"),
+    ("mandarin", "#3c5530", "#4f6a38"),
+    ("apple", "#566c38", "#6a7e42"),
+    ("pear", "#4f6a36", "#64803e"),
+    ("plum", "#4f6634", "#647a3e"),
+    ("apricot", "#566c38", "#6a7e42"),
+    ("peach", "#566c38", "#6a7e42"),
+    ("persimmon", "#4f6834", "#647c3e"),
+    ("pomegranate", "#4f6a34", "#62803e"),
+    ("olive", "#6c7360", "#8a8f7c"),
+    ("holmoak", "#3c4a30", "#4e5c3a"),
+    ("corkoak", "#435232", "#56643c"),
+    ("carob", "#3e4c30", "#505e3a"),
+    ("lemon", "#465c32", "#5a703c"),
+    ("magnolia", "#38482e", "#4c5a38"),
+    ("arbutus", "#40522f", "#536438"),
+    ("larch", "#6c8044", "#80904e"),
+    ("cypress", "#34422c", "#435136"),
+    ("stonepine", "#40512f", "#526238"),
+    ("cedar", "#56645a", "#687668"),
+    ("spruce", "#30402c", "#3c4e34"),
+    ("fir", "#32442e", "#405436"),
+    ("scotspine", "#465a36", "#566a3e"),
+    ("yew", "#2e3c28", "#3a4a30"),
+    ("datepalm", "#66705a", "#7a8264"),
+    ("canarypalm", "#556a3a", "#687c44"),
+    ("washingtonia", "#5f6e40", "#72804a"),
+    ("chamaerops", "#56683e", "#687a4a"),
+    ("coconut", "#62763e", "#768a48"),
+    ("banana", "#62803e", "#76944a"),
+    ("laurel", "#3c4c30", "#4e5e3a"),
+    ("boxwood", "#38492c", "#485a34"),
+    ("oleander", "#435634", "#566a3e"),
+    ("photinia", "#40522f", "#8a4a38"),
+    ("pittosporum", "#465c32", "#58703c"),
+    ("hydrangea", "#566e3a", "#687f44"),
+    ("rose", "#2f4428", "#3d5432"),
+    ("viburnum", "#43562f", "#566a3a"),
+    ("myrtle", "#3a4b2e", "#4a5c36"),
+    ("rosemary", "#525e4c", "#646e5c"),
+    ("laurelhedge", "#34452c", "#445634"),
+    ("privet", "#3e5030", "#4e6038"),
+    ("boxhedge", "#38492c", "#485a34"),
+    ("ivy", "#33422a", "#425232"),
+    ("wisteria", "#5e7440", "#72864a"),
+    ("bougainvillea", "#465c32", "#58703c"),
+    ("jasmine", "#34452c", "#445634"),
+    ("vcreeper", "#566c38", "#6a7e42"),
+    ("miscanthus", "#6a7a46", "#7e8a52"),
+    ("pennisetum", "#64763e", "#788848"),
+    ("stipa", "#929a72", "#aaac88"),
+    ("festuca", "#7a8e94", "#90a2a6"),
+    ("pampas", "#64743e", "#768448"),
+    ("agave", "#71878a", "#869a9a"),
+    ("aloe", "#62774e", "#748a5c"),
+    ("yucca", "#54684a", "#667c56"),
+    ("echeveria", "#8aa49c", "#9eb4ac"),
+    ("cordyline", "#4f6440", "#62764c"),
+    ("lavender", "#7c8872", "#929c88"),
+    ("salvia", "#526a3e", "#647c4a"),
+    ("agapanthus", "#536c38", "#668044"),
+    ("iris", "#62774e", "#748a5c"),
+    ("daylily", "#5c7438", "#708844"),
+    ("h_laurel", "#34452c", "#445634"),
+    ("h_privet", "#3e5030", "#4e6038"),
+    ("h_box", "#38492c", "#485a34"),
+    ("h_yew", "#2e3c28", "#3a4a30"),
+    ("h_beech", "#56683a", "#6a7c44"),
+    ("h_hornbeam", "#56693a", "#6a7d44"),
+    ("h_photinia", "#3e5232", "#a8382c"),
+    ("h_pittosporum", "#4a6638", "#5c7a44"),
+    ("h_holly", "#2c3e28", "#3a5032"),
+    ("h_leylandii", "#3a4e30", "#4a5e38"),
+    ("h_thuja", "#45603a", "#557044"),
+    ("h_lavender", "#7c8c74", "#8c9c84"),
+    ("h_rosemary", "#4c5e48", "#5c6e58"),
+    ("h_myrtle", "#3a4e2e", "#4a5e38"),
+    ("h_oleander", "#4a5e3c", "#5a6e48"),
+    ("h_pyracantha", "#3a4e2c", "#4a5e36"),
+    ("h_hawthorn", "#56683a", "#667a44"),
+    ("h_bamboo", "#5c7a3a", "#6e8c46"),
+    ("h_escallonia", "#3a5230", "#4a6238"),
+    ("h_wild", "#56683a", "#6a7a42"),
+];

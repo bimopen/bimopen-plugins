@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Leaf-card textures of vegetation (alpha-cut in «Realistic»): each shape's 2 × 2 sprigs, the
+//! Leaf-card textures of vegetation (alpha-cut by the host): each shape's 2 × 2 sprigs, the
 //! colour bled beyond the outline so mip levels keep the leaf's colour at the cut.
 
 use std::f32::consts::PI;
@@ -501,9 +501,19 @@ fn blur(src: &[[f32; 4]], n: usize, sigma: f32) -> Vec<[f32; 4]> {
     a
 }
 
-/// The texture of `shape` (one of [`bimopen_geom::LEAF_SHAPES`]): `side` texels square, sRGB rgba,
+/// The texture of `shape` (the mockup's leaf shapes): `side` texels square, sRGB rgba,
 /// its 2 × 2 quadrants the four card variants, the first row the top.
 pub fn leaf_texture(shape: &str, side: u32) -> Vec<u8> {
+    thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<(String, u32), Vec<u8>>> = Default::default(); }
+    if let Some(t) = CACHE.with(|c| c.borrow().get(&(shape.to_owned(), side)).cloned()) {
+        return t;
+    }
+    let t = paint(shape, side);
+    CACHE.with(|c| c.borrow_mut().insert((shape.to_owned(), side), t.clone()));
+    t
+}
+
+fn paint(shape: &str, side: u32) -> Vec<u8> {
     let n = side as usize;
     let s = side as f32 / 2.0;
     let mut cv = Canvas { n, px: vec![[0.0; 4]; n * n], clip: [0.0; 4] };
@@ -537,13 +547,27 @@ pub fn leaf_texture(shape: &str, side: u32) -> Vec<u8> {
     out
 }
 
+/// The mockup's `groundTexture('lawn')`: 512 texels of short strokes on a grey green, times
+/// `tint` (straight sRGB 0..1), opaque.
+pub fn lawn_texture(tint: [f32; 3]) -> Vec<u8> {
+    let n = 512usize;
+    let mut cv = Canvas { n, px: vec![[0x8a as f32 / 255.0, 0x9a as f32 / 255.0, 0x70 as f32 / 255.0, 1.0]; n * n], clip: [0.0, 0.0, n as f32, n as f32] };
+    let mut r = Rng(5);
+    for _ in 0..26000 {
+        let v = 110.0 + r.f() * 120.0;
+        let (x, y, a) = (r.f() * n as f32, r.f() * n as f32, r.f() * PI);
+        cv.line([x, y], [x + a.cos() * 5.0, y + a.sin() * 5.0], 1.0, rgba(v * 0.85, v, v * 0.7, 0.5));
+    }
+    cv.px.iter().flat_map(|p| [(p[0] * tint[0] * 255.0) as u8, (p[1] * tint[1] * 255.0) as u8, (p[2] * tint[2] * 255.0) as u8, 255]).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn every_shape_has_leaves_and_gaps() {
-        for shape in bimopen_geom::LEAF_SHAPES {
+        for shape in ["oval", "lobed", "heart", "palmate", "narrow", "fan", "round", "compound", "needle", "scale", "blade", "frond", "broad", "thick", "leaflet", "plume", "petal"] {
             let t = leaf_texture(shape, 128);
             let solid = t.chunks(4).filter(|p| p[3] > 128).count();
             assert!(solid > 128 && solid < 128 * 128 * 9 / 10, "{shape}: {solid}");
