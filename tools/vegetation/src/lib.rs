@@ -310,7 +310,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
     let end_on = line.last().is_some_and(|&p| on_other(p));
     let trim = half + rr;
     for (i, b) in bands.drain(..).enumerate() {
-        // «Verge material»: Grass, Gravel or Paving.
+        // The verge material: Grass, Gravel or Paving.
         let vm = tyv["verge_material"].as_str().unwrap_or("Grass");
         let base = match b.mat {
             "verge" => color(match vm { "Gravel" => "gravel", "Soil" => "pit-Soil", v if v.starts_with("Paving") => "sidewalk", _ => "verge" }),
@@ -485,7 +485,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                     tp[11] += 0.003;
                     let mut soil = t.clone();
                     soil[11] -= f("pit_recess", 0.05) as f32;
-                    // «Pit finish»: soil, mulch, grass at the soil; a grate flush with the paving.
+                    // The pit finish: soil, mulch, grass at the soil; a grate flush with the paving.
                     let fin = tyv["pit_finish"].as_str().unwrap_or("Mulch");
                     let shape_key = format!("{}-{}-{}", tyv["tree_pit"].as_str().unwrap_or("Square"), f("tree_pit_size", 1.2), f("pit_recess", 0.05));
                     let pk = format!("tree-pit/{fin}/{shape_key}");
