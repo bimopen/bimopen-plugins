@@ -307,7 +307,7 @@ mod tests {
     }
 }
 
-/// The sides (+1 left, -1 right) a lamp or tree stands on, by its «arrangement» and its count `k` along the road.
+/// The sides (+1 left, -1 right) a lamp or tree stands on, by its `arrangement` and its count `k` along the road.
 pub fn sides(arrangement: &str, k: usize) -> &'static [f64] {
     match arrangement {
         "Alternating" => if k % 2 == 0 { &[1.0] } else { &[-1.0] },
