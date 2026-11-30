@@ -72,7 +72,7 @@ impl Guest for Site {
         let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
         let key = format!("{}#{}", sp.name, lod);
         let leaf = match fol {
-            crate::season::Foliage::Autumn => (0.75, 0.45, 0.15),
+            crate::season::Foliage::Autumn => autumn(&sp.name).unwrap_or((0.75, 0.45, 0.15)),
             crate::season::Foliage::Budding => (0.55, 0.75, 0.35),
             _ => (0.25, 0.45, 0.18),
         };
@@ -306,11 +306,13 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
             let zs = bimopen::plugin::host::terrain_heights(pts);
             let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
             for (i, (p, n)) in crate::linear::every(&line, 0.6).into_iter().enumerate() {
-                // The privet sprig cloud scaled to the hedge section, turned along the line.
-                let (sx, sz) = (w as f32 / sp.crown.unwrap_or(1.0) as f32 * 1.1, h as f32 / sp.height.unwrap_or(1.5) as f32);
+                // The privet hedge block (length = crown, depth 2*wd) fitted to a 0.6 m step and the section, turned along the line.
+                let (sh, lh) = (sp.height.unwrap_or(1.5), sp.crown.unwrap_or(1.0) / 2.0);
+                let wd = (0.25 + sh * 0.15).min(0.6);
+                let (ax, ay, az) = ((0.66 / (2.0 * lh)) as f32, (w / (2.0 * wd)) as f32, (h / sh) as f32);
                 let (c, s) = (n.1 as f32, -n.0 as f32);
                 let tint = if i % 2 == 0 { (0.22, 0.42, 0.17) } else { (0.26, 0.46, 0.19) };
-                out.instances.push(Instance { mesh: lk.clone(), transform: vec![c * sx, -s * sx, 0.0, p.0 as f32, s * sx, c * sx, 0.0, p.1 as f32, 0.0, 0.0, sz, z0], tint });
+                out.instances.push(Instance { mesh: lk.clone(), transform: vec![c * ax, -s * ay, 0.0, p.0 as f32, s * ax, c * ay, 0.0, p.1 as f32, 0.0, 0.0, az, z0], tint });
             }
         }
     }
@@ -405,6 +407,15 @@ fn species_of(ty: &str) -> Option<crate::season::Species> {
     if let Some(h) = v["habit"].as_str() { s.habit = h.into(); }
     if let Some(h) = v["leaf_habit"].as_str() { s.leaf_habit = h.into(); }
     Some(s)
+}
+
+/// First autumn colour of the species (the mockup's AUTUMN table).
+fn autumn(name: &str) -> Option<(f64, f64, f64)> {
+    let n = name.to_lowercase();
+    const T: [(&str, &str); 9] = [("cherry", "#d0702a"), ("red maple", "#c0302a"), ("maple", "#d8b040"), ("oak", "#8a6a30"), ("beech", "#b8743a"),
+        ("birch", "#d8c040"), ("ginkgo", "#e8c838"), ("lime", "#c8a840"), ("plane", "#a08040")];
+    if n.contains("laurel") || n.contains("holm") || n.contains("cork") { return None; }
+    T.iter().find(|(k, _)| n.contains(k)).map(|(_, c)| hex(c))
 }
 
 fn hex(c: &str) -> (f64, f64, f64) {

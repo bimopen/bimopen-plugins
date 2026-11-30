@@ -11,7 +11,7 @@ pub struct Band { pub a: f64, pub b: f64, pub h: f64, pub mat: &'static str }
 pub fn section(kind: &str, ty: &serde_json::Value) -> Vec<Band> {
     let f = |k: &str, d: f64| ty[k].as_f64().unwrap_or(d);
     match kind {
-        "hedge" => { let w = f("width", 0.6); vec![Band { a: -w / 2.0, b: w / 2.0, h: f("height", 1.5), mat: "hedge" }] }
+        "hedge" => { let w = f("width", 0.6) * 0.7; vec![Band { a: -w / 2.0, b: w / 2.0, h: f("height", 1.5) * 0.9, mat: "hedge" }] }
         // Carriageway | verge | kerb | sidewalk, on both sides.
         // Carriageway | verge | parking bay | kerb | sidewalk, on both sides.
         "road" => {

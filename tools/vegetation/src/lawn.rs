@@ -3,56 +3,109 @@
 //! Lawn: the region's surface and grass tufts scattered inside it, fewer at coarser LOD.
 
 use crate::shape::Mesh;
+use std::f64::consts::TAU;
 
 /// Turf patches per square metre by LOD (0 = finest); each patch holds many blades.
 pub fn density(lod: u8) -> f64 { match lod { 0 => 16.0, 1 => 4.0, _ => 0.0 } }
 
-/// Blades per patch and segments per blade by LOD.
-fn blades(lod: u8) -> (u32, u32) { match lod { 0 => (60, 4), _ => (40, 2) } }
+/// Blade grid spacing, blades per cell (template), base width and height factor by LOD (the mockup's near/mid bands).
+fn band(lod: u8) -> (f64, u32, f64, f64, f64) { match lod { 0 => (0.05, 1, 0.009, 1.0, 150.0), _ => (0.15, 3, 0.022, 0.9, 120.0) } }
 
-/// A turf patch (one cell, side `1/sqrt(density)`): tapered, curved, leaning blades of varied height.
+fn fract(x: f64) -> f64 { x - x.floor() }
+fn smooth(e0: f64, e1: f64, x: f64) -> f64 { let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+/// The mockup's `h21` hash.
+pub fn h21(x: f64, y: f64) -> f64 {
+    let (mut a, mut b) = (fract(x * 123.34), fract(y * 456.21));
+    let d = a * (a + 45.32) + b * (b + 45.32);
+    a += d; b += d;
+    fract(a * b)
+}
+/// The mockup's value noise `vn`.
+pub fn vn(x: f64, y: f64) -> f64 {
+    let (i, j) = (x.floor(), y.floor());
+    let (f, g) = (fract(x), fract(y));
+    let (f, g) = (f * f * (3.0 - 2.0 * f), g * g * (3.0 - 2.0 * g));
+    let l = |a: f64, b: f64, t: f64| a + (b - a) * t;
+    l(l(h21(i, j), h21(i + 1.0, j), f), l(h21(i, j + 1.0), h21(i + 1.0, j + 1.0), f), g)
+}
+
+/// Meadow-grass preset: height, density, variation, wide-blade mix, flowers, clover, worn.
+const MEADOW: (f64, f64, f64, f64, f64, f64, f64) = (0.16, 140.0, 0.5, 0.35, 0.004, 0.04, 0.05);
+
+/// A turf patch (side `1/sqrt(density)`): the mockup's blade template and per-blade hashes, baked.
 pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
     let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![] };
-    let side = (1.0 / density(lod).max(1.0).sqrt()) as f32;
-    let (n, seg) = blades(lod);
-    let mut s = seed.wrapping_mul(2654435761) | 1;
-    let mut r = || { s ^= s << 13; s ^= s >> 17; s ^= s << 5; s as f32 / u32::MAX as f32 };
-    for _ in 0..n {
-        let (x, y) = ((r() - 0.5) * side, (r() - 0.5) * side);
-        let h = 0.07 + 0.11 * r() * r() + 0.04 * r();
-        let w = 0.004 + 0.004 * r();
-        let a = r() * std::f32::consts::TAU;
-        let (ca, sa) = (a.cos(), a.sin());
-        let lean = (0.15 + 0.5 * r()) * h;
-        let b = m.sway.len() as u32;
-        for k in 0..=seg {
-            let t = k as f32 / seg as f32;
-            let ww = if k == seg { 0.0 } else { w * (1.0 - t * t * 0.9) };
-            let (cx, cy, cz) = (x - sa * t * t * lean, y + ca * t * t * lean, t * h - t * t * lean * 0.3);
-            for side in [-1.0f32, 1.0] {
-                if k == seg && side > 0.0 { break; }
-                m.pos.extend([cx + side * ww * ca, cy + side * ww * sa, cz]);
-                m.nrm.extend([-sa * 0.35, ca * 0.35, 1.0]);
-                m.uv.extend([0.5 + side * 0.5, t]);
-                m.sway.push(t * t);
+    let side = 1.0 / density(lod).max(1.0).sqrt();
+    let (sp, per, width, hk, dref) = band(lod);
+    let (hgt, dens, var, mix, flow, clover, worn0) = MEADOW;
+    let (uh, ud, sd) = (hgt * hk, (dens / dref).min(1.0), seed as f64);
+    let n = (side / sp).round() as i32;
+    for gy in 0..n {
+        for gx in 0..n {
+            let cell = ((gx as f64 + 0.5) * sp - side / 2.0, (gy as f64 + 0.5) * sp - side / 2.0);
+            let ck = ((cell.0 / sp + 0.5).floor() + sd * 17.13, (cell.1 / sp + 0.5).floor() + sd * 17.13);
+            let hh = |o: f64| h21(ck.0 + o, ck.1 + o);
+            let (h1, h2, h3, h4) = (hh(0.0), hh(3.1), hh(7.7), hh(11.3));
+            let p = (cell.0 + (h1 - 0.5) * sp * 1.35, cell.1 + (h2 - 0.5) * sp * 1.35);
+            // Noise sampled in a seed-shifted frame: each patch variant differs.
+            let q = (p.0 + sd * 3.7, p.1 + sd * 5.1);
+            let clump = vn(q.0 * 1.7 + sd, q.1 * 1.7 + sd);
+            let (h6, h7) = (hh(23.7), hh(31.1));
+            let worn = smooth(worn0, worn0 - 0.12, vn(q.0 * 0.16 + sd * 3.0, q.1 * 0.16 + sd * 3.0) + 0.25 * vn(q.0 * 0.9, q.1 * 0.9));
+            let (is_f, is_w) = (h6 < flow, h7 < mix);
+            let is_c = !is_f && h6 < flow + clover;
+            if !(h3 < ud * (0.55 + 0.7 * clump) * (1.0 - 0.7 * worn)) { continue; }
+            let mut bh = uh * (0.45 + 1.1 * clump) * (1.0 + (h1 - 0.5) * 2.0 * var);
+            if is_c { bh *= 0.45; }
+            if is_f { bh *= 1.25; }
+            if worn > 0.5 { bh *= 0.6; }
+            for b in 0..per {
+                let ang = h4 * TAU + b as f64 * 2.0944;
+                let (ca, sa) = (ang.cos(), ang.sin());
+                let fdir = (-sa, ca);
+                let lean = (0.12 + 0.55 * h2) * bh;
+                let base = m.sway.len() as u32;
+                let mut vert = |x: f64, y: f64| {
+                    let w = if is_f { width * (0.6 + smooth(0.75, 0.9, y) * 6.0) * (1.0 - smooth(0.92, 1.0, y)) }
+                        else { width * (1.0 - y * y * 0.92) * (0.7 + 0.6 * h2) * if is_w { 1.9 } else { 1.0 } * if is_c { 4.5 } else { 1.0 } };
+                    let (px, py) = (p.0 + x * w * ca + fdir.0 * y * y * lean, p.1 + x * w * sa + fdir.1 * y * y * lean);
+                    m.pos.extend([px as f32, py as f32, (y * bh - y * y * lean * 0.35).max(0.0) as f32]);
+                    m.nrm.extend([(fdir.0 * 0.35) as f32, (fdir.1 * 0.35) as f32, 1.0]);
+                    m.uv.extend([(x + 0.5) as f32, y as f32]);
+                    m.sway.push((y * y) as f32);
+                };
+                for k in 0..5 { let y = k as f64 / 5.0; vert(-0.5, y); vert(0.5, y); }
+                vert(0.0, 1.0);
+                for k in 0..4 { let a = base + k * 2; m.idx.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]); }
+                let a = base + 8;
+                m.idx.extend([a, a + 1, a + 2]);
             }
         }
-        for k in 0..seg - 1 { let a = b + 2 * k; m.idx.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]); }
-        let a = b + 2 * (seg - 1);
-        m.idx.extend([a, a + 1, a + 2]);
     }
     m
 }
 
-/// Lawn colour by northern month: fresh in spring, drier in late summer, dull in winter.
+fn srgb(c: u32) -> (f32, f32, f32) { (((c >> 16) & 255) as f32 / 255.0, ((c >> 8) & 255) as f32 / 255.0, (c & 255) as f32 / 255.0) }
+fn mixc(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> (f32, f32, f32) { let t = t.clamp(0.0, 1.0); (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t) }
+
+/// Lawn colour by northern month (the mockup's seasonState grass colour, mid-month day).
 pub fn lawn_colour(month: u8) -> (f32, f32, f32) {
-    match month { 3..=5 => (0.30, 0.58, 0.20), 6 | 7 => (0.33, 0.52, 0.20), 8 | 9 => (0.42, 0.50, 0.24), 10 | 11 => (0.34, 0.47, 0.22), _ => (0.32, 0.42, 0.24) }
+    let d = (month.clamp(1, 12) as f32 - 1.0) * 30.42 + 15.0;
+    let (summer, spring, autumn, winter) = (srgb(0x56703a), srgb(0x64803e), srgb(0x6e7240), srgb(0x76724e));
+    if !(75.0..=335.0).contains(&d) { winter }
+    else if d < 160.0 { mixc(spring, summer, (d - 75.0) / 85.0) }
+    else if d < 255.0 { summer }
+    else { mixc(summer, autumn, (d - 255.0) / 80.0) }
 }
 
-/// Patch tint: the lawn colour with a smooth per-position variation (clumps, dry spots).
+/// Patch tint: the blade shader's hue drift and worn dry spots, sampled at the patch position.
 pub fn patch_tint(base: (f32, f32, f32), p: (f64, f64)) -> (f32, f32, f32) {
-    let v = ((p.0 * 0.83).sin() * (p.1 * 0.61).cos() * 0.5 + (p.0 * 2.3 + p.1 * 1.7).sin() * 0.25) as f32;
-    (base.0 * (1.0 + 0.10 * v), base.1 * (1.0 + 0.06 * v), base.2 * (1.0 - 0.05 * v))
+    let hue = (vn(p.0 * 0.21, p.1 * 0.21) * 0.6 + h21(p.0, p.1) * 0.4) as f32;
+    let k = mixc((0.88, 1.02, 0.86), (1.06, 0.99, 0.9), hue);
+    let col = (base.0 * 1.05 * k.0, base.1 * 1.05 * k.1, base.2 * 1.05 * k.2);
+    let worn = smooth(MEADOW.6, MEADOW.6 - 0.12, vn(p.0 * 0.16, p.1 * 0.16) + 0.25 * vn(p.0 * 0.9, p.1 * 0.9)) as f32;
+    let dry = srgb(0x8c8a5c);
+    mixc(col, (dry.0 * 1.1, dry.1 * 1.1, dry.2 * 1.1), worn * 0.7)
 }
 
 pub fn inside(p: (f64, f64), poly: &[(f64, f64)]) -> bool {
@@ -128,7 +181,9 @@ mod tests {
         assert!(fine.iter().all(|&p| inside(p, &sq)));
         assert_eq!(surface(&sq).idx.len(), 6);
         let (t0, t1) = (turf_mesh(0, 1), turf_mesh(1, 1));
-        assert!(t0.idx.len() / 3 > 300 && t1.idx.len() < t0.idx.len());
-        assert!(t0.pos.chunks(3).all(|p| p[2] >= 0.0 && p[2] < 0.3));
+        // Blade triangles per square metre fall with LOD.
+        let per_m2 = |m: &crate::shape::Mesh, l: u8| m.idx.len() as f64 / 3.0 * density(l);
+        assert!(t0.idx.len() / 3 > 100 && per_m2(&t1, 1) < per_m2(&t0, 0));
+        assert!(t0.pos.chunks(3).all(|p| p[2] >= 0.0 && p[2] < 0.6));
     }
 }
