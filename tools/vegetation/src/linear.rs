@@ -13,16 +13,16 @@ pub fn section(kind: &str, ty: &serde_json::Value) -> Vec<Band> {
     match kind {
         "hedge" => { let w = f("width", 0.6); vec![Band { a: -w / 2.0, b: w / 2.0, h: f("height", 1.5), mat: "hedge" }] }
         // Carriageway | verge | kerb | sidewalk, on both sides.
-        // Carriageway | parking bay | verge | kerb | sidewalk, on both sides.
+        // Carriageway | verge | parking bay | kerb | sidewalk, on both sides.
         "road" => {
             let (w, v, k, s) = (f("width", 6.0) / 2.0, f("verge", 1.0), f("kerb", 0.15), f("sidewalk", 1.5));
             let bay = f("parking_bay", 0.0);
             let mut out = vec![Band { a: -w, b: w, h: 0.02, mat: "asphalt" }];
             for sg in [-1.0, 1.0] {
                 let span = |a: f64, b: f64| if sg > 0.0 { (a, b) } else { (-b, -a) };
-                if bay > 0.0 { let (a, b) = span(w, w + bay); out.push(Band { a, b, h: 0.02, mat: "bay" }); }
-                let w = w + bay;
                 let (a, b) = span(w, w + v); out.push(Band { a, b, h: 0.05, mat: "verge" });
+                if bay > 0.0 { let (a, b) = span(w + v, w + v + bay); out.push(Band { a, b, h: 0.02, mat: "bay" }); }
+                let w = w + bay;
                 let (a, b) = span(w + v, w + v + k); out.push(Band { a, b, h: 0.18, mat: "kerb" });
                 let (a, b) = span(w + v + k, w + v + k + s); out.push(Band { a, b, h: 0.15, mat: "sidewalk" });
             }
@@ -61,12 +61,12 @@ pub fn sweep(line: &[(f64, f64)], z: &[f64], band: &Band) -> Mesh {
 /// The offset of the sidewalk's middle from the axis (lamps and trees stand there).
 pub fn sidewalk_mid(ty: &serde_json::Value) -> f64 {
     let f = |k: &str, d: f64| ty[k].as_f64().unwrap_or(d);
-    carriage(ty) + f("verge", 1.0) + f("kerb", 0.15) + f("sidewalk", 1.5) / 2.0
+    kerb_outer(ty) + f("sidewalk", 1.5) / 2.0
 }
 
 /// The kerb's outer edge from the axis: lamps and trees are set off from it.
 pub fn kerb_outer(ty: &serde_json::Value) -> f64 {
-    carriage(ty) + ty["verge"].as_f64().unwrap_or(1.0) + ty["kerb"].as_f64().unwrap_or(0.15)
+    carriage(ty) + ty["verge"].as_f64().unwrap_or(1.0) + ty["parking_bay"].as_f64().unwrap_or(0.0) + ty["kerb"].as_f64().unwrap_or(0.15)
 }
 
 /// The tree pit's outline about its centre (Square or Round, `tree_pit_size` across).
@@ -77,13 +77,13 @@ pub fn pit(ty: &serde_json::Value) -> Vec<(f64, f64)> {
     } else { vec![(-r, -r), (r, -r), (r, r), (-r, r)] }
 }
 
-/// Half the paved width: carriageway and parking bay.
+/// Half the carriageway.
 pub fn carriage(ty: &serde_json::Value) -> f64 {
-    ty["width"].as_f64().unwrap_or(6.0) / 2.0 + ty["parking_bay"].as_f64().unwrap_or(0.0)
+    ty["width"].as_f64().unwrap_or(6.0) / 2.0
 }
 
 /// A side band (verge, kerb, sidewalk): cut by junctions.
-pub fn is_side(b: &Band) -> bool { matches!(b.mat, "verge" | "kerb" | "sidewalk") }
+pub fn is_side(b: &Band) -> bool { matches!(b.mat, "verge" | "bay" | "kerb" | "sidewalk") }
 
 /// Length along `line` of each vertex.
 pub fn stations(line: &[(f64, f64)]) -> Vec<f64> {
@@ -268,7 +268,9 @@ mod tests {
     fn road_has_sidewalks_and_lights() {
         let ty = serde_json::json!({});
         assert_eq!(section("road", &ty).len(), 7);
-        assert_eq!(section("road", &serde_json::json!({"parking_bay": 2.5})).len(), 9);
+        let bays = section("road", &serde_json::json!({"parking_bay": 2.5}));
+        assert_eq!(bays.len(), 9);
+        assert_eq!([bays[1].mat, bays[2].mat, bays[3].mat, bays[4].mat], ["verge", "bay", "kerb", "sidewalk"]);
         assert_eq!(pit(&serde_json::json!({"tree_pit": "Round"})).len(), 24);
         assert_eq!(pit(&serde_json::json!({"tree_pit_size": 1.0}))[2], (0.5, 0.5));
         // A T junction: the side road ends on the main road's axis, on its left.

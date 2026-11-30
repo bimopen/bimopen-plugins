@@ -89,7 +89,7 @@ impl Guest for Site {
                     // Band edges, side ones cut at junctions as in 3D.
                     let others: Vec<Vec<(f64, f64)>> = bimopen::plugin::host::regions("road").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).filter(|o: &Vec<(f64, f64)>| *o != line).collect();
                     let half = crate::linear::carriage(&tyv);
-                    let rr = tyv["verge"].as_f64().unwrap_or(1.0) + tyv["kerb"].as_f64().unwrap_or(0.15) + tyv["sidewalk"].as_f64().unwrap_or(1.5);
+                    let rr = tyv["verge"].as_f64().unwrap_or(1.0) + tyv["parking_bay"].as_f64().unwrap_or(0.0) + tyv["kerb"].as_f64().unwrap_or(0.15) + tyv["sidewalk"].as_f64().unwrap_or(1.5);
                     let js = crate::linear::junctions(&line, &others, half);
                     let total = crate::linear::stations(&line).last().copied().unwrap_or(0.0);
                     let on = |p: (f64, f64)| others.iter().any(|o| o.windows(2).any(|w| dist_seg(p, w[0], w[1]) <= half + 0.01));
@@ -165,7 +165,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     }
     // Junctions: the joining road cuts the other's side bands; kerbs turn in at the corners.
     let f = |k: &str, d: f64| tyv[k].as_f64().unwrap_or(d);
-    let rr = f("verge", 1.0) + f("kerb", 0.15) + f("sidewalk", 1.5);
+    let rr = f("verge", 1.0) + f("parking_bay", 0.0) + f("kerb", 0.15) + f("sidewalk", 1.5);
     let half = crate::linear::carriage(&tyv);
     let others: Vec<Vec<(f64, f64)>> = if kind == "road" { bimopen::plugin::host::regions("road").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).filter(|o: &Vec<(f64, f64)>| *o != line).collect() } else { vec![] };
     let js = crate::linear::junctions(&line, &others, half);
@@ -193,7 +193,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     }
     // Corner kerbs at this road's ends that join another road.
     if kind == "road" && line.len() >= 2 {
-        let oj = half + f("verge", 1.0);
+        let oj = half + f("verge", 1.0) + f("parking_bay", 0.0);
         for (on, j, nxt) in [(start_on, line[0], line[1]), (end_on, line[line.len() - 1], line[line.len() - 2])] {
             if !on { continue }
             let l = ((nxt.0 - j.0).powi(2) + (nxt.1 - j.1).powi(2)).sqrt().max(1e-9);
@@ -216,7 +216,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         let l = ((q.0 - p.0).powi(2) + (q.1 - p.1).powi(2)).sqrt().max(1e-9);
         let (dx, dy) = ((q.0 - p.0) / l, (q.1 - p.1) / l);
         let f = |k: &str, d: f64| tyv[k].as_f64().unwrap_or(d);
-        let (inner, outer) = (f("width", 6.0) / 2.0 + f("verge", 1.0), crate::linear::sidewalk_mid(&tyv) + f("sidewalk", 1.5) / 2.0);
+        let (inner, outer) = (f("width", 6.0) / 2.0 + f("verge", 1.0) + f("parking_bay", 0.0), crate::linear::sidewalk_mid(&tyv) + f("sidewalk", 1.5) / 2.0);
         let zq = z.last().copied().unwrap_or(0.0);
         for sg in [-1.0, 1.0] {
             let at = |o: f64| (q.0 - dy * o * sg, q.1 + dx * o * sg);
