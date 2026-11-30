@@ -85,9 +85,9 @@ impl Guest for Site {
             let mut lines = match kind.as_str() {
                 "parking-area" => { let mut v = vec![(line.clone(), true)]; v.extend(crate::linear::area_stalls(&line, 2.5, 5.0).into_iter().map(|l| (l, false))); v }
                 "grading" => vec![(line.clone(), true)],
-                "road" => {
+                "road" | "path" => {
                     // Band edges, side ones cut at junctions as in 3D.
-                    let others: Vec<Vec<(f64, f64)>> = bimopen::plugin::host::regions("road").into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).filter(|o: &Vec<(f64, f64)>| *o != line).collect();
+                    let others: Vec<Vec<(f64, f64)>> = if kind == "path" { vec![] } else { bimopen::plugin::host::regions("road") }.into_iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect()).filter(|o: &Vec<(f64, f64)>| *o != line).collect();
                     let half = crate::linear::carriage(&tyv);
                     let rr = tyv["verge"].as_f64().unwrap_or(1.0) + tyv["parking_bay"].as_f64().unwrap_or(0.0) + tyv["kerb"].as_f64().unwrap_or(0.15) + tyv["sidewalk"].as_f64().unwrap_or(1.5);
                     let js = crate::linear::junctions(&line, &others, half);
@@ -95,7 +95,7 @@ impl Guest for Site {
                     let on = |p: (f64, f64)| others.iter().any(|o| o.windows(2).any(|w| dist_seg(p, w[0], w[1]) <= half + 0.01));
                     let (s0, s1) = (if line.first().is_some_and(|&p| on(p)) { half + rr } else { 0.0 }, if line.last().is_some_and(|&p| on(p)) { half + rr } else { 0.0 });
                     let mut v = vec![];
-                    for b in crate::linear::section("road", &tyv) {
+                    for b in crate::linear::section(&kind, &tyv) {
                         for o in [b.a, b.b] {
                             if crate::linear::is_side(&b) {
                                 let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
@@ -243,7 +243,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         }
     }
     // Lamps and trees on the sidewalk, alternating, on both sides; each tree centred in its pit.
-    if kind == "road" && lod < 2 {
+    // Paths place lamps and trees as roads do: spacing, arrangement, offset from the edge.
+    if matches!(kind, "road" | "path") && lod < 2 {
         let (seg, _) = crate::shape::segments(lod);
         let pole = crate::shape::lathe(&|_| 0.06, 0.0, 6.0, seg.min(8), 1, false);
         out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, roughness: 0.4, vegetation: false });
@@ -254,6 +255,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         let (lamp_o, tree_o) = (kerb_out + f("lamp_offset", 0.5), kerb_out + f("tree_offset", 1.2));
         let pit = crate::linear::pit(&tyv);
         let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
+        // They stand on the paving: a sidewalk's top, a path's surface.
+        let top = crate::linear::section(kind, &tyv).last().map_or(0.15, |b| b.h) as f32;
         for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate() {
             let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
             for &sg in crate::linear::sides(arr, i / 2) {
@@ -261,7 +264,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                 let (x, y) = (p.0 + n.0 * o * sg, p.1 + n.1 * o * sg);
                 let zz = bimopen::plugin::host::terrain_heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32;
                 // Turned with the road: the pit's sides follow the kerb.
-                let t = vec![n.1 as f32, n.0 as f32, 0.0, x as f32, -n.0 as f32, n.1 as f32, 0.0, y as f32, 0.0, 0.0, 1.0, zz + 0.15];
+                let t = vec![n.1 as f32, n.0 as f32, 0.0, x as f32, -n.0 as f32, n.1 as f32, 0.0, y as f32, 0.0, 0.0, 1.0, zz + top];
                 if i % 2 == 0 {
                     out.instances.push(Instance { mesh: "road-light".into(), transform: t, tint: (1.0, 1.0, 1.0) });
                 } else if let Some(sp) = &tree {

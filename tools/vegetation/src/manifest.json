@@ -100,7 +100,19 @@
    "height": 1.5
   },
   "path": {
-   "width": 1.2
+   "width": 1.2,
+   "verge": 0.0,
+   "kerb": 0.0,
+   "sidewalk": 0.0,
+   "light_spacing": 12.0,
+   "lamp_offset": 0.3,
+   "tree_offset": 1.0,
+   "lamp_arrangement": "Alternating",
+   "tree_arrangement": "Alternating",
+   "tree_pit": "Round",
+   "tree_pit_size": 1.0,
+   "pit_recess": 0.05,
+   "pit_finish": "Mulch"
   },
   "parking": {
    "depth": 5.0,

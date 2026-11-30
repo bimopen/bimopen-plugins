@@ -64,9 +64,18 @@ pub fn sidewalk_mid(ty: &serde_json::Value) -> f64 {
     kerb_outer(ty) + f("sidewalk", 1.5) / 2.0
 }
 
-/// The kerb's outer edge from the axis: lamps and trees are set off from it.
+/// The kerb's outer edge from the axis (a path's edge): lamps and trees are set off from it.
 pub fn kerb_outer(ty: &serde_json::Value) -> f64 {
     carriage(ty) + ty["verge"].as_f64().unwrap_or(1.0) + ty["parking_bay"].as_f64().unwrap_or(0.0) + ty["kerb"].as_f64().unwrap_or(0.15)
+}
+
+#[cfg(test)]
+mod path_tests {
+    #[test]
+    fn path_edge_is_its_half_width() {
+        let ty = serde_json::json!({"width": 1.2, "verge": 0.0, "kerb": 0.0});
+        assert!((super::kerb_outer(&ty) - 0.6).abs() < 1e-9);
+    }
 }
 
 /// The tree pit's outline about its centre (Square or Round, `tree_pit_size` across).
