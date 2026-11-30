@@ -548,7 +548,7 @@ fn paint(shape: &str, side: u32) -> Vec<u8> {
 }
 
 /// The mockup's `groundTexture('lawn')`: 512 texels of short strokes on a grey green, times
-/// `tint` (straight sRGB 0..1), opaque.
+/// `tint` (linear), written as sRGB, opaque.
 pub fn lawn_texture(tint: [f32; 3]) -> Vec<u8> {
     let n = 512usize;
     let mut cv = Canvas { n, px: vec![[0x8a as f32 / 255.0, 0x9a as f32 / 255.0, 0x70 as f32 / 255.0, 1.0]; n * n], clip: [0.0, 0.0, n as f32, n as f32] };
@@ -558,7 +558,9 @@ pub fn lawn_texture(tint: [f32; 3]) -> Vec<u8> {
         let (x, y, a) = (r.f() * n as f32, r.f() * n as f32, r.f() * PI);
         cv.line([x, y], [x + a.cos() * 5.0, y + a.sin() * 5.0], 1.0, rgba(v * 0.85, v, v * 0.7, 0.5));
     }
-    cv.px.iter().flat_map(|p| [(p[0] * tint[0] * 255.0) as u8, (p[1] * tint[1] * 255.0) as u8, (p[2] * tint[2] * 255.0) as u8, 255]).collect()
+    // The canvas read as linear (as the mockup's map) times the linear tint, written as sRGB.
+    let enc = |v: f32| (v.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
+    cv.px.iter().flat_map(|p| [enc(p[0] * tint[0]), enc(p[1] * tint[1]), enc(p[2] * tint[2]), 255]).collect()
 }
 
 #[cfg(test)]

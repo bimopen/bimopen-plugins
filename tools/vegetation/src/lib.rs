@@ -44,12 +44,13 @@ impl Guest for Site {
             let worn = inst["worn"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
             let keep = (num("density", "density", 40.0) / 40.0).clamp(0.05, 4.0);
             let (hs, ws) = ((num("height", "blade_height", 0.12) / 0.12) as f32, tyv["blade_width"].as_f64().unwrap_or(1.0) as f32);
-            let grass = (tint.0 * (1.0 - 0.2 * mix), tint.1 * (1.0 + 0.1 * clover), tint.2 * (1.0 - 0.2 * mix));
+            // (The type's tint is already in each tuft's tint, through the base colour.)
+            let grass = (1.0 - 0.2 * mix, (1.0 + 0.1 * clover).min(1.0), 1.0 - 0.2 * mix);
             out.materials.push(Material { id: "grass".into(), base_color: (grass.0, grass.1, grass.2, 1.0), texture: None, image: None, roughness: 0.9, sways: true, casts_shadow: false });
             let base = crate::lawn::lawn_colour(crate::season::month_north(ctx.month, ctx.latitude));
             let base = (base.0 * tint.0 / 0.3, base.1 * tint.1 / 0.55, base.2 * tint.2 / 0.2);
-            // The ground under the blades: the mockup's lawn texture times the season's colour (taken as linear).
-            let gt = [base.0, base.1, base.2].map(|c| c.powf(1.0 / 2.2));
+            // The ground under the blades: the mockup's lawn texture times the season's colour (linear).
+            let gt = [base.0, base.1, base.2].map(|c| c.powf(2.2));
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
             out.meshes.push(mesh(format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }

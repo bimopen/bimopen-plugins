@@ -70,18 +70,19 @@ pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
                 let mut k = (k0.0 / 0.97, k0.1 / 1.005, k0.2 / 0.88);
                 if is_w { k = (k.0 * 0.86, k.1 * 0.95, k.2 * 0.9); }
                 if is_c { k = (k.0 * 0.75, k.1 * 0.95, k.2 * 0.8); }
-                let rb = srgb(0x56703a);
+                // The mockup's colours are linear (its C() decodes the hex): relative to the base's linear value.
+                let lin3 = |c: (f32, f32, f32)| (c.0.powf(2.2), c.1.powf(2.2), c.2.powf(2.2));
+                let rb = lin3(srgb(0x56703a));
                 let rel = |c: (f32, f32, f32)| (c.0 / rb.0, c.1 / rb.1, c.2 / rb.2);
-                let fc = rel(if h2 < 0.5 { srgb(0xf4f1ea) } else if h2 < 0.75 { (0.95, 0.78, 0.15) } else { (0.55, 0.42, 0.85) });
-                let dry = rel(srgb(0x8c8a5c));
+                let fc = rel(if h2 < 0.5 { lin3(srgb(0xf4f1ea)) } else if h2 < 0.75 { (0.95, 0.78, 0.15) } else { (0.55, 0.42, 0.85) });
+                let dry = rel(lin3(srgb(0x8c8a5c)));
                 let mut col = vec![];
                 let mut vert = |x: f64, y: f64| {
                     let mut c = mixc((k.0 * 0.12, k.1 * 0.12, k.2 * 0.12), k, smooth(0.0, 0.75, y) as f32);
                     if is_f { c = mixc(c, fc, smooth(0.78, 0.86, y) as f32); }
                     c = mixc(c, dry, (smooth(0.6, 1.0, y) * if h4 >= 0.8 { 0.5 } else { 0.0 } * if sp <= 0.1 { 1.0 } else { 0.0 }) as f32);
-                    // The mockup multiplies its colours as linear; the host's tint is decoded from sRGB.
-                    let lin = |v: f32| v.powf(2.2);
-                    col.extend([c.0.max(0.0) * rb.0 / lin(rb.0), c.1.max(0.0) * rb.1 / lin(rb.1), c.2.max(0.0) * rb.2 / lin(rb.2)]);
+                    // A factor of the instance's tint (the patch colour, decoded from sRGB by the host).
+                    col.extend([c.0.max(0.0), c.1.max(0.0), c.2.max(0.0)]);
                     let w = if is_f { width * (0.6 + smooth(0.75, 0.9, y) * 6.0) * (1.0 - smooth(0.92, 1.0, y)) }
                         else { width * (1.0 - y * y * 0.92) * (0.7 + 0.6 * h2) * if is_w { 1.9 } else { 1.0 } * if is_c { 4.5 } else { 1.0 } };
                     let (px, py) = (p.0 + x * w * ca + fdir.0 * y * y * lean, p.1 + x * w * sa + fdir.1 * y * y * lean);
