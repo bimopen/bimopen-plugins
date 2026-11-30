@@ -76,12 +76,19 @@ impl Guest for Site {
         out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), roughness: 0.9, vegetation: false });
         out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, roughness: 0.7, vegetation: true });
         out.meshes.push(mesh(format!("{key}/trunk"), trunk, "bark"));
+        // Every tree: the root flare blended into its trunk, scaled with it.
+        let is_tree = matches!(sp.category.as_str(), "tree" | "conifer" | "palm");
+        if is_tree {
+            let rt = (sp.height.unwrap_or(1.0) * 0.018).max(0.02);
+            out.meshes.push(mesh(format!("{key}/flare"), crate::shape::root_flare(rt, (rt * 3.5).max(0.15), sp.name.len() as u32, lod), "bark"));
+        }
         let bare = fol == crate::season::Foliage::Bare;
         if !bare { out.meshes.push(mesh(format!("{key}/crown"), crown, "leaf")); }
         for (i, p) in pts.iter().enumerate() {
             let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
             let t = vec![1.0, 0.0, 0.0, p.x as f32, 0.0, 1.0, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz];
             out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
+            if is_tree { out.instances.push(Instance { mesh: format!("{key}/flare"), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
             if !bare { out.instances.push(Instance { mesh: format!("{key}/crown"), transform: t, tint: (leaf.0 as f32, leaf.1 as f32, leaf.2 as f32) }); }
         }
         out
@@ -337,7 +344,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                         out.meshes.push(mesh(kk.clone(), k, "pit-kerb"));
                         // Root flare blended into the trunk, standing on the soil.
                         let rt = (8.0f64 * 0.018).max(0.02);
-                        out.meshes.push(mesh("street-tree/flare".into(), crate::shape::root_flare(rt, 0.5, 11, lod), "bark"));
+                        out.meshes.push(mesh("street-tree/flare".into(), crate::shape::root_flare(rt, (rt * 3.5).max(0.15), 11, lod), "bark"));
                     }
                     if fin == "Grate" { tp[11] = t[11] - 0.005; } else { tp[11] = soil[11] + 0.004; }
                     out.instances.push(Instance { mesh: pk.clone(), transform: tp, tint: (1.0, 1.0, 1.0) });
