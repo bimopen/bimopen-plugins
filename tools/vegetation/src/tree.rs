@@ -271,9 +271,13 @@ impl Leaf {
 /// Instance placement input (the reference plant record).
 pub struct Plant { pub height: f64, pub radius: f64, pub variation: f64, pub seed: u32 }
 
-pub struct Gen { pub pos: Vec<f64>, pub rad: Vec<f64>, pub uvs: Vec<f64>, pub idx: Vec<u32>, pub idx_m: Vec<u32>, pub leaves: Vec<Leaf>, pub flowers: usize, pub cups: usize, pub dry: Vec<Leaf>, pub h: f64, pub sp: Sp }
+pub struct Gen { pub pos: Vec<f64>, pub rad: Vec<f64>, pub uvs: Vec<f64>, pub idx: Vec<u32>, pub idx_m: Vec<u32>, pub leaves: Vec<Leaf>, pub flowers: Vec<Leaf>, pub cups: Vec<(V, V, f64)>, pub fruits: Vec<FruitPt>, pub dry: Vec<Leaf>, pub h: f64, pub sp: Sp }
 
-struct G<'a> { pos: Vec<f64>, rad: Vec<f64>, uvs: Vec<f64>, idx: Vec<u32>, idx_m: Vec<u32>, leaves: Vec<Leaf>, flowers: Vec<V>, cups: usize, dry: Vec<Leaf>, crown: Vec<V>, r: Rng, ph: f64, h0: f64, ls: f64, sp: &'a Sp }
+/// A fruit: position, size, random 0..1, on the ground.
+#[derive(Clone)]
+pub struct FruitPt { pub p: V, pub s: f64, pub v: f64, pub ground: bool }
+
+struct G<'a> { pos: Vec<f64>, rad: Vec<f64>, uvs: Vec<f64>, idx: Vec<u32>, idx_m: Vec<u32>, leaves: Vec<Leaf>, flowers: Vec<Leaf>, cups: Vec<(V, V, f64)>, dry: Vec<Leaf>, crown: Vec<V>, r: Rng, ph: f64, h0: f64, ls: f64, sp: &'a Sp }
 
 impl G<'_> {
     fn seg(&mut self, a: V, b: V, r0: f64, r1: f64, lobe0: f64) {
@@ -343,12 +347,16 @@ impl G<'_> {
     }
     fn leaf(&mut self, q: V) { let s = self.ls * 2.1 * (0.85 + self.r.f() * 0.3); self.leaves.push(Leaf::Pt { p: q, s }); }
     fn card(&mut self, q: V, dir: V, l: f64, wid: f64, tw: f64) { self.leaves.push(Leaf::Card { p: q, dir: norm(dir), len: l, wid, tw }); }
-    fn flower(&mut self, q: V) {
+    fn flower(&mut self, q: V, s: f64) {
         if self.sp.fshape == "double" || self.sp.fshape == "cup" {
-            let _d = norm(v3(self.r.f() - 0.5, 1.5, self.r.f() - 0.5));
-            let _s = self.r.f();
-            self.cups += 1;
-        } else { self.flowers.push(q); }
+            let dx = self.r.f() - 0.5;
+            let d = norm(v3(dx, 1.5, self.r.f() - 0.5));
+            let cs = (if self.sp.fsize > 0.0 { self.sp.fsize } else { 0.08 }) * (0.85 + self.r.f() * 0.3);
+            self.cups.push((q, d, cs));
+        } else {
+            let s = if self.sp.fsize > 0.0 { self.sp.fsize * 2.2 } else if s > 0.0 { s } else { (self.ls * 0.9).max(0.12) };
+            self.flowers.push(Leaf::Pt { p: q, s });
+        }
     }
     fn rf(&mut self) -> f64 { self.r.f() }
     /// Recursive forking shrub stem with leaf clusters at the tips.
@@ -361,7 +369,7 @@ impl G<'_> {
                 let o = v3(self.rf() - 0.5, self.rf() - 0.5, self.rf() - 0.5);
                 self.leaf(add(lerp(a, b, t), mul(o, l * 1.1)));
             }
-            if self.sp.fl && self.rf() < 0.6 { self.flower(add(b, v3(0.0, 0.05, 0.0))); }
+            if self.sp.fl && self.rf() < 0.6 { let fs = if self.sp.habit == "mound" { 0.12 } else { (self.ls * 1.3).max(0.16) }; self.flower(add(b, v3(0.0, 0.05, 0.0)), fs); }
             return;
         }
         let mut i = 0;
@@ -393,7 +401,7 @@ struct Node { p: V, par: i64, kids: Vec<usize>, r: f64 }
 pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
     let r = Rng::new((p.seed as f64 * 7919.0 + 1.0) as i64 as u32);
     let ph = (p.seed % 97) as f64 / 97.0 * 6.28;
-    let mut g = G { pos: vec![], rad: vec![], uvs: vec![], idx: vec![], idx_m: vec![], leaves: vec![], flowers: vec![], cups: 0, dry: vec![], crown: vec![], r, ph, h0: 0.0, ls: card_size(sp), sp };
+    let mut g = G { pos: vec![], rad: vec![], uvs: vec![], idx: vec![], idx_m: vec![], leaves: vec![], flowers: vec![], cups: vec![], dry: vec![], crown: vec![], r, ph, h0: 0.0, ls: card_size(sp), sp };
     let h = p.height * (1.0 + (g.rf() - 0.5) * p.variation * 0.4);
     g.h0 = h;
     let ra = p.radius;
@@ -526,7 +534,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
             }
             if tip && sp.fl && g.rf() < 0.45 {
                 let o = v3(g.rf() - 0.5, g.rf() * 0.3, g.rf() - 0.5);
-                g.flower(add(n.p, mul(o, 0.5)));
+                g.flower(add(n.p, mul(o, 0.5)), 0.0);
             }
         }
     } else if sp.cat == "conifer" {
@@ -669,7 +677,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
             let shell = g.rf() < 0.75;
             let zz = if shell { z.signum() * wd * (0.85 + g.rf() * 0.25) } else { z };
             g.leaf(v3(if shell { x } else { x * 0.9 }, y, zz));
-            if sp.fl && g.rf() < 0.05 { let fy = h * (0.6 + g.rf() * 0.4); g.flower(v3(x, fy, z.signum() * wd)); }
+            if sp.fl && g.rf() < 0.05 { let fy = h * (0.6 + g.rf() * 0.4); g.flower(v3(x, fy, z.signum() * wd), 0.0); }
         }
         for _ in 0..(1500f64.min(n * 0.3).ceil() as usize) {
             let x = (g.rf() * 2.0 - 1.0) * lh;
@@ -694,7 +702,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
             let x = (g.rf() * 2.0 - 1.0) * wc * (0.3 + y / h).min(1.0);
             let z = 0.06 + g.rf() * 0.3;
             g.leaf(v3(x, y, z));
-            if sp.fl && g.rf() < 0.08 { let fz = 0.3 + g.rf() * 0.15; g.flower(v3(x, y, fz)); }
+            if sp.fl && g.rf() < 0.08 { let fz = 0.3 + g.rf() * 0.15; g.flower(v3(x, y, fz), ls * 1.6); }
         }
     } else if sp.habit == "clump" {
         let flw = sp.cat == "flower";
@@ -717,7 +725,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
                 let tz = (g.rf() - 0.5) * ra * 0.5;
                 let top = v3(tx, ty, tz);
                 g.seg(v3(top[0] * 0.3, 0.0, top[2] * 0.3), top, 0.008, 0.005, 0.0);
-                if sp.cat == "grass" { g.flowers.push(top); } else { g.flower(top); }
+                if sp.cat == "grass" { g.flowers.push(Leaf::Card { p: top, dir: norm(v3(top[0], 1.0, top[2])), len: h * 0.35, wid: h * 0.12, tw: 0.0 }); } else { g.flower(top, 0.16); }
             }
         }
     } else if sp.habit == "rosette" || sp.habit == "yucca" {
@@ -741,7 +749,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         if sp.fl {
             let top = add(base, v3(0.0, h * if sp.habit == "yucca" { 0.5 } else { 1.2 }, 0.0));
             g.seg(base, top, 0.02, 0.01, 0.0);
-            for _ in 0..10 { let o = v3((g.rf() - 0.5) * 0.3, -g.rf() * 0.6, (g.rf() - 0.5) * 0.3); g.flower(add(top, o)); }
+            for _ in 0..10 { let o = v3((g.rf() - 0.5) * 0.3, -g.rf() * 0.6, (g.rf() - 0.5) * 0.3); g.flower(add(top, o), 0.15); }
         }
     } else if sp.habit == "cane" {
         for _ in 0..9 {
@@ -755,8 +763,14 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
                 for _ in 0..3 { let t = g.rf(); let o = v3(g.rf() - 0.5, g.rf() * 0.2, g.rf() - 0.5); g.leaf(add(lerp(q, nq, t), mul(o, 0.25))); }
                 q = nq;
             }
-            if sp.fl { g.rf(); g.cups += 1; }
-            for _ in 0..2 { for _ in 0..6 { g.rf(); } g.cups += 1; }
+            if sp.fl { let cs = 0.07 + g.rf() * 0.03; g.cups.push((add(q, v3(0.0, 0.03, 0.0)), d, cs)); }
+            for _ in 0..2 {
+                let o = v3((g.rf() - 0.5) * 0.3, -g.rf() * 0.3, (g.rf() - 0.5) * 0.3);
+                let dx = g.rf() - 0.5;
+                let dd = norm(v3(dx, 1.0, g.rf() - 0.5));
+                let cs = 0.06 + g.rf() * 0.03;
+                g.cups.push((add(q, o), dd, cs));
+            }
         }
     } else {
         let stems = if sp.habit == "mound" { 9 } else { 6 };
@@ -774,10 +788,52 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         if sp.cat != "palm" && !matches!(sp.habit, "clump" | "rosette" | "yucca") {
             for v in g.pos.chunks_mut(3) { v[0] *= kx; v[1] *= ky; v[2] *= kx; }
             for l in g.leaves.iter_mut() { let p = l.p_mut(); p[0] *= kx; p[1] *= ky; p[2] *= kx; }
-            for p in g.flowers.iter_mut() { p[0] *= kx; p[1] *= ky; p[2] *= kx; }
+            for l in g.flowers.iter_mut() { let p = l.p_mut(); p[0] *= kx; p[1] *= ky; p[2] *= kx; }
         }
     }
-    Gen { pos: g.pos, rad: g.rad, uvs: g.uvs, idx: g.idx, idx_m: g.idx_m, leaves: g.leaves, flowers: g.flowers.len(), cups: g.cups, dry: g.dry, h, sp: sp.clone() }
+    {
+        let n0 = g.flowers.len();
+        for i in 0..n0 {
+            let mut f = g.flowers[i].clone();
+            let o = v3(g.rf() - 0.5, g.rf() - 0.5, g.rf() - 0.5);
+            *f.p_mut() = add(f.p(), mul(o, 0.25));
+            g.flowers.push(f);
+        }
+        let c0 = g.cups.len();
+        for i in 0..c0 {
+            let mut c = g.cups[i];
+            let o = v3(g.rf() - 0.5, g.rf() * 0.2, g.rf() - 0.5);
+            c.0 = add(c.0, mul(o, 0.3));
+            g.cups.push(c);
+        }
+    }
+    let mut fruits = vec![];
+    if let (Some(fr), false) = (fruit_of(sp.id), g.leaves.is_empty()) {
+        let n = fr.6;
+        let mut i = 0.0;
+        while i < n * 2.0 {
+            let p = if !g.crown.is_empty() && sp.cat == "palm" {
+                let k = (i / (n / 2.0)).floor() * 1.7;
+                let x = k.cos() * 0.6 + (g.rf() - 0.5) * 0.35;
+                let y = -0.6 - g.rf() * 0.9;
+                let z = k.sin() * 0.6 + (g.rf() - 0.5) * 0.35;
+                add(g.crown[0], v3(x, y, z))
+            } else { let j = (g.rf() * g.leaves.len() as f64).floor() as usize; g.leaves[j].p() };
+            let o = v3((g.rf() - 0.5) * 0.2, -0.05 - g.rf() * 0.1, (g.rf() - 0.5) * 0.2);
+            let s = fr.2 * (0.85 + g.rf() * 0.3);
+            fruits.push(FruitPt { p: add(p, o), s, v: g.rf(), ground: false });
+            i += 1.0;
+        }
+        let mut i = 0.0;
+        while i < n * 0.25 {
+            let a = g.rf() * 6.28;
+            let r = g.rf().sqrt() * ra * 0.9;
+            let s = fr.2 * (0.85 + g.rf() * 0.3);
+            fruits.push(FruitPt { p: v3(a.cos() * r, 0.15 + fr.2 * 0.45, a.sin() * r), s, v: g.rf(), ground: true });
+            i += 1.0;
+        }
+    }
+    Gen { pos: g.pos, rad: g.rad, uvs: g.uvs, idx: g.idx, idx_m: g.idx_m, leaves: g.leaves, flowers: g.flowers, cups: g.cups, fruits, dry: g.dry, h, sp: sp.clone() }
 }
 
 /// One placed leaf card: origin and basis columns (x, y, z) of its instance matrix; `dir` = base-anchored card.
@@ -810,7 +866,7 @@ pub fn inst_mesh(list: &[Leaf], count: u32) -> Vec<Inst> {
     }).collect()
 }
 
-pub struct Built { pub bark_pos: Vec<f64>, pub bark_rad: Vec<f64>, pub bark_uv: Vec<f64>, pub idx: Vec<u32>, pub idx_m: Vec<u32>, pub im: Vec<Inst>, pub clump: Vec<Inst>, pub dry: Vec<Inst>, pub cc: V, pub n: usize, pub h: f64, pub imp: (f64, f64), pub tall: bool }
+pub struct Built { pub fl: Vec<Inst>, pub cups: Vec<(V, V, f64)>, pub fruits: Vec<FruitPt>, pub bark_pos: Vec<f64>, pub bark_rad: Vec<f64>, pub bark_uv: Vec<f64>, pub idx: Vec<u32>, pub idx_m: Vec<u32>, pub im: Vec<Inst>, pub clump: Vec<Inst>, pub dry: Vec<Inst>, pub cc: V, pub n: usize, pub h: f64, pub imp: (f64, f64), pub tall: bool }
 
 /// The placed plant: bark (all and main branches), leaf, far-clump and dry-frond instances, impostor size.
 pub fn build_plant(sp: &Sp, p: &Plant) -> Built {
@@ -826,7 +882,8 @@ pub fn build_plant(sp: &Sp, p: &Plant) -> Built {
     let clump = inst_mesh(&cl, p.seed + 3);
     let dry = inst_mesh(&g.dry, p.seed + 9);
     let tall = matches!(sp.cat, "tree" | "conifer" | "palm");
-    Built { n: g.leaves.len() + g.flowers, imp: (p.radius * 2.2, g.h * 1.05), bark_pos: g.pos, bark_rad: g.rad, bark_uv: g.uvs, idx: g.idx, idx_m: g.idx_m, im, clump, dry, cc, h: g.h, tall }
+    let fl = inst_mesh(&g.flowers, p.seed + 1);
+    Built { fl, cups: g.cups.clone(), fruits: g.fruits.clone(), n: g.leaves.len() + g.flowers.len(), imp: (p.radius * 2.2, g.h * 1.05), bark_pos: g.pos, bark_rad: g.rad, bark_uv: g.uvs, idx: g.idx, idx_m: g.idx_m, im, clump, dry, cc, h: g.h, tall }
 }
 
 /// Distance state of a plant: leaf keep/size, which bark, clump and impostor blend.
@@ -963,11 +1020,16 @@ pub fn greens(id: &str) -> (V, V) {
     GREENS.iter().find(|g| g.0 == id).map_or((hx("#56653a"), hx("#6b7546")), |g| (hx(g.1), hx(g.2)))
 }
 
-/// LEAF_BEGIN's summer colour of the card at `ip` (crown centre `cc`, plant height `h`).
-fn leaf_colour(ip: V, g: (V, V), cc: V, h: f64) -> [f32; 3] {
+/// LEAF_BEGIN's colour of the card at `ip` for the seasonal look (crown centre `cc`, plant height `h`).
+fn leaf_colour(ip: V, lk: &Look, cc: V, h: f64) -> [f32; 3] {
     let hh = h21(ip[0] * 13.1 + ip[1] * 3.7, ip[2] * 13.1 + ip[1] * 3.7);
     let h2 = h21(ip[0] * 5.3 + ip[1], ip[2] * 5.3 + ip[1]);
-    let mut c = add(g.0, mul(sub(g.1, g.0), h2));
+    let g = add(lk.g1, mul(sub(lk.g2, lk.g1), h2));
+    let ha = h21(ip[0] * 2.7 + ip[1] * 0.9, ip[2] * 2.7 + ip[1] * 0.9);
+    let a = mul(lk.a[if ha < 0.25 { 0 } else if ha < 0.5 { 1 } else if ha < 0.75 { 2 } else { 3 }], 0.9 + 0.2 * hh);
+    let t = sstep(hh * 0.75 - 0.05, hh * 0.75 + 0.3, lk.aut);
+    let mut c = add(g, mul(sub(a, g), t));
+    c = add(c, mul(sub([c[0] * 1.15, c[1] * 1.2, c[2] * 0.85], c), lk.young));
     let k = (ip[1] / h.max(0.1)).clamp(0.0, 1.0);
     let d = sub(ip, cc);
     let inner = (dot(d, d).sqrt() / (h * 0.35).max(0.3)).clamp(0.0, 1.0);
@@ -975,9 +1037,11 @@ fn leaf_colour(ip: V, g: (V, V), cc: V, h: f64) -> [f32; 3] {
     let old = (1.0 - inner) * if h21(ip[2] * 7.7, ip[1] * 7.7) >= 0.7 { 1.0 } else { 0.0 };
     c = add(c, mul(sub([c[0] * 1.25, c[1] * 1.12, c[2] * 0.6], c), old * 0.45));
     let lum = (c[0] + c[1] + c[2]) * 0.33;
-    let sat = 1.12 + 0.08 * hh;
+    let sat = (1.12 + 0.08 * hh) + (0.95 - (1.12 + 0.08 * hh)) * t;
     let c = [0, 1, 2].map(|i| (lum + (c[i] - lum) * sat).max(0.0));
-    c.map(|v| (v.powf(1.3) * 1.5).min(0.7) as f32)
+    let mut c = c.map(|v| (v.powf(1.3) * 1.5).min(0.7));
+    c[2] += (c[2].min(c[1] * 0.85) - c[2]) * t;
+    c.map(|v| v as f32)
 }
 
 /// A leaf card template (`dir`: rooted at its bottom edge), curled as the mockup's cardC/cardB;
@@ -1009,11 +1073,11 @@ fn card_template(dir: bool) -> Mesh {
 /// The leaf cards of `list` as instances of the card templates: `out[kind * 4 + quadrant]`
 /// (kind 1: rooted cards), each instance its map (rows, z up) and colour, as LEAF_BEGIN keeps,
 /// sizes and colours them.
-pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64, g: (V, V), h: f64) {
+pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64, lk: &Look, h: f64) {
     for l in list {
         let ip = v3(l.o[0], l.o[1] + y_off, l.o[2]);
-        if h21(ip[0] * 7.9 + ip[1] * 1.3, ip[2] * 7.9 + ip[1] * 1.3) > keep { continue; }
-        let k = (0.87 + 0.26 * h21(ip[0] * 3.3 + ip[1] * 9.1, ip[2] * 3.3 + ip[1] * 9.1)) * sz;
+        if h21(ip[0] * 13.1 + ip[1] * 3.7, ip[2] * 13.1 + ip[1] * 3.7) > lk.leaf || h21(ip[0] * 7.9 + ip[1] * 1.3, ip[2] * 7.9 + ip[1] * 1.3) > keep { continue; }
+        let k = (0.5 + 0.5 * (1.0 - lk.young * 0.7)) * (0.87 + 0.26 * h21(ip[0] * 3.3 + ip[1] * 9.1, ip[2] * 3.3 + ip[1] * 9.1)) * sz;
         let hq = fract((dot(l.o, v3(12.9898, 78.233, 37.719))).sin() * 43758.5453);
         let q = usize::from(hq >= 0.5) + 2 * usize::from(fract(hq * 7.31) >= 0.5);
         let m = &mut out[usize::from(l.dir) * 4 + q];
@@ -1023,7 +1087,7 @@ pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc
         }
         let (c0, c1, c2, o) = (zup(mul(l.c[0], k)), zup(mul(l.c[1], k)), zup(mul(l.c[2], k)), zup(ip));
         for r in 0..3 { m.inst.extend([c0[r], c1[r], c2[r], o[r]]); }
-        m.inst.extend(leaf_colour(ip, g, cc, h));
+        m.inst.extend(leaf_colour(ip, lk, cc, h));
     }
 }
 
@@ -1085,19 +1149,424 @@ pub const LOD_DIST: [f64; 3] = [0.0, 10.0, 100.0];
 
 /// Bark and leaf meshes of a species (metres, Z up, origin at the plant's ground point). LOD 0 finest .. 2 coarse.
 pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, [Mesh; 8]) {
-    let sp = sp_by_name(&s.name).unwrap_or_else(|| Sp { id: "", cat: "shrub", habit: "dome", h: s.height.unwrap_or(2.0), r: s.crown.unwrap_or(1.2) / 2.0, leaf: "oval", ls: 0.08, ls_def: 0.08, ls0: 0.2, fl: false, bark: "brown", fshape: "", fsize: 0.0 });
-    let p = Plant { height: sp.h, radius: sp.r, variation: 0.25, seed };
-    let o = build_plant(&sp, &p);
+    let p = plant_parts(s, lod, seed, &crate::season::season_state(45.0, 200.0));
+    (p.bark, p.leaves)
+}
+
+/// The meshes of a plant on a date: bark, leaf cards, flower cards (instances of the card
+/// templates, [kind * 4 + quadrant]), flower cups and fruits (instances, rows z up + rgb).
+pub struct Parts { pub bark: Mesh, pub leaves: [Mesh; 8], pub flowers: [Mesh; 8], pub cups: Mesh, pub fruits: Mesh }
+
+fn preset(s: &Species) -> Sp {
+    sp_by_name(&s.name).unwrap_or_else(|| Sp { id: "", cat: "shrub", habit: "dome", h: s.height.unwrap_or(2.0), r: s.crown.unwrap_or(1.2) / 2.0, leaf: "oval", ls: 0.08, ls_def: 0.08, ls0: 0.2, fl: false, bark: "brown", fshape: "", fsize: 0.0 })
+}
+
+/// build_plant once per preset and seed.
+fn built(sp: &Sp, seed: u32) -> std::rc::Rc<Built> {
+    thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<(String, u64, u64, u32), std::rc::Rc<Built>>> = Default::default(); }
+    let key = (sp.id.to_string(), sp.h.to_bits(), sp.r.to_bits(), seed);
+    if let Some(b) = CACHE.with(|c| c.borrow().get(&key).cloned()) { return b; }
+    let b = std::rc::Rc::new(build_plant(sp, &Plant { height: sp.h, radius: sp.r, variation: 0.25, seed }));
+    CACHE.with(|c| c.borrow_mut().insert(key, b.clone()));
+    b
+}
+
+pub fn plant_parts(s: &Species, lod: u8, seed: u32, ss: &crate::season::SeasonState) -> Parts {
+    let sp = preset(s);
+    let o = built(&sp, seed);
     let st = lod_plant(o.n, o.tall, LOD_DIST[lod.min(2) as usize]);
     let y_off = -0.15;
+    let (lk, fk, bloom) = apply_season(sp.id, &sp, ss);
     // Twigs only at the finest level; the main branches otherwise (the mockup's far bark).
-    let bark = bark_mesh(&o, if (st.bark_full && lod == 0) || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
+    let bark = bark_mesh(&o, if st.bark_full || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
     let mut leaves: [Mesh; 8] = std::array::from_fn(|_| empty());
-    if st.im { leaf_instances(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off, greens(sp.id), o.h); }
-    if st.clump { leaf_instances(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off, greens(sp.id), o.h); }
-    leaf_instances(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off, greens(sp.id), o.h);
-    (bark, leaves)
+    if st.im { leaf_instances(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off, &lk, o.h); }
+    if st.clump { leaf_instances(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off, &lk, o.h); }
+    leaf_instances(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off, &dry_look(), o.h);
+    let mut flowers: [Mesh; 8] = std::array::from_fn(|_| empty());
+    // flowers follow the leaves' keep, and vanish with the clumps
+    let fkeep = if st.im { st.keep * (1.0 - sstep(35.0 - 2.5, 35.0 + 2.5, LOD_DIST[lod.min(2) as usize])) } else { 0.0 };
+    if bloom { leaf_instances(&mut flowers, &o.fl, fkeep, st.sz, o.cc, y_off, &fk, o.h); }
+    let mut cups = empty();
+    if bloom && !o.cups.is_empty() {
+        let t = cup_geo();
+        (cups.pos, cups.nrm, cups.uv, cups.sway, cups.idx) = (t.pos, t.nrm, t.uv, t.sway, t.idx);
+        let fc = hexv(SEASON_ROWS.iter().find(|r| r.0 == sp.id).map_or("#ffffff", |r| if r.6.is_empty() { "#ffffff" } else { r.6 }));
+        let mut r2 = Rng::new(seed.wrapping_add(5));
+        let shown = ((o.cups.len() as f64 * 0.5).round() as usize).min(o.cups.len());
+        for (i, c) in o.cups.iter().enumerate() {
+            let col = offset_hsl(fc, (r2.f() - 0.5) * 0.03, 0.0, (r2.f() - 0.5) * 0.12);
+            if i >= shown { continue; }
+            let cols = from_y(c.1).map(|v| mul(v, c.2));
+            push_inst(&mut cups, cols, v3(c.0[0], c.0[1] + y_off, c.0[2]), col);
+        }
+    }
+    let mut fruits = empty();
+    if let Some(fr) = fruit_of(sp.id) {
+        if let Some(stg) = fruit_stage(fr, (ss.d - 1.0) / 30.42 + 1.0) {
+            let t = fruit_geo(sp.id, fruit_shape(sp.id));
+            (fruits.pos, fruits.nrm, fruits.uv, fruits.sway, fruits.idx, fruits.col) = (t.pos, t.nrm, t.uv, t.sway, t.idx, t.col);
+            let (green, ripe) = (hexv(if fr.9.is_empty() { "#5f7a2e" } else { fr.9 }), hexv(fr.1));
+            for f in o.fruits.iter() {
+                // (the golden-ratio thinning is overridden for every fruit, as in the reference)
+                let vis = if f.ground { stg.ripe && f.v < 0.3 + 0.7 * stg.fall } else { !(stg.ripe && f.v < stg.fall * 0.6) };
+                if !vis { continue; }
+                let sz = f.s * (0.35 + 0.65 * (stg.t * 1.15).min(1.0));
+                let ang = (f.v - 0.5) * 0.6;
+                let cols = [v3(ang.cos() * sz, ang.sin() * sz, 0.0), v3(-ang.sin() * sz * fr.7, ang.cos() * sz * fr.7, 0.0), v3(0.0, 0.0, sz)];
+                let rc = if sp.id == "plum" && f.v > 0.86 { hexv("#d4b43a") } else if sp.id == "plum" && f.v > 0.6 { hexv("#6a2440") } else { ripe };
+                let k = (((stg.t - 0.55) / 0.45).clamp(0.0, 1.0) + (f.v - 0.5) * 0.25).max(0.0);
+                let mut col = add(green, mul(sub(rc, green), k));
+                if f.ground { col = mul(col, 0.75); }
+                let col = offset_hsl(col, (f.v - 0.5) * 0.035, (f.v - 0.5) * 0.1, (f.v - 0.5) * 0.08);
+                push_inst(&mut fruits, cols, v3(f.p[0], f.p[1] + y_off, f.p[2]), col);
+            }
+        }
+    }
+    Parts { bark, leaves, flowers, cups, fruits }
 }
+
+/// One instance: Y-up basis columns and origin, written as z-up map rows + rgb.
+fn push_inst(m: &mut Mesh, c: [V; 3], o: V, col: V) {
+    let (c0, c1, c2, o) = (zup(c[0]), zup(c[1]), zup(c[2]), zup(o));
+    for r in 0..3 { m.inst.extend([c0[r], c1[r], c2[r], o[r]]); }
+    m.inst.extend(col.map(|v| v as f32));
+}
+
+/// Basis rotating +Y onto unit d (setFromUnitVectors).
+fn from_y(d: V) -> [V; 3] {
+    let y = v3(0.0, 1.0, 0.0);
+    let ax = cross(y, d);
+    let l = len(ax);
+    if l < 1e-9 { return if d[1] > 0.0 { [v3(1.0, 0.0, 0.0), y, v3(0.0, 0.0, 1.0)] } else { [v3(-1.0, 0.0, 0.0), v3(0.0, -1.0, 0.0), v3(0.0, 0.0, 1.0)] }; }
+    let ax = mul(ax, 1.0 / l);
+    let ang = dot(y, d).clamp(-1.0, 1.0).acos();
+    [axis_angle(v3(1.0, 0.0, 0.0), ax, ang), axis_angle(y, ax, ang), axis_angle(v3(0.0, 0.0, 1.0), ax, ang)]
+}
+
+/// Smooth vertex normals of an indexed mesh (local space, as computeVertexNormals).
+fn smooth_normals(m: &mut Mesh) {
+    let n = m.pos.len() / 3;
+    let mut nr = vec![[0.0f64; 3]; n];
+    let at = |i: usize| v3(m.pos[i * 3] as f64, m.pos[i * 3 + 1] as f64, m.pos[i * 3 + 2] as f64);
+    for t in m.idx.chunks(3) {
+        let (a, b, c) = (t[0] as usize, t[1] as usize, t[2] as usize);
+        let f = cross(sub(at(c), at(b)), sub(at(a), at(b)));
+        for i in [a, b, c] { nr[i] = add(nr[i], f); }
+    }
+    m.nrm = nr.iter().flat_map(|v| norm(*v).map(|x| x as f32)).collect();
+}
+
+/// Lathe around Y of profile pts (x = radius, y = height), seg sides (LatheGeometry).
+fn lathe_y(pts: &[(f64, f64)], seg: usize, rot: f64, m: &mut Mesh) {
+    let base = (m.pos.len() / 3) as u32;
+    for i in 0..=seg {
+        let phi = i as f64 / seg as f64 * PI * 2.0;
+        let (sn, cs) = (phi.sin(), phi.cos());
+        for (j, p) in pts.iter().enumerate() {
+            let (x, z) = (p.0 * sn, p.0 * cs);
+            // rotateY(rot)
+            let (xr, zr) = (x * rot.cos() + z * rot.sin(), -x * rot.sin() + z * rot.cos());
+            m.pos.extend([xr as f32, p.1 as f32, zr as f32]);
+            m.uv.extend([i as f32 / seg as f32, j as f32 / (pts.len() - 1) as f32]);
+            m.sway.push(1.0);
+        }
+    }
+    let np = pts.len() as u32;
+    for i in 0..seg as u32 {
+        for j in 0..np - 1 {
+            let a = base + i * np + j;
+            let b = a + np;
+            m.idx.extend([a, b, a + 1, b, b + 1, a + 1]);
+        }
+    }
+}
+
+/// The mockup's cup flower: four nested lathe shells.
+fn cup_geo() -> Mesh {
+    let mut m = empty();
+    for r in 0..4 {
+        let rf = r as f64;
+        let pts: Vec<(f64, f64)> = (0..=6).map(|i| { let t = i as f64 / 6.0; ((0.15 + 0.35 * (t * 1.4).sin()) * (1.0 - rf * 0.18), t * 0.5 * (1.0 - rf * 0.1)) }).collect();
+        lathe_y(&pts, 10, rf * 0.5, &mut m);
+    }
+    smooth_normals(&mut m);
+    m
+}
+
+/// The mockup's fruit: unit-diameter sphere shaped per species, blush as vertex colours.
+fn fruit_geo(id: &str, shape: &str) -> Mesh {
+    let blush: Option<V> = match id { "peach" => Some(v3(0.95, 0.32, 0.22)), "apricot" => Some(v3(1.0, 0.5, 0.3)), "apple" => Some(v3(0.75, 0.25, 0.2)), "pear" => Some(v3(1.0, 0.75, 0.5)), "plum" | "cherry" => Some(v3(1.0, 1.0, 1.0)), _ => None };
+    let mut m = empty();
+    let (ws, hs) = (20usize, 14usize);
+    for iy in 0..=hs {
+        let v = iy as f64 / hs as f64;
+        for ix in 0..=ws {
+            let u = ix as f64 / ws as f64;
+            let (x, y, z) = (-0.5 * (u * PI * 2.0).cos() * (v * PI).sin(), 0.5 * (v * PI).cos(), 0.5 * (u * PI * 2.0).sin() * (v * PI).sin());
+            let mut k = 1.0;
+            if id == "peach" || id == "apricot" { let ang = z.atan2(x); k = 1.0 - 0.07 * (-ang * ang * 30.0).exp(); }
+            if if !shape.is_empty() { shape == "pear" } else { id == "fig" || id == "pear" } { k *= 1.0 - 0.55 * (y + 0.1).max(0.0) / 0.6; }
+            if shape == "nut" { k *= 1.0 + 0.12 * (z.atan2(x) * 9.0).sin() * ((y * 2.0).clamp(-1.0, 1.0).acos() * 7.0).sin(); }
+            m.pos.extend([(x * k) as f32, y as f32, (z * k) as f32]);
+            m.uv.extend([u as f32, 1.0 - v as f32]);
+            m.sway.push(0.6);
+            let t = blush.map_or(0.0, |_| ((x + 0.35 * y + 0.2) * 1.6).clamp(0.0, 1.0));
+            let b = blush.unwrap_or(v3(1.0, 1.0, 1.0));
+            m.col.extend([(1.0 + (b[0] - 1.0) * t) as f32, (1.0 + (b[1] - 1.0) * t) as f32, (1.0 + (b[2] - 1.0) * t) as f32]);
+        }
+    }
+    for iy in 0..hs as u32 {
+        for ix in 0..ws as u32 {
+            let w = ws as u32 + 1;
+            let (a, b, c, d) = (iy * w + ix + 1, iy * w + ix, (iy + 1) * w + ix, (iy + 1) * w + ix + 1);
+            if iy != 0 { m.idx.extend([a, b, d]); }
+            if iy != hs as u32 - 1 { m.idx.extend([b, c, d]); }
+        }
+    }
+    smooth_normals(&mut m);
+    m
+}
+
+fn fruit_shape(id: &str) -> &'static str {
+    match id { "oak" | "beech" | "plane" | "chestnut" => "nut", "holmoak" | "corkoak" | "spruce" | "stonepine" | "olive" => "ovoid", "walnut" => "drupe", "myrtle" => "sphere", "fig" | "pear" => "pear", "peach" | "apricot" => "oblate", _ => "" }
+}
+
+type FruitRow = (&'static str, &'static str, f64, f64, f64, f64, f64, f64, bool, &'static str);
+pub fn fruit_of(id: &str) -> Option<&'static FruitRow> { FRUIT_ROWS.iter().find(|r| r.0 == id) }
+
+pub struct Stage { pub t: f64, pub ripe: bool, pub fall: f64 }
+/// Growth stage of a fruit at fractional month mf.
+pub fn fruit_stage(f: &FruitRow, mf: f64) -> Option<Stage> {
+    let span = |a: f64, b: f64| ((b - a) % 12.0 + 12.0) % 12.0;
+    let k = span(f.3, mf);
+    let grow = { let g = span(f.3, f.4); if g == 0.0 { 12.0 } else { g } };
+    let hold = span(f.4, f.5);
+    if k <= grow { return Some(Stage { t: k / grow, ripe: false, fall: 0.0 }); }
+    if k <= grow + hold { return Some(Stage { t: 1.0, ripe: true, fall: (k - grow) / hold.max(0.5) }); }
+    if f.8 && k <= grow + hold + 1.0 { return Some(Stage { t: 1.0, ripe: true, fall: 1.0 }); }
+    None
+}
+
+/// The leaf shader's seasonal uniforms.
+#[derive(Clone)]
+pub struct Look { pub leaf: f64, pub aut: f64, pub young: f64, pub g1: V, pub g2: V, pub a: [V; 4] }
+
+fn hexv(h: &str) -> V {
+    let n = u32::from_str_radix(h.trim_start_matches('#'), 16).unwrap_or(0x56703a);
+    v3(((n >> 16) & 255) as f64 / 255.0, ((n >> 8) & 255) as f64 / 255.0, (n & 255) as f64 / 255.0)
+}
+fn to_hsl(c: V) -> V {
+    let (mx, mn) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
+    let l = (mn + mx) / 2.0;
+    if mn == mx { return v3(0.0, 0.0, l); }
+    let d = mx - mn;
+    let s = if l <= 0.5 { d / (mx + mn) } else { d / (2.0 - mx - mn) };
+    let h = if mx == c[0] { (c[1] - c[2]) / d + if c[1] < c[2] { 6.0 } else { 0.0 } } else if mx == c[1] { (c[2] - c[0]) / d + 2.0 } else { (c[0] - c[1]) / d + 4.0 };
+    v3(h / 6.0, s, l)
+}
+fn from_hsl(h: f64, s: f64, l: f64) -> V {
+    let h = ((h % 1.0) + 1.0) % 1.0;
+    let (s, l) = (s.clamp(0.0, 1.0), l.clamp(0.0, 1.0));
+    if s == 0.0 { return v3(l, l, l); }
+    let p = if l <= 0.5 { l * (1.0 + s) } else { l + s - l * s };
+    let q = 2.0 * l - p;
+    let hue = |t: f64| { let t = if t < 0.0 { t + 1.0 } else if t > 1.0 { t - 1.0 } else { t };
+        if t < 1.0 / 6.0 { q + (p - q) * 6.0 * t } else if t < 0.5 { p } else if t < 2.0 / 3.0 { q + (p - q) * 6.0 * (2.0 / 3.0 - t) } else { q } };
+    v3(hue(h + 1.0 / 3.0), hue(h), hue(h - 1.0 / 3.0))
+}
+fn offset_hsl(c: V, dh: f64, ds: f64, dl: f64) -> V { let h = to_hsl(c); from_hsl(h[0] + dh, h[1] + ds, h[2] + dl) }
+fn warm_clamp(c: V) -> V { let h = to_hsl(c); if h[0] > 0.17 && h[0] < 0.97 { from_hsl(if h[0] < 0.6 { 0.15 } else { 0.0 }, h[1], h[2]) } else { c } }
+
+fn dry_look() -> Look { let (a, b) = (hexv("#6e5a38"), hexv("#8a7448")); Look { leaf: 1.0, aut: 0.0, young: 0.0, g1: a, g2: b, a: [a, b, [0.0; 3], [0.0; 3]] } }
+
+/// applySeason: leaf and flower looks of species (or hedge type) the species
+pub fn apply_season(id: &str, sp: &Sp, ss: &crate::season::SeasonState) -> (Look, Look, bool) {
+    let row = SEASON_ROWS.iter().find(|r| r.0 == id);
+    let (g1, g2) = row.map_or(greens(id), |r| (hexv(r.1), hexv(r.2)));
+    let (a1, a2) = row.map_or((g1, g2), |r| (hexv(r.3), hexv(r.4)));
+    let ever = row.is_some_and(|r| r.5);
+    let lk = if ever {
+        let dk = if ss.name == "winter" { 0.82 } else { 1.0 };
+        Look { leaf: 1.0, aut: 0.0, young: 0.0, g1: mul(g1, dk), g2: mul(g2, dk), a: [g1, g2, g1, g2] }
+    } else {
+        let grass = sp.cat == "grass";
+        let a = match AUTUMN_ROWS.iter().find(|r| r.0 == id) {
+            Some(p) => p.1.map(hexv),
+            None => [a1, a2, add(a1, mul(sub(hexv("#c8a040"), a1), 0.35)), a2],
+        };
+        Look { leaf: if grass { 1.0 } else { ss.leaf }, aut: if grass && ss.name == "winter" { 1.0 } else { ss.autumn }, young: if grass { 0.0 } else { ss.young }, g1, g2, a: a.map(warm_clamp) }
+    };
+    let (fl, m1, m2) = row.map_or(("", 0, 0), |r| (r.6, r.7, r.8));
+    let bloom = !fl.is_empty() && m1 != 0 && if m1 <= m2 { ss.month >= m1 && ss.month <= m2 } else { ss.month >= m1 || ss.month <= m2 };
+    let fc = if fl.is_empty() { v3(1.0, 1.0, 1.0) } else { hexv(fl) };
+    let fk = Look { leaf: if bloom { 0.5 } else { 0.0 }, aut: 0.0, young: 0.0, g1: fc, g2: mul(fc, 0.85), a: [fc, fc, [0.0; 3], [0.0; 3]] };
+    (lk, fk, bloom)
+}
+
+/// applyHedgeSeason: the hedge type's look (clipped beech and hornbeam keep brown leaves in winter).
+pub fn hedge_look(id: &str, t: &HedgeType, ss: &crate::season::SeasonState) -> Look {
+    let sp = Sp { id: "", cat: "hedge", habit: "hedge", h: t.h, r: t.w / 2.0, leaf: t.leaf, ls: 0.06, ls_def: 0.06, ls0: 0.3, fl: false, bark: "brown", fshape: "", fsize: 0.0 };
+    let mut lk = apply_season(id, &sp, ss).0;
+    let ever = SEASON_ROWS.iter().find(|r| r.0 == id).is_some_and(|r| r.5);
+    if !ever && t.clipped && (t.look == "beech" || t.look == "hornbeam") { lk.leaf = lk.leaf.max(0.85); }
+    lk
+}
+
+/// Season data: id, g1, g2, a1, a2, evergreen, flower colour ("" none), bloom m1, m2.
+pub const SEASON_ROWS: &[(&str, &str, &str, &str, &str, bool, &str, u8, u8)] = &[
+    ("oak", "#56653a", "#6b7546", "#8f7a3e", "#6e5530", false, "", 0, 0),
+    ("beech", "#56693a", "#6f7d44", "#9a6e36", "#7a5230", false, "", 0, 0),
+    ("birch", "#64773e", "#7b8a4a", "#b39a48", "#9a8040", false, "", 0, 0),
+    ("lime", "#5c6c3a", "#727f46", "#ad9a4a", "#93803e", false, "#ddd6a8", 6, 6),
+    ("plane", "#5b6b3a", "#717d45", "#9c8446", "#7c6638", false, "", 0, 0),
+    ("maple", "#576a38", "#6e7e44", "#b08a3e", "#93583a", false, "", 0, 0),
+    ("redmaple", "#566838", "#6a7a42", "#a4553a", "#7e3e30", false, "", 0, 0),
+    ("chestnut", "#516434", "#66763f", "#9a7a3e", "#765632", false, "#ece6da", 4, 5),
+    ("ash", "#5c6e3c", "#738246", "#a59a50", "#8c8044", false, "", 0, 0),
+    ("poplar", "#5b6e3b", "#728346", "#b3a048", "#998a3e", false, "", 0, 0),
+    ("willow", "#6c7d44", "#839250", "#a89c4e", "#908444", false, "", 0, 0),
+    ("cherry", "#566a3a", "#6a7c44", "#a2603c", "#80463a", false, "#ecc8d2", 3, 4),
+    ("ginkgo", "#647a40", "#7a8c4a", "#c4a648", "#b09440", false, "", 0, 0),
+    ("walnut", "#56683a", "#6c7c44", "#9c8e48", "#82743e", false, "", 0, 0),
+    ("fig", "#566c38", "#6c8244", "#9c9048", "#82783e", false, "", 0, 0),
+    ("hornbeam", "#56693a", "#6c7e44", "#a88c44", "#8c6c38", false, "", 0, 0),
+    ("jacaranda", "#5f7440", "#74864a", "#5f7440", "#74864a", true, "#8c7cc8", 5, 6),
+    ("orange", "#3c5530", "#4f6a38", "#3c5530", "#4f6a38", true, "#f4f0e0", 3, 4),
+    ("mandarin", "#3c5530", "#4f6a38", "#3c5530", "#4f6a38", true, "#f4f0e0", 3, 4),
+    ("apple", "#566c38", "#6a7e42", "#a8903e", "#8a6a34", false, "#f0d4dc", 4, 4),
+    ("pear", "#4f6a36", "#64803e", "#b05a3a", "#8a4030", false, "#f2eee4", 3, 4),
+    ("plum", "#4f6634", "#647a3e", "#a8603a", "#804a30", false, "#f4f0e8", 3, 4),
+    ("apricot", "#566c38", "#6a7e42", "#c08a3a", "#a0602e", false, "#f2d8dc", 3, 3),
+    ("peach", "#566c38", "#6a7e42", "#b89a40", "#9a7a36", false, "#e89ab4", 3, 4),
+    ("persimmon", "#4f6834", "#647c3e", "#c0602a", "#a0402a", false, "#f0ecd0", 5, 5),
+    ("pomegranate", "#4f6a34", "#62803e", "#c4a03e", "#a8862e", false, "#d8402e", 5, 6),
+    ("olive", "#6c7360", "#8a8f7c", "#6c7360", "#8a8f7c", true, "#ece8cc", 5, 5),
+    ("holmoak", "#3c4a30", "#4e5c3a", "#3c4a30", "#4e5c3a", true, "", 0, 0),
+    ("corkoak", "#435232", "#56643c", "#435232", "#56643c", true, "", 0, 0),
+    ("carob", "#3e4c30", "#505e3a", "#3e4c30", "#505e3a", true, "", 0, 0),
+    ("lemon", "#465c32", "#5a703c", "#465c32", "#5a703c", true, "#f0ecdc", 3, 5),
+    ("magnolia", "#38482e", "#4c5a38", "#38482e", "#4c5a38", true, "#eeeadc", 5, 7),
+    ("arbutus", "#40522f", "#536438", "#40522f", "#536438", true, "#ece4d4", 10, 11),
+    ("larch", "#6c8044", "#80904e", "#b8963e", "#a07e36", false, "", 0, 0),
+    ("cypress", "#34422c", "#435136", "#34422c", "#435136", true, "", 0, 0),
+    ("stonepine", "#40512f", "#526238", "#40512f", "#526238", true, "", 0, 0),
+    ("cedar", "#56645a", "#687668", "#56645a", "#687668", true, "", 0, 0),
+    ("spruce", "#30402c", "#3c4e34", "#30402c", "#3c4e34", true, "", 0, 0),
+    ("fir", "#32442e", "#405436", "#32442e", "#405436", true, "", 0, 0),
+    ("scotspine", "#465a36", "#566a3e", "#465a36", "#566a3e", true, "", 0, 0),
+    ("yew", "#2e3c28", "#3a4a30", "#2e3c28", "#3a4a30", true, "", 0, 0),
+    ("datepalm", "#66705a", "#7a8264", "#66705a", "#7a8264", true, "", 0, 0),
+    ("canarypalm", "#556a3a", "#687c44", "#556a3a", "#687c44", true, "", 0, 0),
+    ("washingtonia", "#5f6e40", "#72804a", "#5f6e40", "#72804a", true, "", 0, 0),
+    ("chamaerops", "#56683e", "#687a4a", "#56683e", "#687a4a", true, "", 0, 0),
+    ("coconut", "#62763e", "#768a48", "#62763e", "#768a48", true, "", 0, 0),
+    ("banana", "#62803e", "#76944a", "#62803e", "#76944a", true, "", 0, 0),
+    ("laurel", "#3c4c30", "#4e5e3a", "#3c4c30", "#4e5e3a", true, "", 0, 0),
+    ("boxwood", "#38492c", "#485a34", "#38492c", "#485a34", true, "", 0, 0),
+    ("oleander", "#435634", "#566a3e", "#435634", "#566a3e", true, "#d88ca4", 6, 9),
+    ("photinia", "#40522f", "#8a4a38", "#40522f", "#8a4a38", true, "", 0, 0),
+    ("pittosporum", "#465c32", "#58703c", "#465c32", "#58703c", true, "#ece6d0", 4, 5),
+    ("hydrangea", "#566e3a", "#687f44", "#8c8c48", "#76703e", false, "#8ea0d0", 6, 8),
+    ("rose", "#2f4428", "#3d5432", "#8c7a3e", "#70603a", false, "#b8404a", 5, 9),
+    ("viburnum", "#43562f", "#566a3a", "#43562f", "#566a3a", true, "#ece8dc", 3, 4),
+    ("myrtle", "#3a4b2e", "#4a5c36", "#3a4b2e", "#4a5c36", true, "#f2efe6", 6, 7),
+    ("rosemary", "#525e4c", "#646e5c", "#525e4c", "#646e5c", true, "#8c9cd0", 3, 4),
+    ("laurelhedge", "#34452c", "#445634", "#34452c", "#445634", true, "", 0, 0),
+    ("privet", "#3e5030", "#4e6038", "#3e5030", "#4e6038", true, "#ece8dc", 6, 6),
+    ("boxhedge", "#38492c", "#485a34", "#38492c", "#485a34", true, "", 0, 0),
+    ("ivy", "#33422a", "#425232", "#33422a", "#425232", true, "", 0, 0),
+    ("wisteria", "#5e7440", "#72864a", "#a0944a", "#88803e", false, "#b0a0d8", 4, 5),
+    ("bougainvillea", "#465c32", "#58703c", "#465c32", "#58703c", true, "#b8407e", 5, 10),
+    ("jasmine", "#34452c", "#445634", "#34452c", "#445634", true, "#f2eee4", 5, 6),
+    ("vcreeper", "#566c38", "#6a7e42", "#9e4a36", "#7c3a30", false, "", 0, 0),
+    ("miscanthus", "#6a7a46", "#7e8a52", "#ab9a70", "#94845e", false, "#dcd0b4", 8, 11),
+    ("pennisetum", "#64763e", "#788848", "#ab9a70", "#94845e", false, "#d4c6b2", 7, 10),
+    ("stipa", "#929a72", "#aaac88", "#929a72", "#aaac88", true, "#e4dcc0", 5, 7),
+    ("festuca", "#7a8e94", "#90a2a6", "#7a8e94", "#90a2a6", true, "#c4bca0", 6, 7),
+    ("pampas", "#64743e", "#768448", "#64743e", "#768448", true, "#ece4d2", 8, 11),
+    ("agave", "#71878a", "#869a9a", "#71878a", "#869a9a", true, "", 0, 0),
+    ("aloe", "#62774e", "#748a5c", "#62774e", "#748a5c", true, "#d4743e", 1, 3),
+    ("yucca", "#54684a", "#667c56", "#54684a", "#667c56", true, "#eeeadc", 7, 8),
+    ("echeveria", "#8aa49c", "#9eb4ac", "#8aa49c", "#9eb4ac", true, "", 0, 0),
+    ("cordyline", "#4f6440", "#62764c", "#4f6440", "#62764c", true, "", 0, 0),
+    ("lavender", "#7c8872", "#929c88", "#7c8872", "#929c88", true, "#8474b8", 6, 8),
+    ("salvia", "#526a3e", "#647c4a", "#7a7444", "#686038", false, "#5c48a0", 5, 9),
+    ("agapanthus", "#536c38", "#668044", "#536c38", "#668044", true, "#5c78c8", 6, 8),
+    ("iris", "#62774e", "#748a5c", "#8a8458", "#76704c", false, "#6656a8", 4, 5),
+    ("daylily", "#5c7438", "#708844", "#8e8450", "#7a7044", false, "#d48a3a", 6, 8),
+    ("h_laurel", "#34452c", "#445634", "#34452c", "#445634", true, "#efeadc", 4, 5),
+    ("h_privet", "#3e5030", "#4e6038", "#3e5030", "#4e6038", true, "#ece8dc", 6, 7),
+    ("h_box", "#38492c", "#485a34", "#38492c", "#485a34", true, "", 0, 0),
+    ("h_yew", "#2e3c28", "#3a4a30", "#2e3c28", "#3a4a30", true, "", 0, 0),
+    ("h_beech", "#56683a", "#6a7c44", "#a0602e", "#8a5a2a", false, "", 0, 0),
+    ("h_hornbeam", "#56693a", "#6a7d44", "#c8a040", "#b08a3a", false, "", 0, 0),
+    ("h_photinia", "#3e5232", "#a8382c", "#3e5232", "#a8382c", true, "#eeeadc", 4, 5),
+    ("h_pittosporum", "#4a6638", "#5c7a44", "#4a6638", "#5c7a44", true, "#f0ecd8", 4, 5),
+    ("h_holly", "#2c3e28", "#3a5032", "#2c3e28", "#3a5032", true, "", 0, 0),
+    ("h_leylandii", "#3a4e30", "#4a5e38", "#3a4e30", "#4a5e38", true, "", 0, 0),
+    ("h_thuja", "#45603a", "#557044", "#45603a", "#557044", true, "", 0, 0),
+    ("h_lavender", "#7c8c74", "#8c9c84", "#7c8c74", "#8c9c84", true, "#8a72c8", 6, 7),
+    ("h_rosemary", "#4c5e48", "#5c6e58", "#4c5e48", "#5c6e58", true, "#a8b8e8", 3, 5),
+    ("h_myrtle", "#3a4e2e", "#4a5e38", "#3a4e2e", "#4a5e38", true, "#f4f0e4", 6, 7),
+    ("h_oleander", "#4a5e3c", "#5a6e48", "#4a5e3c", "#5a6e48", true, "#e88aa8", 6, 9),
+    ("h_pyracantha", "#3a4e2c", "#4a5e36", "#3a4e2c", "#4a5e36", true, "#f0ecdc", 5, 5),
+    ("h_hawthorn", "#56683a", "#667a44", "#b8742e", "#8a4a2a", false, "#f2eee4", 5, 5),
+    ("h_bamboo", "#5c7a3a", "#6e8c46", "#5c7a3a", "#6e8c46", true, "", 0, 0),
+    ("h_escallonia", "#3a5230", "#4a6238", "#3a5230", "#4a6238", true, "#d86a8a", 6, 8),
+    ("h_wild", "#56683a", "#6a7a42", "#b8742e", "#9a5a2a", false, "#f0ecdc", 4, 5),
+];
+/// Fruit: id, ripe colour, diameter m, set, ripe, drop month, count, elongation, kept in winter, unripe colour ("" default).
+pub const FRUIT_ROWS: &[(&str, &str, f64, f64, f64, f64, f64, f64, bool, &str)] = &[
+    ("oak", "#7a6a3a", 0.025, 5.0, 9.0, 10.0, 200.0, 1.4, false, ""),
+    ("beech", "#7a5a3a", 0.015, 5.0, 9.0, 10.0, 150.0, 1.0, false, ""),
+    ("plane", "#6a5a3a", 0.03, 5.0, 10.0, 3.0, 80.0, 1.0, false, ""),
+    ("holmoak", "#5a4a2a", 0.02, 5.0, 10.0, 11.0, 150.0, 1.4, false, ""),
+    ("corkoak", "#5a4a2a", 0.025, 5.0, 10.0, 11.0, 120.0, 1.4, false, ""),
+    ("stonepine", "#7a5a32", 0.1, 4.0, 10.0, 1.0, 30.0, 1.2, true, ""),
+    ("spruce", "#6a4a2a", 0.04, 5.0, 9.0, 12.0, 60.0, 3.0, true, ""),
+    ("cypress", "#6a6a50", 0.03, 4.0, 9.0, 12.0, 80.0, 1.0, true, ""),
+    ("yew", "#c03028", 0.01, 8.0, 9.0, 10.0, 150.0, 1.0, false, ""),
+    ("coconut", "#6a5a2a", 0.25, 1.0, 12.0, 12.0, 12.0, 1.1, true, ""),
+    ("vcreeper", "#202040", 0.008, 8.0, 10.0, 11.0, 100.0, 1.0, false, ""),
+    ("myrtle", "#23233a", 0.01, 7.0, 10.0, 1.0, 260.0, 1.15, false, ""),
+    ("arbutus", "#c8321e", 0.02, 9.0, 11.0, 12.0, 200.0, 1.0, false, ""),
+    ("laurel", "#1e1e24", 0.012, 5.0, 10.0, 11.0, 160.0, 1.2, false, ""),
+    ("datepalm", "#c8782a", 0.03, 4.0, 9.0, 11.0, 400.0, 1.6, false, ""),
+    ("canarypalm", "#d8902a", 0.02, 5.0, 10.0, 12.0, 400.0, 1.3, false, ""),
+    ("viburnum", "#34345e", 0.008, 5.0, 9.0, 11.0, 220.0, 1.0, false, ""),
+    ("photinia", "#a8282a", 0.008, 6.0, 10.0, 12.0, 220.0, 1.0, false, ""),
+    ("carob", "#4a2e1e", 0.025, 5.0, 9.0, 10.0, 90.0, 6.0, false, ""),
+    ("ivy", "#1e1e28", 0.008, 10.0, 2.0, 4.0, 160.0, 1.0, false, ""),
+    ("rose", "#b8321e", 0.018, 7.0, 9.0, 12.0, 70.0, 1.35, false, ""),
+    ("orange", "#e8822a", 0.08, 6.0, 12.0, 4.0, 140.0, 1.0, true, ""),
+    ("mandarin", "#ec8a26", 0.06, 6.0, 11.0, 2.0, 160.0, 0.85, true, ""),
+    ("lemon", "#e8d23a", 0.08, 5.0, 11.0, 4.0, 110.0, 1.3, true, ""),
+    ("apple", "#b8382e", 0.075, 5.0, 9.0, 10.0, 120.0, 0.95, false, ""),
+    ("pear", "#c8b24a", 0.07, 5.0, 9.0, 10.0, 90.0, 1.4, false, ""),
+    ("plum", "#46285e", 0.042, 4.0, 7.0, 8.0, 200.0, 1.18, false, ""),
+    ("apricot", "#eea23a", 0.045, 4.0, 6.0, 7.0, 180.0, 0.95, false, ""),
+    ("peach", "#e8a440", 0.07, 4.0, 7.0, 8.0, 110.0, 0.93, false, ""),
+    ("persimmon", "#e8701e", 0.07, 6.0, 10.0, 12.0, 80.0, 0.85, false, ""),
+    ("pomegranate", "#a8282a", 0.09, 6.0, 9.0, 11.0, 40.0, 1.0, false, ""),
+    ("cherry", "#8a1a20", 0.02, 4.0, 6.0, 6.0, 300.0, 1.0, false, ""),
+    ("chestnut", "#7a6a2a", 0.06, 5.0, 9.0, 10.0, 60.0, 1.0, false, ""),
+    ("fig", "#5e3a48", 0.06, 5.0, 8.0, 9.0, 70.0, 1.2, false, ""),
+    ("olive", "#2e2a2a", 0.018, 6.0, 11.0, 12.0, 500.0, 1.35, true, ""),
+    ("walnut", "#6a7a3a", 0.045, 5.0, 9.0, 10.0, 80.0, 1.0, false, ""),
+];
+/// Autumn palettes.
+pub const AUTUMN_ROWS: &[(&str, [&str; 4])] = &[
+    ("cherry", ["#d0702a", "#b0362a", "#8a5a2e", "#d8b040"]),
+    ("redmaple", ["#c0302a", "#d85a26", "#e08a2a", "#9a2a22"]),
+    ("maple", ["#d8b040", "#c89a30", "#b07a2a", "#e0c050"]),
+    ("oak", ["#8a6a30", "#7a5428", "#a07a38", "#6e5a2c"]),
+    ("beech", ["#b8743a", "#a0602e", "#c88a40", "#8a5a2a"]),
+    ("birch", ["#d8c040", "#c8b030", "#e0d050", "#b8a03a"]),
+    ("ginkgo", ["#e8c838", "#d8b830", "#f0d848", "#c8a82c"]),
+    ("lime", ["#c8a840", "#b89838", "#d8b848", "#a8883a"]),
+    ("plane", ["#a08040", "#8a6a34", "#b8904a", "#7a5a2e"]),
+];
 
 /// Per-species metrics in reference coordinates (Y up), for the comparison log.
 pub fn metrics(name: &str, seed: u32) -> String {
@@ -1156,6 +1625,29 @@ mod tests {
     fn hedge_leaves() {
         let t = hedge_type("h_privet").unwrap();
         assert!(build_hedge(&[([0.0, 0.0], [6.0, 0.0])], &t, 11, 0, 0.0, 0.0).len() > 1000);
+    }
+
+    #[test]
+    fn seasons() {
+        use crate::season::{day_of_year, season_state};
+        let at = |name: &str, m: u8| { let s = sp(name); plant_parts(&s, 0, 1, &season_state(45.0, day_of_year(2026, m, 15))) };
+        let cards = |p: &Parts| p.leaves.iter().map(|m| m.inst.len() / 15).sum::<usize>();
+        let flw = |p: &Parts| p.flowers.iter().map(|m| m.inst.len() / 15).sum::<usize>();
+        let (apr, jul, oct, jan) = (at("English oak", 4), at("English oak", 7), at("English oak", 10), at("English oak", 1));
+        println!("oak cards apr {} jul {} oct {} jan {}", cards(&apr), cards(&jul), cards(&oct), cards(&jan));
+        assert_eq!(cards(&jan), 0);
+        assert!(cards(&jul) > cards(&apr) && cards(&oct) > 0 && cards(&at("English oak", 11)) < cards(&oct));
+        // autumn cards are warmer (more red than green relative to July)
+        let red = |p: &Parts| { let v: Vec<f32> = p.leaves.iter().flat_map(|m| m.inst.chunks(15).map(|r| r[12] / (r[13] + 1e-4))).collect(); v.iter().sum::<f32>() / v.len().max(1) as f32 };
+        assert!(red(&oct) > red(&jul) * 1.1, "oct {} jul {}", red(&oct), red(&jul));
+        // evergreen keeps its cards in winter
+        assert!(cards(&at("Olive", 1)) > 0);
+        // blossom and fruit
+        let ch = |m| at("Ornamental cherry", m);
+        println!("cherry flowers apr {} jul {}", flw(&ch(4)), flw(&ch(7)));
+        let ap = |m| at("Apple tree", m).fruits.inst.len() / 15;
+        println!("apple fruits apr {} jul {} oct {} jan {}", ap(4), ap(7), ap(10), ap(1));
+        assert!(ap(7) > 0 && ap(1) == 0);
     }
 
     #[test]
@@ -1271,3 +1763,17 @@ pub const GREENS: &[(&str, &str, &str)] = &[
     ("h_escallonia", "#3a5230", "#4a6238"),
     ("h_wild", "#56683a", "#6a7a42"),
 ];
+#[cfg(test)]
+mod probe {
+    #[test]
+    fn leaves_every_lod() {
+        let ss = crate::season::season_state(45.0, 196.0);
+        for s in crate::season::species() {
+            for lod in 0..3u8 {
+                let p = super::plant_parts(&s, lod, 7, &ss);
+                let n: usize = p.leaves.iter().map(|m| m.inst.len() / 15).sum();
+                if n == 0 { println!("ZERO {} lod {lod}", s.name); }
+            }
+        }
+    }
+}

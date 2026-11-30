@@ -35,8 +35,19 @@ impl Guest for Site {
         if kind == "lawn" {
             let poly: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
             let z = bimopen::plugin::host::terrain_heights(&pts).first().copied().flatten().unwrap_or(0.0) as f32;
-            out.materials.push(Material { id: "grass".into(), base_color: (0.3, 0.55, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: true, casts_shadow: false });
+            let (tyv, inst): (serde_json::Value, serde_json::Value) = (serde_json::from_str(&ty).unwrap_or_default(), inst_of(&data));
+            let num = |k: &str, t: &str, d: f64| inst[k].as_f64().or(tyv[t].as_f64()).unwrap_or(d);
+            // Type: tint, wide-blade share, clover; instance: density, blade height, worn patches.
+            let tint = tyv["tint"].as_str().map_or((0.3, 0.55, 0.2), hex);
+            let dry = tyv["dry_colour"].as_str().map_or((0.69, 0.63, 0.38), hex);
+            let (mix, clover, flowers) = (tyv["mix"].as_f64().unwrap_or(0.2) as f32, (tyv["clover"].as_f64().unwrap_or(0.0) / 100.0) as f32, tyv["wildflowers"].as_f64().unwrap_or(0.0) / 100.0);
+            let worn = inst["worn"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
+            let keep = (num("density", "density", 40.0) / 40.0).clamp(0.05, 4.0);
+            let (hs, ws) = ((num("height", "blade_height", 0.12) / 0.12) as f32, tyv["blade_width"].as_f64().unwrap_or(1.0) as f32);
+            let grass = (tint.0 * (1.0 - 0.2 * mix), tint.1 * (1.0 + 0.1 * clover), tint.2 * (1.0 - 0.2 * mix));
+            out.materials.push(Material { id: "grass".into(), base_color: (grass.0, grass.1, grass.2, 1.0), texture: None, image: None, roughness: 0.9, sways: true, casts_shadow: false });
             let base = crate::lawn::lawn_colour(crate::season::month_north(ctx.month, ctx.latitude));
+            let base = (base.0 * tint.0 / 0.3, base.1 * tint.1 / 0.55, base.2 * tint.2 / 0.2);
             // The ground under the blades: the mockup's lawn texture times the season's colour (taken as linear).
             let gt = [base.0, base.1, base.2].map(|c| c.powf(1.0 / 2.2));
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
@@ -45,13 +56,21 @@ impl Guest for Site {
             // The lawn's ground 15 mm over the terrain, as the mockup lifts it.
             let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z + 0.015];
             out.instances.push(Instance { mesh: format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), transform: id.to_vec(), tint: (1.0, 1.0, 1.0) });
-            let tp: Vec<Point2> = crate::lawn::tufts(&poly, lod).into_iter().map(|(x, y)| Point2 { x, y }).collect();
+            let all = crate::lawn::tufts(&poly, lod);
+            let n = ((all.len() as f64) * keep.min(1.0)).round() as usize;
+            let tp: Vec<Point2> = all.iter().enumerate().filter(|(i, _)| n > 0 && i * n / all.len().max(1) != (i + 1) * n / all.len().max(1)).map(|(_, &(x, y))| Point2 { x, y }).collect();
             let tz = bimopen::plugin::host::terrain_heights(&tp);
             for (i, p) in tp.iter().enumerate() {
                 let zz = tz.get(i).copied().flatten().map(|v| v as f32).unwrap_or(z);
                 // Four patch variants, each turned a quarter: no visible tiling.
                 let (c, s) = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][i % 4];
-                out.instances.push(Instance { mesh: format!("turf{lod}/{}", (i / 4 + i * 7) % 4), transform: vec![c, -s, 0.0, p.x as f32, s, c, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz], tint: crate::lawn::patch_tint(base, (p.x, p.y)) });
+                // Worn patches take the dry colour; wildflowers and clover tint some tufts.
+                let h = crate::lawn::h21(p.x * 0.37, p.y * 0.41);
+                let mut tn = crate::lawn::patch_tint(base, (p.x, p.y));
+                if crate::lawn::vn(p.x * 0.2, p.y * 0.2) < worn { tn = (dry.0 / 0.3, dry.1 / 0.55, dry.2 / 0.2); }
+                else if h < flowers { tn = (2.6, 2.4, 1.4); }
+                else if h < flowers + clover as f64 { tn = (tn.0 * 0.85, tn.1 * 1.1, tn.2 * 0.85); }
+                out.instances.push(Instance { mesh: format!("turf{lod}/{}", (i / 4 + i * 7) % 4), transform: vec![c * ws, -s * ws, 0.0, p.x as f32, s * ws, c * ws, 0.0, p.y as f32, 0.0, 0.0, hs, zz], tint: tn });
             }
             return out;
         }
@@ -69,44 +88,85 @@ impl Guest for Site {
             }
             return out;
         }
-        if kind != "plant" { return linear_regen(&kind, &ty, &data, &pts, lod, out); }
+        let inst = inst_of(&data);
+        let ss = crate::season::season_state(ctx.latitude, crate::season::day_of_year(ctx.year, ctx.month, ctx.day));
+        if kind != "plant" {
+            let pts = located(&kind, &ty, &inst, &pts);
+            out.outline = pts.clone();
+            return linear_regen(&kind, &ty, &data, &pts, lod, &ss, out);
+        }
+        // «Season mode» Manual: the chosen season's mid day, at a temperate latitude.
+        let ss = if inst["season_mode"] == "Manual" {
+            let doy = match inst["season"].as_str().unwrap_or("Summer") { "Spring" => 105.0, "Autumn" => 290.0, "Winter" => 15.0, _ => 200.0 };
+            crate::season::season_state(45.0, doy)
+        } else { ss };
         let Some(sp) = species_of(&ty) else { return out };
-        let m = crate::season::month_north(ctx.month, ctx.latitude);
-        let fol = crate::season::foliage(&sp, m);
         let z = bimopen::plugin::host::terrain_heights(&pts);
-        let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
-        let key = format!("{}#{}", sp.name, lod);
-        let leaf = match fol {
-            crate::season::Foliage::Autumn => autumn(&sp.name).unwrap_or((0.75, 0.45, 0.15)),
-            crate::season::Foliage::Budding => (0.55, 0.75, 0.35),
-            _ => (0.25, 0.45, 0.18),
-        };
-        let leaf = if crate::season::flowering(&sp, m) { sp.flower.as_ref().map(|f| hex(&f.color)).unwrap_or(leaf) } else { leaf };
+        let seed = inst["seed"].as_f64().unwrap_or(1.0).max(0.0) as u32;
+        let mut parts = crate::tree::plant_parts(&sp, lod, seed, &ss);
+        let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
+        let leaf_tex = plant_rows(&mut parts, &tyv, &inst, &sp.name, &ss);
+        let key = format!("{}#{}#{}#{}#{}#{:x}", sp.name, lod, seed, ss.d as i32, (ss.amp * 100.0) as i32, fnv(format!("{ty}{inst}").as_bytes()));
         out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), image: None, roughness: 0.9, sways: false, casts_shadow: true });
-        leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf));
+        match leaf_tex { Some((shape, serrated)) => leaf_materials_cut(&mut out, shape, serrated), None => leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf)) }
         out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image("leaflet")), roughness: 0.7, sways: false, casts_shadow: false });
-        out.meshes.push(mesh(format!("{key}/trunk"), trunk, "bark"));
+        out.meshes.push(mesh(format!("{key}/trunk"), parts.bark, "bark"));
         // Every tree: the root flare blended into its trunk, scaled with it.
         let is_tree = matches!(sp.category.as_str(), "tree" | "conifer" | "palm");
         if is_tree {
             let rt = (sp.height.unwrap_or(1.0) * 0.018).max(0.02);
             out.meshes.push(mesh(format!("{key}/flare"), crate::shape::root_flare(rt, (rt * 3.5).max(0.15), sp.name.len() as u32, lod), "bark"));
         }
-        let bare = fol == crate::season::Foliage::Bare;
-        // Autumn and winter: deciduous trees drop leaves on the ground under the crown.
-        let litter = is_tree && sp.leaf_habit == "deciduous" && matches!(m, 10 | 11 | 12 | 1) && lod < 2;
-        if litter {
+        // Fallen leaves under deciduous trees and shrubs by the season (applySeason's litter share).
+        let deciduous = sp.leaf_habit == "deciduous" && matches!(sp.category.as_str(), "tree" | "shrub");
+        let mut litter = false;
+        if deciduous && lod < 2 {
             let rc = sp.crown.unwrap_or(4.0) / 2.0;
-            out.meshes.push(mesh(format!("{key}/litter{m}"), crate::lawn::litter_mesh(rc, if m == 10 { 250 } else { 700 } / (lod as u32 + 1), sp.name.len() as u32), "litter"));
+            let d = ss.d;
+            let amt = if (255.0..=335.0).contains(&d) { (1.0 - ss.leaf).max(0.0) * 0.8 + (ss.autumn - 0.6).max(0.0) * 0.5 } else if d > 335.0 || d < 75.0 { 1.0 } else if d < 130.0 { 1.0 - (d - 75.0) / 55.0 } else { 0.0 };
+            let n = (rc * rc * 22.0).min(900.0).round();
+            let count = (n * amt.clamp(0.0, 1.0) * ss.amp).floor() as u32;
+            if count > 0 {
+                litter = true;
+                out.meshes.push(mesh(format!("{key}/litter"), crate::lawn::litter_mesh(rc, count, sp.name.len() as u32), "litter"));
+            }
         }
-        let crowns = if bare { vec![] } else { leaf_meshes(&mut out, &format!("{key}/crown"), crown) };
+        let mut keys = leaf_meshes(&mut out, &format!("{key}/crown"), parts.leaves);
+        if parts.flowers.iter().any(|m| !m.inst.is_empty()) {
+            petal_materials(&mut out);
+            for (j, m) in parts.flowers.into_iter().enumerate().filter(|(_, m)| !m.inst.is_empty()) {
+                let k = format!("{key}/flower{j}");
+                out.meshes.push(mesh(k.clone(), m, &format!("petal{}", j % 4)));
+                keys.push(k);
+            }
+        }
+        if !parts.cups.inst.is_empty() {
+            out.materials.push(Material { id: "cup".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: None, roughness: 0.55, sways: true, casts_shadow: true });
+            out.meshes.push(mesh(format!("{key}/cups"), parts.cups, "cup"));
+            keys.push(format!("{key}/cups"));
+        }
+        if !parts.fruits.inst.is_empty() {
+            out.materials.push(Material { id: "fruit".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: None, roughness: 0.45, sways: true, casts_shadow: false });
+            out.meshes.push(mesh(format!("{key}/fruits"), parts.fruits, "fruit"));
+            keys.push(format!("{key}/fruits"));
+        }
+        // Instance height, canopy radius, rotation; «Variation» scatters the size by the seed.
+        let (h0, r0) = (sp.height.unwrap_or(1.0).max(0.01), (sp.crown.unwrap_or(1.0) / 2.0).max(0.01));
+        let sz0 = inst["height"].as_f64().map_or(1.0, |h| h / h0);
+        let sxy0 = inst["radius"].as_f64().map_or(1.0, |r| r / r0);
+        let (sn, cs) = inst["rotation"].as_f64().unwrap_or(0.0).to_radians().sin_cos();
+        let var = inst["variation"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
+        // «Wind response» 0: the plant stands still.
+        if inst["wind"].as_f64().is_some_and(|w| w < 0.01) { out.materials.iter_mut().for_each(|m| m.sways = false); }
         for (i, p) in pts.iter().enumerate() {
             let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
-            let t = vec![1.0, 0.0, 0.0, p.x as f32, 0.0, 1.0, 0.0, p.y as f32, 0.0, 0.0, 1.0, zz];
+            let j = 1.0 + (crate::lawn::h21(seed as f64 * 1.37 + i as f64 * 7.1, 3.3) - 0.5) * 0.3 * var;
+            let (sxy, sz) = (sxy0 * j, sz0 * j);
+            let t = vec![(cs * sxy) as f32, (-sn * sxy) as f32, 0.0, p.x as f32, (sn * sxy) as f32, (cs * sxy) as f32, 0.0, p.y as f32, 0.0, 0.0, sz as f32, zz];
             out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
             if is_tree { out.instances.push(Instance { mesh: format!("{key}/flare"), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
-            if litter { out.instances.push(Instance { mesh: format!("{key}/litter{m}"), transform: t.clone(), tint: (0.55, 0.36, 0.16) }); }
-            for k in &crowns { out.instances.push(Instance { mesh: k.clone(), transform: t.clone(), tint: ((leaf.0 / 0.25).min(4.0) as f32, (leaf.1 / 0.45).min(4.0) as f32, (leaf.2 / 0.18).min(4.0) as f32) }); }
+            if litter { out.instances.push(Instance { mesh: format!("{key}/litter"), transform: t.clone(), tint: (0.55, 0.36, 0.16) }); }
+            for k in &keys { out.instances.push(Instance { mesh: k.clone(), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
         }
         out
     }
@@ -119,15 +179,17 @@ impl Guest for Site {
             return crate::junction::parts(&spec).into_iter().map(|p| Polyline { points: p.poly.into_iter().map(|(x, y)| Point2 { x, y }).collect(), closed: true, fill: None, weight: 1 }).collect();
         }
         if kind == "lawn" { return vec![Polyline { points: pts, closed: true, fill: (det > 0).then_some((0.55, 0.75, 0.45)), weight: 1 }]; }
+        let inst = inst_of(&data);
         if kind != "plant" {
             let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
+            let pts = located(&kind, &ty, &inst, &pts);
             let mut line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
             if kind == "road" {
                 let parks: Vec<Vec<(f64, f64)>> = bimopen::plugin::host::regions("parking-area").into_iter().chain(bimopen::plugin::host::regions("junction")).map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect();
                 if !parks.is_empty() { line = crate::linear::clip_at(&line, &parks); }
             }
             let mut lines = match kind.as_str() {
-                "parking-area" => { let mut v = vec![(line.clone(), true)]; v.extend(crate::linear::area_stalls(&line, 2.5, 5.0).into_iter().map(|l| (l, false))); v }
+                "parking-area" => { let mut v = vec![(line.clone(), true)]; v.extend(crate::linear::area_stalls_aisle(&line, tyv["stall_width"].as_f64().unwrap_or(2.5), tyv["stall_length"].as_f64().unwrap_or(5.0), tyv["aisle"].as_f64().unwrap_or(6.0), tyv["angle"].as_f64().unwrap_or(90.0)).into_iter().map(|l| (l, false))); v }
                 "grading" => vec![(line.clone(), true)],
                 "road" | "path" => {
                     // Band edges, side ones cut at junctions as in 3D.
@@ -151,7 +213,9 @@ impl Guest for Site {
                     let kerb_out = crate::linear::kerb_outer(&tyv);
                     let (lamp_o, tree_o) = (kerb_out + tyv["lamp_offset"].as_f64().unwrap_or(0.5), kerb_out + tyv["tree_offset"].as_f64().unwrap_or(1.2));
                     let pit = crate::linear::pit(&tyv);
-                    for (i, (p, n)) in crate::linear::every(&line, tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0).into_iter().enumerate() {
+                    let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
+                    let has_trees = crate::season::species().iter().any(|s| s.name == tyv["tree_species"].as_str().unwrap_or("Small-leaved lime"));
+                    for (i, (p, n)) in posts(&line, step, tyv["tree_spacing"].as_f64().unwrap_or(step * 2.0)).into_iter().filter(|(i, _)| i % 2 == 0 || has_trees) {
                         let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
                         for &sg in crate::linear::sides(arr, i / 2) {
                             let o = if i % 2 == 0 { lamp_o } else { tree_o };
@@ -174,6 +238,10 @@ impl Guest for Site {
             return lines.into_iter().map(|(l, c)| Polyline { points: l.into_iter().map(|(x, y)| Point2 { x, y }).collect(), closed: c, fill: None, weight: 1 }).collect();
         }
         let Some(sp) = species_of(&ty) else { return vec![] };
+        // The instance's canopy radius and height.
+        let mut sp = sp;
+        if let Some(r) = inst["radius"].as_f64() { sp.crown = Some(r * 2.0); }
+        if let Some(h) = inst["height"].as_f64() { sp.height = Some(h); }
         let lines = match v { ViewKind::Plan | ViewKind::ThreeD => crate::shape::plan_symbol(sp.crown.unwrap_or(1.0) / 2.0, det), _ => crate::shape::side_symbol(&sp, det) };
         pts.iter().flat_map(|o| lines.iter().map(move |(l, c)| Polyline {
             points: l.iter().map(|&(x, y)| match v { ViewKind::Plan | ViewKind::ThreeD => Point2 { x: o.x + x, y: o.y + y }, _ => Point2 { x: x, y } }).collect(),
@@ -185,8 +253,17 @@ fn color(mat: &str) -> (f32, f32, f32, f32) {
     match mat { "hedge" => (0.2, 0.4, 0.15, 1.0), "asphalt" => (0.25, 0.25, 0.27, 1.0), "sidewalk" => (0.54, 0.54, 0.53, 1.0), "joint" => (0.36, 0.36, 0.36, 1.0), "gravel" => (0.78, 0.72, 0.6, 1.0), "pole" => (0.3, 0.3, 0.32, 1.0), "verge" => (0.35, 0.55, 0.25, 1.0), "kerb" => (0.62, 0.62, 0.6, 1.0), "bay" => (0.32, 0.32, 0.34, 1.0), "pit" => (0.28, 0.2, 0.14, 1.0), "marking" => (0.95, 0.95, 0.93, 1.0), "marking-area" => (0.8, 0.8, 0.78, 1.0), "pit-Soil" => (0.29, 0.23, 0.16, 1.0), "pit-Mulch" => (0.24, 0.17, 0.12, 1.0), "pit-Grass" => (0.36, 0.5, 0.26, 1.0), "pit-Grate" => (0.17, 0.17, 0.18, 1.0), "concrete" => (0.66, 0.65, 0.62, 1.0), _ => (0.5, 0.5, 0.5, 1.0) }
 }
 
-fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut out: Output) -> Output {
+fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: &crate::season::SeasonState, mut out: Output) -> Output {
     let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
+    let inst = inst_of(data);
+    // «Grading»: following the terrain, flat at the start elevation, or sloped from start to end.
+    GRADE.with(|g| *g.borrow_mut() = match inst["grade"].as_str() {
+        Some(m @ ("Flat at level" | "Sloped start → end")) => {
+            let z0 = inst["start_elevation"].as_f64().unwrap_or(0.0);
+            Some((pts.iter().map(|p| (p.x, p.y)).collect(), z0, if m == "Flat at level" { z0 } else { inst["end_elevation"].as_f64().unwrap_or(z0) }))
+        }
+        _ => None,
+    });
     let mut line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
     // An access road ends at the parking boundary.
     let parks: Vec<Vec<(f64, f64)>> = if kind == "road" { bimopen::plugin::host::regions("parking-area").into_iter().chain(bimopen::plugin::host::regions("junction")).map(|r| r.iter().map(|p| (p.x, p.y)).collect()).collect() } else { vec![] };
@@ -198,7 +275,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     let ring_gaps = crate::linear::inside_gaps(&line, &jun);
     let pts: Vec<Point2> = line.iter().map(|&(x, y)| Point2 { x, y }).collect();
     let pts = &pts[..];
-    let z: Vec<f64> = bimopen::plugin::host::terrain_heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
+    let z: Vec<f64> = heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
     let key = format!("{kind}#{:x}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
     let id = vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     let mut bands = crate::linear::section(kind, &tyv);
@@ -206,10 +283,17 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         let surf = crate::lawn::surface(&line);
         let zz = tyv["elevation"].as_f64().unwrap_or(z.first().copied().unwrap_or(0.0)) as f32;
         let m = if kind == "grading" { "gravel" } else { "asphalt" };
-        out.materials.push(Material { id: m.into(), base_color: color(m), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
+        let pv = tyv["paving"].as_str().unwrap_or(if kind == "grading" { "Gravel" } else { "Asphalt" });
+        out.materials.push(Material { id: m.into(), base_color: paving(pv), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
         out.meshes.push(mesh(key.clone(), surf, m));
         let mut t = id.clone(); t[11] = zz + 0.02;
-        out.instances.push(Instance { mesh: key, transform: t, tint: (1.0, 1.0, 1.0) });
+        out.instances.push(Instance { mesh: key.clone(), transform: t, tint: (1.0, 1.0, 1.0) });
+        // Parking bays painted in the «Marking colour».
+        if kind == "parking-area" {
+            let f = |k: &str, d: f64| tyv[k].as_f64().unwrap_or(d);
+            let ls = crate::linear::area_stalls_aisle(&line, f("stall_width", 2.5), f("stall_length", 5.0), f("aisle", 6.0), f("angle", 90.0));
+            markings(&mut out, &tyv, &key, &ls, zz as f64 + 0.02);
+        }
         return out;
     }
     // Junctions: the joining road cuts the other's side bands; kerbs turn in at the corners.
@@ -227,7 +311,13 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     for (i, b) in bands.drain(..).enumerate() {
         // «Verge material»: Grass, Gravel or Paving.
         let vm = tyv["verge_material"].as_str().unwrap_or("Grass");
-        let base = if b.mat == "verge" { color(match vm { "Gravel" => "gravel", "Paving" => "sidewalk", _ => "verge" }) } else { color(b.mat) };
+        let base = match b.mat {
+            "verge" => color(match vm { "Gravel" => "gravel", "Soil" => "pit-Soil", v if v.starts_with("Paving") => "sidewalk", _ => "verge" }),
+            // «Paving» of the carriageway (a path's surface, a parking strip), «Sidewalk paving».
+            "asphalt" | "gravel" if tyv["paving"].is_string() => paving(tyv["paving"].as_str().unwrap_or("Asphalt")),
+            "sidewalk" if tyv["sidewalk_paving"].is_string() => paving(tyv["sidewalk_paving"].as_str().unwrap_or("Concrete")),
+            m => color(m),
+        };
         out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, image: None, roughness: 0.9, sways: b.mat == "hedge", casts_shadow: true });
         let parts: Vec<Vec<(f64, f64)>> = if kind == "road" && crate::linear::is_side(&b) {
             let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
@@ -252,15 +342,19 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
                 let scale = (b.b - b.a).abs() as f32;
                 for (p, n) in crate::linear::every(part, 1.0) {
                     let (x, y) = (p.0 + n.0 * mid, p.1 + n.1 * mid);
-                    let zz = bimopen::plugin::host::terrain_heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32 + b.h as f32;
+                    let zz = heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32 + b.h as f32;
                     out.instances.push(Instance { mesh: "sidewalk-joint".into(), transform: vec![n.1 as f32, n.0 as f32 * scale, 0.0, x as f32, -n.0 as f32, n.1 as f32 * scale, 0.0, y as f32, 0.0, 0.0, 1.0, zz], tint: (1.0, 1.0, 1.0) });
                 }
             }
             let k = format!("{key}/{i}/{j}");
-            let pz: Vec<f64> = bimopen::plugin::host::terrain_heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0)).collect();
+            let pz: Vec<f64> = heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0)).collect();
             out.meshes.push(mesh(k.clone(), crate::linear::sweep(part, &pz, &b), b.mat));
             out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
         }
+    }
+    if kind == "parking" {
+        let z0 = z.first().copied().unwrap_or(0.0);
+        markings(&mut out, &tyv, &key, &crate::linear::stall_lines(&tyv, &line), z0 + 0.02);
     }
     // Corner kerbs at this road's ends that join another road.
     if kind == "road" && line.len() >= 2 {
@@ -307,16 +401,41 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         if let Some(mut t) = crate::tree::hedge_type(id).or_else(|| crate::tree::hedge_type("h_privet")) {
             if let Some(w) = tyv["width"].as_f64() { t.w = w; }
             if let Some(h) = tyv["height"].as_f64() { t.h = h; }
+            // The instance's own width.
+            if let Some(w) = inst_of(data)["width"].as_f64() { t.w = w; }
+            // Top shape, clipping, leaf density, flowers and fruit from the type.
+            if let Some(top) = tyv["top"].as_str() { t.top = match top { "rounded" => "rounded", "cloud" => "cloud", "informal" => "informal", _ => "flat" }; }
+            if let Some(c) = tyv["clipped"].as_bool() { t.clipped = c; }
+            if let Some(d) = tyv["density"].as_f64() { t.dens = d.clamp(0.1, 2.0); }
+            if let Some(f) = tyv["flowers"].as_bool() { t.fl = f; }
+            if let Some(f) = tyv["fruit"].as_bool() { t.fr = f; }
             // plan (x, y) -> generator (x, z = -y)
             let segs: Vec<([f64; 2], [f64; 2])> = line.windows(2).map(|s| ([s[0].0, -s[0].1], [s[1].0, -s[1].1])).collect();
-            let inst = crate::tree::build_hedge(&segs, &t, 11, 0, 0.0, 0.0);
+            let inst = crate::tree::build_hedge(&segs, &t, inst["seed"].as_f64().unwrap_or(11.0).max(0.0) as u32, 0, inst["base_offset"].as_f64().unwrap_or(0.0), inst["top_offset"].as_f64().unwrap_or(0.0));
             let mut leaves: [crate::shape::Mesh; 8] = std::array::from_fn(|_| crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] });
             let mut cc = [0.0; 3];
             for i in &inst { for k in 0..3 { cc[k] += i.o[k] / inst.len().max(1) as f64; } }
-            crate::tree::leaf_instances(&mut leaves, &inst, 1.0, 1.0, cc, 0.0, crate::tree::greens(id), t.h);
+            // «Evergreen»: the summer foliage the whole year.
+            let summer = crate::season::season_state(45.0, 200.0);
+            let look_ss = if tyv["evergreen"].as_bool().unwrap_or(false) { &summer } else { ss };
+            crate::tree::leaf_instances(&mut leaves, &inst, 1.0, 1.0, cc, 0.0, &crate::tree::hedge_look(id, &t, look_ss), t.h);
+            // Leaf colours 1 / 2 on alternate cards; flowers in their months and fruit in autumn as tinted sprigs.
+            let r = |k: &str, d: &str| { let (a, b) = (hex(tyv[k].as_str().unwrap_or(d)), hex(d)); [a.0 / b.0, a.1 / b.1, a.2 / b.2] };
+            let g = [r("leaf_colour", "#56703a"), r("leaf_colour_2", "#6b7546")];
+            let row = crate::tree::SEASON_ROWS.iter().find(|r| r.0 == id);
+            let bloom = t.fl && row.is_some_and(|r| r.7 > 0 && within(ss.month, r.7 as u64, r.8 as u64));
+            let fruit = t.fr && matches!(ss.month, 8..=11);
+            let (fc, rc) = (hex(tyv["flower_colour"].as_str().unwrap_or("#f2eee4")), hex(tyv["fruit_colour"].as_str().unwrap_or("#1e1e3a")));
+            for (j, m) in leaves.iter_mut().enumerate() {
+                let gj = g[j % 2];
+                edit_inst(m, 2.0, &|i, c| {
+                    let h = crate::lawn::h21(i as f64 * 1.913, j as f64 + 0.37);
+                    if bloom && h < 0.08 { [fc.0, fc.1, fc.2] } else if fruit && h > 0.95 { [rc.0, rc.1, rc.2] } else { [c[0] * gj[0], c[1] * gj[1], c[2] * gj[2]] }
+                });
+            }
             leaf_materials(&mut out, crate::tree::js_shape(t.leaf));
             let keys = leaf_meshes(&mut out, &format!("{key}/leaves{lod}"), leaves);
-            let zs = bimopen::plugin::host::terrain_heights(pts);
+            let zs = heights(pts);
             let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
             for lk in keys { out.instances.push(Instance { mesh: lk, transform: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z0], tint: (1.0, 1.0, 1.0) }); }
         }
@@ -327,19 +446,21 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, image: None, roughness: 0.4, sways: false, casts_shadow: true });
         out.materials.push(Material { id: "pit".into(), base_color: color("pit"), texture: None, image: None, roughness: 1.0, sways: false, casts_shadow: true });
         out.meshes.push(mesh("road-light".into(), pole, "pole"));
-        let tree = crate::season::species().into_iter().find(|s| s.name == "Small-leaved lime");
+        // «Tree row species»: none, or the species named (a lime when the type predates the row).
+        let tree_name = tyv["tree_species"].as_str().unwrap_or("Small-leaved lime");
+        let tree = crate::season::species().into_iter().find(|s| s.name == tree_name);
         let kerb_out = crate::linear::kerb_outer(&tyv);
         let (lamp_o, tree_o) = (kerb_out + f("lamp_offset", 0.5), kerb_out + f("tree_offset", 1.2));
         let pit = crate::linear::pit(&tyv);
         let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
         // They stand on the paving: a sidewalk's top, a path's surface.
         let top = crate::linear::section(kind, &tyv).last().map_or(0.15, |b| b.h) as f32;
-        for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate().filter(|(_, (p, _))| !jun.iter().any(|r| crate::lawn::inside(*p, r))) {
+        for (i, (p, n)) in posts(&line, step, f("tree_spacing", step * 2.0)).into_iter().filter(|(_, (p, _))| !jun.iter().any(|r| crate::lawn::inside(*p, r))) {
             let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
             for &sg in crate::linear::sides(arr, i / 2) {
                 let o = if i % 2 == 0 { lamp_o } else { tree_o };
                 let (x, y) = (p.0 + n.0 * o * sg, p.1 + n.1 * o * sg);
-                let zz = bimopen::plugin::host::terrain_heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32;
+                let zz = heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32;
                 // Turned with the road: the pit's sides follow the kerb.
                 let t = vec![n.1 as f32, n.0 as f32, 0.0, x as f32, -n.0 as f32, n.1 as f32, 0.0, y as f32, 0.0, 0.0, 1.0, zz + top];
                 if i % 2 == 0 {
@@ -413,21 +534,197 @@ fn species_of(ty: &str) -> Option<crate::season::Species> {
     if let Some(c) = v["crown"].as_f64() { s.crown = Some(c); }
     if let Some(h) = v["habit"].as_str() { s.habit = h.into(); }
     if let Some(h) = v["leaf_habit"].as_str() { s.leaf_habit = h.into(); }
+    if let Some(h) = v["leaf"].as_str() { s.leaf = h.into(); }
+    if let Some(h) = v["bark"].as_str() { s.bark = h.into(); }
+    // Flowering rows: colour and months; months 0 mean no flowers.
+    let (from, to) = (v["flower_from"].as_u64(), v["flower_to"].as_u64());
+    if let (Some(a), Some(b)) = (from, to) {
+        if a == 0 || b == 0 { s.flower = None; }
+        else {
+            let form = s.flower.as_ref().map_or("single".to_owned(), |f| f.form.clone());
+            let color = v["flower_colour"].as_str().map(str::to_owned).or_else(|| s.flower.as_ref().map(|f| f.color.clone())).unwrap_or_else(|| "#ffffff".into());
+            s.flower = Some(crate::season::Flower { form, color, from: a.min(12) as u8, to: b.min(12) as u8 });
+        }
+    } else if let (Some(c), Some(f)) = (v["flower_colour"].as_str(), s.flower.as_mut()) { f.color = c.into(); }
     Some(s)
 }
 
-/// First autumn colour of the species (the mockup's AUTUMN table).
-fn autumn(name: &str) -> Option<(f64, f64, f64)> {
-    let n = name.to_lowercase();
-    const T: [(&str, &str); 9] = [("cherry", "#d0702a"), ("red maple", "#c0302a"), ("maple", "#d8b040"), ("oak", "#8a6a30"), ("beech", "#b8743a"),
-        ("birch", "#d8c040"), ("ginkgo", "#e8c838"), ("lime", "#c8a840"), ("plane", "#a08040")];
-    if n.contains("laurel") || n.contains("holm") || n.contains("cork") { return None; }
-    T.iter().find(|(k, _)| n.contains(k)).map(|(_, c)| hex(c))
+thread_local! {
+    /// A linear element's grading: its line and start / end elevations; none to follow the terrain.
+    static GRADE: std::cell::RefCell<Option<(Vec<(f64, f64)>, f64, f64)>> = const { std::cell::RefCell::new(None) };
 }
 
-fn hex(c: &str) -> (f64, f64, f64) {
-    let n = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0x406030);
-    (((n >> 16) & 255) as f64 / 255.0, ((n >> 8) & 255) as f64 / 255.0, (n & 255) as f64 / 255.0)
+/// Ground heights under `pts`: the terrain, or the element's own grading.
+fn heights(pts: &[Point2]) -> Vec<Option<f64>> {
+    GRADE.with(|g| match &*g.borrow() {
+        None => bimopen::plugin::host::terrain_heights(pts),
+        Some((line, z0, z1)) => {
+            let st = crate::linear::stations(line);
+            let total = st.last().copied().unwrap_or(0.0).max(1e-9);
+            pts.iter().map(|p| {
+                // Station of the nearest point of the line.
+                let mut best = (f64::MAX, 0.0);
+                for (i, w) in line.windows(2).enumerate() {
+                    let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+                    let l2 = (dx * dx + dy * dy).max(1e-12);
+                    let t = (((p.x - w[0].0) * dx + (p.y - w[0].1) * dy) / l2).clamp(0.0, 1.0);
+                    let d = (p.x - w[0].0 - dx * t).powi(2) + (p.y - w[0].1 - dy * t).powi(2);
+                    if d < best.0 { best = (d, st[i] + t * l2.sqrt()); }
+                }
+                Some(z0 + (z1 - z0) * best.1 / total)
+            }).collect()
+        }
+    })
+}
+
+/// Lamp (even index) and tree (odd index) stations along `line`: lamps `2 step` apart from
+/// `step / 2`, trees every `tree_step` from three quarters of it.
+fn posts(line: &[(f64, f64)], step: f64, tree_step: f64) -> Vec<(usize, ((f64, f64), (f64, f64)))> {
+    let mut v: Vec<_> = crate::linear::every(line, step).into_iter().enumerate().filter(|(i, _)| i % 2 == 0).collect();
+    let total = crate::linear::stations(line).last().copied().unwrap_or(0.0);
+    let ts = tree_step.max(0.5);
+    if total > ts / 4.0 { v.extend(crate::linear::every(&crate::linear::sub(line, ts / 4.0, total), ts).into_iter().enumerate().map(|(k, x)| (2 * k + 1, x))); }
+    v
+}
+
+fn fnv(b: &[u8]) -> u64 { b.iter().fold(0xcbf29ce484222325u64, |h, x| (h ^ *x as u64).wrapping_mul(0x100000001b3)) }
+
+/// Cyclic month range `a..=b`.
+fn within(m: u8, a: u64, b: u64) -> bool { let (m, a, b) = (m as u64, a, b); if a <= b { (a..=b).contains(&m) } else { m >= a || m <= b } }
+
+/// Instances (15 floats: 12 map + rgb) of `m`, kept by `keep` (a share) and recoloured by `f`.
+fn edit_inst(m: &mut crate::shape::Mesh, keep: f64, f: &dyn Fn(usize, [f32; 3]) -> [f32; 3]) {
+    let mut out = Vec::with_capacity(m.inst.len());
+    for (i, c) in m.inst.chunks_exact(15).enumerate() {
+        if crate::lawn::h21(i as f64 * 0.731, 5.17) >= keep { continue; }
+        out.extend_from_slice(&c[..12]);
+        out.extend(f(i, [c[12], c[13], c[14]]));
+    }
+    m.inst = out;
+}
+
+/// The card or fruit template scaled by (x, y, z).
+fn scale_mesh(m: &mut crate::shape::Mesh, k: (f32, f32, f32)) {
+    m.pos.chunks_exact_mut(3).for_each(|p| { p[0] *= k.0; p[1] *= k.1; p[2] *= k.2; });
+}
+
+/// The plant type's colour, leaf, flower and fruit rows applied to the generated parts; each acts only
+/// when it differs from the species' own value. The leaf card texture to use when it changes.
+fn plant_rows(parts: &mut crate::tree::Parts, ty: &serde_json::Value, inst: &serde_json::Value, name: &str, ss: &crate::season::SeasonState) -> Option<(&'static str, bool)> {
+    let mut d = serde_json::from_str::<Vec<serde_json::Value>>(include_str!("species.json")).unwrap_or_default().into_iter().find(|p| p["name"] == name).unwrap_or_default();
+    crate::manifest::type_rows(&mut d);
+    let changed = |k: &str| ty.get(k).is_some_and(|v| *v != d[k]);
+    let num = |k: &str| ty[k].as_f64().or(d[k].as_f64()).unwrap_or(0.0);
+    let ratio = |k: &str| -> [f32; 3] {
+        if !changed(k) { return [1.0; 3]; }
+        let (a, b) = (hex(ty[k].as_str().unwrap_or("#808080")), hex(d[k].as_str().unwrap_or("#808080")));
+        [a.0 / b.0.max(0.02), a.1 / b.1.max(0.02), a.2 / b.2.max(0.02)]
+    };
+    let mul = |c: [f32; 3], r: [f32; 3]| [c[0] * r[0], c[1] * r[1], c[2] * r[2]];
+    // Leaves: colours 1 / 2 on alternate cards, blended to the autumn ones by the season; leaf size.
+    let w = ss.autumn.clamp(0.0, 1.0) as f32;
+    let (g, a) = ([ratio("leaf_colour"), ratio("leaf_colour_2")], [ratio("autumn_colour"), ratio("autumn_colour_2")]);
+    let ls = if changed("leaf_size") { (num("leaf_size") / d["leaf_size"].as_f64().unwrap_or(1.0).max(1e-3)) as f32 } else { 1.0 };
+    for (j, m) in parts.leaves.iter_mut().enumerate() {
+        let r = [0, 1, 2].map(|c| g[j % 2][c] * (1.0 - w) + a[j % 2][c] * w);
+        if r != [1.0; 3] { edit_inst(m, 2.0, &|_, c| mul(c, r)); }
+        if ls != 1.0 { scale_mesh(m, (ls, ls, ls)); }
+    }
+    // Flowers: colour, size and shape, months, density.
+    let month = ss.month;
+    let fl_keep = inst["flower_density"].as_f64().unwrap_or(num("flower_density")) / 100.0;
+    let fl_out = (changed("flower_from") || changed("flower_to")) && !within(month, num("flower_from") as u64, num("flower_to") as u64);
+    let fr = ratio("flower_colour");
+    let fs = if changed("flower_size") { (num("flower_size") / d["flower_size"].as_f64().unwrap_or(1.0).max(1e-3)) as f32 } else { 1.0 };
+    let shape = if changed("flower_shape") { match ty["flower_shape"].as_str().unwrap_or("") { "double" => (1.2, 1.2), "cup" => (0.9, 1.15), "bell" => (0.7, 1.3), "umbel" => (1.3, 0.7), "spike" => (0.5, 1.8), "catkin" => (0.4, 2.0), _ => (1.0, 1.0) } } else { (1.0, 1.0) };
+    for m in parts.flowers.iter_mut().chain(std::iter::once(&mut parts.cups)) {
+        if fl_out { m.inst.clear(); continue; }
+        if fr != [1.0; 3] || fl_keep < 1.0 { edit_inst(m, fl_keep, &|_, c| mul(c, fr)); }
+        if fs != 1.0 || shape != (1.0, 1.0) { scale_mesh(m, (fs * shape.0, fs * shape.1, fs * shape.0)); }
+    }
+    // Fruit: months, ripe / unripe colours, size and shape, count and density.
+    let fm = &mut parts.fruits;
+    if ["fruit_set", "fruit_drop"].iter().any(|k| changed(k)) && !within(month, num("fruit_set") as u64, num("fruit_drop") as u64) { fm.inst.clear(); }
+    let count = if changed("fruit_count") { num("fruit_count") / d["fruit_count"].as_f64().unwrap_or(1.0).max(1.0) } else { 1.0 };
+    let keep = count * inst["fruit_density"].as_f64().unwrap_or(num("fruit_density")) / 100.0;
+    if ["ripe_colour", "unripe_colour", "fruit_ripe"].iter().any(|k| changed(k)) || keep < 1.0 {
+        let ripe = within(month, num("fruit_ripe") as u64, num("fruit_drop") as u64);
+        let col = hex(ty[if ripe { "ripe_colour" } else { "unripe_colour" }].as_str().unwrap_or("#808080"));
+        let recolour = ["ripe_colour", "unripe_colour", "fruit_ripe"].iter().any(|k| changed(k));
+        edit_inst(fm, keep, &|_, c| if recolour { [col.0, col.1, col.2] } else { c });
+    }
+    let fz = if changed("fruit_size") { (num("fruit_size") / d["fruit_size"].as_f64().unwrap_or(1.0).max(1e-3)) as f32 } else { 1.0 };
+    let fsh = if changed("fruit_shape") { match ty["fruit_shape"].as_str().unwrap_or("") { "oblate" => (1.2, 1.2, 0.8), "ovoid" => (0.9, 0.9, 1.2), "pear" => (0.9, 0.9, 1.35), "drupe" => (1.0, 1.0, 1.1), "nut" => (0.9, 0.9, 1.0), _ => (1.0, 1.0, 1.0) } } else { (1.0, 1.0, 1.0) };
+    if fz != 1.0 || fsh != (1.0, 1.0, 1.0) { scale_mesh(fm, (fz * fsh.0, fz * fsh.1, fz * fsh.2)); }
+    // Leaf texture: compound leaflets, a serrated margin.
+    (changed("leaflets") || changed("margin")).then(|| {
+        let shape = if ty["leaflets"].as_bool().unwrap_or(false) { "leaflet" } else { crate::tree::js_shape(ty["leaf"].as_str().or(d["leaf"].as_str()).unwrap_or("ovate")) };
+        (shape, ty["margin"] == "Serrated")
+    })
+}
+
+/// Leaf card materials of `shape`, the margin cut in teeth when `serrated`.
+fn leaf_materials_cut(out: &mut Output, shape: &str, serrated: bool) {
+    let mut full = crate::leaftex::leaf_texture(shape, 512);
+    if serrated {
+        // Every opaque texel on the edge, in a saw pattern, becomes transparent.
+        let a = |x: usize, y: usize, f: &Vec<u8>| f[(y * 512 + x) * 4 + 3] > 127;
+        let src = full.clone();
+        for y in 1..511 { for x in 1..511 {
+            if !a(x, y, &src) { continue; }
+            let edge = (1..=3).any(|r| !a(x.saturating_sub(r), y, &src) || !a((x + r).min(511), y, &src) || !a(x, y.saturating_sub(r), &src) || !a(x, (y + r).min(511), &src));
+            if edge && (x + y) % 12 < 6 { full[(y * 512 + x) * 4 + 3] = 0; }
+        } }
+    }
+    for q in 0..4usize {
+        let (ox, oy) = ((q % 2) * 256, (q / 2) * 256);
+        let rgba: Vec<u8> = (0..256).flat_map(|y| full[((oy + y) * 512 + ox) * 4..((oy + y) * 512 + ox + 256) * 4].to_vec()).collect();
+        out.materials.push(Material { id: format!("leaf{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 }), roughness: 0.7, sways: true, casts_shadow: true });
+    }
+}
+
+/// Stall lines painted 12 cm wide, 5 mm over `z`, in the type's «Marking colour».
+fn markings(out: &mut Output, tyv: &serde_json::Value, key: &str, lines: &[Vec<(f64, f64)>], z: f64) {
+    if lines.is_empty() { return; }
+    let c = hex(tyv["marking"].as_str().unwrap_or("#f2f2ee"));
+    out.materials.push(Material { id: "marking".into(), base_color: (c.0, c.1, c.2, 1.0), texture: None, image: None, roughness: 0.6, sways: false, casts_shadow: false });
+    let b = crate::linear::Band { a: -0.06, b: 0.06, h: 0.005, mat: "marking" };
+    for (i, l) in lines.iter().enumerate() {
+        let k = format!("{key}/mark{i}");
+        out.meshes.push(mesh(k.clone(), crate::linear::sweep(l, &vec![z; l.len()], &b), "marking"));
+        out.instances.push(Instance { mesh: k, transform: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0], tint: (1.0, 1.0, 1.0) });
+    }
+}
+
+/// The element's own inputs (instance parameters).
+fn inst_of(data: &[u8]) -> serde_json::Value {
+    serde_json::from_slice::<serde_json::Value>(data).map(|d| d["inst"].clone()).unwrap_or_default()
+}
+
+/// «Location Line»: the drawn line on the centre or on a finish face; the element's centreline.
+fn located(kind: &str, ty: &str, inst: &serde_json::Value, pts: &[Point2]) -> Vec<Point2> {
+    let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
+    let half = match kind {
+        "hedge" => tyv["width"].as_f64().unwrap_or(0.6) / 2.0,
+        "road" | "path" => crate::linear::kerb_outer(&tyv) + tyv["sidewalk"].as_f64().unwrap_or(1.5),
+        _ => return pts.to_vec(),
+    };
+    let o = match inst["location"].as_str() { Some("Finish face: left") => -half, Some("Finish face: right") => half, _ => return pts.to_vec() };
+    let line: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+    crate::linear::plan_offset(&line, o).into_iter().map(|(x, y)| Point2 { x, y }).collect()
+}
+
+/// A paving's colour.
+fn paving(name: &str) -> (f32, f32, f32, f32) {
+    match name {
+        "Concrete" => (0.66, 0.65, 0.62, 1.0), "Porphyry setts" => (0.45, 0.3, 0.28, 1.0), "Gravel" => (0.78, 0.72, 0.6, 1.0),
+        "Stone slabs" => (0.7, 0.68, 0.62, 1.0), "Grass pavers" => (0.45, 0.58, 0.35, 1.0), "Decking" => (0.55, 0.4, 0.27, 1.0), _ => (0.25, 0.25, 0.27, 1.0),
+    }
+}
+
+fn hex(c: &str) -> (f32, f32, f32) {
+    let n = u32::from_str_radix(c.trim_start_matches('#'), 16).unwrap_or(0x808080);
+    (((n >> 16) & 255) as f32 / 255.0, ((n >> 8) & 255) as f32 / 255.0, (n & 255) as f32 / 255.0)
 }
 
 fn mesh(key: String, m: crate::shape::Mesh, material: &str) -> Mesh {
@@ -443,6 +740,16 @@ fn points(data: &[u8]) -> Vec<Point2> {
 /// A leaf shape's card texture (512 texels, cut at alpha 0.5 as the mockup's alphaTest).
 fn leaf_image(shape: &str) -> Image {
     Image { width: 512, height: 512, rgba: crate::leaftex::leaf_texture(shape, 512), alpha_cutoff: 0.5 }
+}
+
+/// The four petal card variants: materials `petal0`..`petal3`, each a quadrant.
+fn petal_materials(out: &mut Output) {
+    let full = crate::leaftex::leaf_texture("petal", 512);
+    for q in 0..4usize {
+        let (ox, oy) = ((q % 2) * 256, (q / 2) * 256);
+        let rgba: Vec<u8> = (0..256).flat_map(|y| full[((oy + y) * 512 + ox) * 4..((oy + y) * 512 + ox + 256) * 4].to_vec()).collect();
+        out.materials.push(Material { id: format!("petal{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 }), roughness: 0.7, sways: true, casts_shadow: true });
+    }
 }
 
 /// The four card variants of a leaf shape: materials `leaf0`..`leaf3`, each a quadrant.

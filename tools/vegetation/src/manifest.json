@@ -2,7 +2,8 @@
  "id": "vegetation",
  "api": "0.2",
  "panel": {
-  "label": "Vegetation"
+  "label": "Vegetation",
+  "icon": "M13 3l-6 8h3l-4 6h14l-4-6h3z M13 17v6 M10 23h6"
  },
  "kinds": [
   {
@@ -108,11 +109,27 @@
    "pit_recess": 0.05,
    "pit_finish": "Mulch",
    "lamp_arrangement": "Symmetric",
-   "tree_arrangement": "Symmetric"
+   "tree_arrangement": "Symmetric",
+   "paving": "Asphalt",
+   "kerb_type": "Raised kerb 15 cm",
+   "sidewalk_paving": "Concrete",
+   "tree_species": "Small-leaved lime",
+   "tree_spacing": 25.0
   },
   "hedge": {
    "width": 0.6,
-   "height": 1.5
+   "height": 1.5,
+   "hedge": "h_privet",
+   "top": "flat",
+   "clipped": true,
+   "density": 1.0,
+   "flowers": true,
+   "fruit": true,
+   "evergreen": false,
+   "leaf_colour": "#56703a",
+   "leaf_colour_2": "#6b7546",
+   "flower_colour": "#f2eee4",
+   "fruit_colour": "#1e1e3a"
   },
   "path": {
    "width": 1.2,
@@ -127,22 +144,675 @@
    "tree_pit": "Round",
    "tree_pit_size": 1.0,
    "pit_recess": 0.05,
-   "pit_finish": "Mulch"
+   "pit_finish": "Mulch",
+   "paving": "Gravel",
+   "kerb_type": "None",
+   "sidewalk_paving": "Concrete",
+   "tree_species": "",
+   "tree_spacing": 12.0,
+   "parking_bay": 0.0,
+   "verge_material": "Grass"
   },
   "parking": {
    "depth": 5.0,
-   "stall": 2.5
+   "stall": 2.5,
+   "angle": 0.0,
+   "paving": "Asphalt",
+   "marking": "#f2f2ee"
   },
   "grading": {
-   "elevation": 0.5
+   "elevation": 0.5,
+   "paving": "Gravel"
+  },
+  "plant": {},
+  "lawn": {
+   "name": "Lawn 1",
+   "mix": 0.2,
+   "blade_width": 1.0,
+   "blade_height": 0.12,
+   "density": 40.0,
+   "wildflowers": 0.0,
+   "clover": 0.0,
+   "tint": "#4c8c33",
+   "dry_colour": "#b0a060"
+  },
+  "parking-area": {
+   "name": "Parking area 1",
+   "stall_width": 2.5,
+   "stall_length": 5.0,
+   "aisle": 6.0,
+   "paving": "Asphalt",
+   "elevation": 0.0,
+   "angle": 90.0,
+   "marking": "#f2f2ee"
   }
  },
  "schema": {
+  "plant": {
+   "species": {
+    "label": "Species",
+    "group": "Form",
+    "readonly": true
+   },
+   "habit": {
+    "label": "Habit",
+    "group": "Form",
+    "choices": [
+     [
+      "cane",
+      "Upright canes"
+     ],
+     [
+      "spreading",
+      "Spreading"
+     ],
+     [
+      "round",
+      "Rounded"
+     ],
+     [
+      "columnar",
+      "Columnar"
+     ],
+     [
+      "weeping",
+      "Weeping"
+     ],
+     [
+      "umbrella",
+      "Umbrella"
+     ],
+     [
+      "conical",
+      "Conical"
+     ],
+     [
+      "narrow",
+      "Fastigiate"
+     ],
+     [
+      "layered",
+      "Layered"
+     ],
+     [
+      "pinnate",
+      "Pinnate palm"
+     ],
+     [
+      "fan",
+      "Fan palm"
+     ],
+     [
+      "fanclump",
+      "Clumping fan palm"
+     ],
+     [
+      "banana",
+      "Broad-leaf herb"
+     ],
+     [
+      "dome",
+      "Dome"
+     ],
+     [
+      "hedge",
+      "Clipped hedge"
+     ],
+     [
+      "climber",
+      "Climbing"
+     ],
+     [
+      "clump",
+      "Clump"
+     ],
+     [
+      "rosette",
+      "Rosette"
+     ],
+     [
+      "yucca",
+      "Trunk + rosette"
+     ],
+     [
+      "mound",
+      "Low mound"
+     ]
+    ]
+   },
+   "height": {
+    "label": "Mature height",
+    "group": "Form",
+    "unit": "m"
+   },
+   "crown": {
+    "label": "Mature crown spread",
+    "group": "Form",
+    "unit": "m"
+   },
+   "leaf": {
+    "label": "Leaf shape",
+    "group": "Leaves",
+    "choices": [
+     [
+      "broad",
+      "Broad"
+     ],
+     [
+      "compound pinnate",
+      "Compound pinnate"
+     ],
+     [
+      "cordate",
+      "Cordate"
+     ],
+     [
+      "fan",
+      "Fan"
+     ],
+     [
+      "lanceolate",
+      "Lanceolate"
+     ],
+     [
+      "linear",
+      "Linear"
+     ],
+     [
+      "lobed",
+      "Lobed"
+     ],
+     [
+      "needle",
+      "Needle"
+     ],
+     [
+      "orbicular",
+      "Orbicular"
+     ],
+     [
+      "ovate",
+      "Ovate"
+     ],
+     [
+      "palmate",
+      "Palmate"
+     ],
+     [
+      "pinnate frond",
+      "Pinnate frond"
+     ],
+     [
+      "scale",
+      "Scale"
+     ],
+     [
+      "succulent",
+      "Succulent"
+     ]
+    ]
+   },
+   "leaf_habit": {
+    "label": "Leaf habit",
+    "group": "Leaves",
+    "choices": [
+     [
+      "deciduous",
+      "Deciduous"
+     ],
+     [
+      "evergreen",
+      "Evergreen"
+     ]
+    ]
+   },
+   "bark": {
+    "label": "Bark",
+    "group": "Form",
+    "choices": [
+     [
+      "brown",
+      "Brown"
+     ],
+     [
+      "cherry",
+      "Cherry"
+     ],
+     [
+      "cork",
+      "Cork"
+     ],
+     [
+      "green",
+      "Green"
+     ],
+     [
+      "grey",
+      "Grey"
+     ],
+     [
+      "olive",
+      "Olive"
+     ],
+     [
+      "palm",
+      "Palm"
+     ],
+     [
+      "pine",
+      "Pine"
+     ],
+     [
+      "plane",
+      "Plane"
+     ],
+     [
+      "white",
+      "White"
+     ]
+    ]
+   },
+   "leaf_colour": {
+    "label": "Leaf colour",
+    "group": "Leaves",
+    "colour": true
+   },
+   "leaf_colour_2": {
+    "label": "Leaf colour 2",
+    "group": "Leaves",
+    "colour": true
+   },
+   "autumn_colour": {
+    "label": "Autumn colour",
+    "group": "Leaves",
+    "colour": true
+   },
+   "autumn_colour_2": {
+    "label": "Autumn colour 2",
+    "group": "Leaves",
+    "colour": true
+   },
+   "margin": {
+    "label": "Margin",
+    "group": "Leaves",
+    "choices": [
+     [
+      "Smooth",
+      "Smooth"
+     ],
+     [
+      "Serrated",
+      "Serrated"
+     ]
+    ]
+   },
+   "leaflets": {
+    "label": "Leaflets (compound)",
+    "group": "Leaves"
+   },
+   "leaf_size": {
+    "label": "Leaf size",
+    "group": "Leaves",
+    "unit": "m"
+   },
+   "flower_shape": {
+    "label": "Flower shape",
+    "group": "Flowers",
+    "choices": [
+     [
+      "single",
+      "Single"
+     ],
+     [
+      "double",
+      "Double"
+     ],
+     [
+      "cup",
+      "Cup"
+     ],
+     [
+      "bell",
+      "Bell"
+     ],
+     [
+      "umbel",
+      "Umbel"
+     ],
+     [
+      "spike",
+      "Spike"
+     ],
+     [
+      "catkin",
+      "Catkin"
+     ]
+    ]
+   },
+   "flower_size": {
+    "label": "Flower size",
+    "group": "Flowers",
+    "unit": "m"
+   },
+   "flower_colour": {
+    "label": "Flower colour",
+    "group": "Flowers",
+    "colour": true
+   },
+   "flower_from": {
+    "label": "Flowering from (month)",
+    "group": "Flowers"
+   },
+   "flower_to": {
+    "label": "Flowering to (month)",
+    "group": "Flowers"
+   },
+   "flower_density": {
+    "label": "Default flower density (%)",
+    "group": "Flowers"
+   },
+   "fruit_shape": {
+    "label": "Fruit shape",
+    "group": "Fruit",
+    "choices": [
+     [
+      "sphere",
+      "Sphere"
+     ],
+     [
+      "oblate",
+      "Oblate"
+     ],
+     [
+      "ovoid",
+      "Ovoid"
+     ],
+     [
+      "pear",
+      "Pear"
+     ],
+     [
+      "drupe",
+      "Drupe"
+     ],
+     [
+      "nut",
+      "Nut"
+     ]
+    ]
+   },
+   "fruit_size": {
+    "label": "Fruit size",
+    "group": "Fruit",
+    "unit": "m"
+   },
+   "fruit_count": {
+    "label": "Fruit count",
+    "group": "Fruit"
+   },
+   "unripe_colour": {
+    "label": "Unripe colour",
+    "group": "Fruit",
+    "colour": true
+   },
+   "ripe_colour": {
+    "label": "Ripe colour",
+    "group": "Fruit",
+    "colour": true
+   },
+   "fruit_set": {
+    "label": "Fruit set (month)",
+    "group": "Fruit"
+   },
+   "fruit_ripe": {
+    "label": "Fruit ripe (month)",
+    "group": "Fruit"
+   },
+   "fruit_drop": {
+    "label": "Fruit drop (month)",
+    "group": "Fruit"
+   },
+   "fruit_density": {
+    "label": "Default fruit density (%)",
+    "group": "Fruit"
+   }
+  },
+  "lawn": {
+   "mix": {
+    "label": "Wide-blade species share",
+    "group": "Grass"
+   },
+   "blade_width": {
+    "label": "Blade width factor",
+    "group": "Grass"
+   },
+   "blade_height": {
+    "label": "Default blade height",
+    "group": "Grass",
+    "unit": "m"
+   },
+   "density": {
+    "label": "Default density (blades/m²)",
+    "group": "Grass"
+   },
+   "wildflowers": {
+    "label": "Wildflowers (%)",
+    "group": "Grass"
+   },
+   "clover": {
+    "label": "Clover / weeds (%)",
+    "group": "Grass"
+   },
+   "tint": {
+    "label": "Colour tint",
+    "group": "Colour",
+    "colour": true
+   },
+   "dry_colour": {
+    "label": "Dry tip / worn colour",
+    "group": "Colour",
+    "colour": true
+   }
+  },
+  "hedge": {
+   "hedge": {
+    "label": "Species (look)",
+    "group": "Planting",
+    "choices": [
+     [
+      "h_laurel",
+      "Laurel"
+     ],
+     [
+      "h_privet",
+      "Privet"
+     ],
+     [
+      "h_box",
+      "Box"
+     ],
+     [
+      "h_yew",
+      "Yew"
+     ],
+     [
+      "h_beech",
+      "Beech"
+     ],
+     [
+      "h_hornbeam",
+      "Hornbeam"
+     ],
+     [
+      "h_photinia",
+      "Photinia"
+     ],
+     [
+      "h_pittosporum",
+      "Pittosporum"
+     ],
+     [
+      "h_holly",
+      "Holly"
+     ],
+     [
+      "h_leylandii",
+      "Leylandii"
+     ],
+     [
+      "h_thuja",
+      "Thuja"
+     ],
+     [
+      "h_lavender",
+      "Lavender"
+     ],
+     [
+      "h_rosemary",
+      "Rosemary"
+     ],
+     [
+      "h_myrtle",
+      "Myrtle"
+     ],
+     [
+      "h_oleander",
+      "Oleander"
+     ],
+     [
+      "h_pyracantha",
+      "Firethorn"
+     ],
+     [
+      "h_hawthorn",
+      "Hawthorn"
+     ],
+     [
+      "h_bamboo",
+      "Bamboo"
+     ],
+     [
+      "h_escallonia",
+      "Escallonia"
+     ],
+     [
+      "h_wild",
+      "Wild hedgerow"
+     ]
+    ]
+   },
+   "height": {
+    "label": "Height",
+    "group": "Construction",
+    "unit": "m"
+   },
+   "width": {
+    "label": "Width",
+    "group": "Construction",
+    "unit": "m"
+   },
+   "top": {
+    "label": "Top shape",
+    "group": "Construction",
+    "choices": [
+     [
+      "flat",
+      "Flat"
+     ],
+     [
+      "rounded",
+      "Rounded"
+     ],
+     [
+      "cloud",
+      "Cloud"
+     ],
+     [
+      "informal",
+      "Informal"
+     ]
+    ]
+   },
+   "clipped": {
+    "label": "Clipped",
+    "group": "Construction"
+   },
+   "density": {
+    "label": "Leaf density",
+    "group": "Planting"
+   },
+   "flowers": {
+    "label": "Flowers",
+    "group": "Planting"
+   },
+   "fruit": {
+    "label": "Fruit",
+    "group": "Planting"
+   },
+   "evergreen": {
+    "label": "Evergreen",
+    "group": "Planting"
+   },
+   "leaf_colour": {
+    "label": "Leaf colour",
+    "group": "Planting",
+    "colour": true
+   },
+   "leaf_colour_2": {
+    "label": "Leaf colour 2",
+    "group": "Planting",
+    "colour": true
+   },
+   "flower_colour": {
+    "label": "Flower colour",
+    "group": "Planting",
+    "colour": true
+   },
+   "fruit_colour": {
+    "label": "Fruit colour",
+    "group": "Planting",
+    "colour": true
+   }
+  },
   "road": {
    "width": {
-    "label": "Carriageway width",
+    "label": "Width",
     "group": "Carriageway",
     "unit": "m"
+   },
+   "paving": {
+    "label": "Paving",
+    "group": "Carriageway",
+    "choices": [
+     [
+      "Asphalt",
+      "Asphalt"
+     ],
+     [
+      "Concrete",
+      "Concrete"
+     ],
+     [
+      "Porphyry setts",
+      "Porphyry setts"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Stone slabs",
+      "Stone slabs"
+     ],
+     [
+      "Grass pavers",
+      "Grass pavers"
+     ],
+     [
+      "Decking",
+      "Decking"
+     ]
+    ]
    },
    "parking_bay": {
     "label": "Parking bay width",
@@ -157,10 +827,45 @@
    "verge_material": {
     "label": "Verge material",
     "group": "Verge",
-    "enum": [
-     "Grass",
-     "Gravel",
-     "Paving"
+    "choices": [
+     [
+      "Grass",
+      "Grass"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Paving (setts)",
+      "Paving (setts)"
+     ],
+     [
+      "Paving (slabs)",
+      "Paving (slabs)"
+     ],
+     [
+      "Soil",
+      "Soil"
+     ]
+    ]
+   },
+   "kerb_type": {
+    "label": "Kerb",
+    "group": "Sidewalk",
+    "choices": [
+     [
+      "None",
+      "None"
+     ],
+     [
+      "Edging",
+      "Edging"
+     ],
+     [
+      "Raised kerb 15 cm",
+      "Raised kerb 15 cm"
+     ]
     ]
    },
    "kerb": {
@@ -172,6 +877,40 @@
     "label": "Sidewalk width",
     "group": "Sidewalk",
     "unit": "m"
+   },
+   "sidewalk_paving": {
+    "label": "Sidewalk paving",
+    "group": "Sidewalk",
+    "choices": [
+     [
+      "Asphalt",
+      "Asphalt"
+     ],
+     [
+      "Concrete",
+      "Concrete"
+     ],
+     [
+      "Porphyry setts",
+      "Porphyry setts"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Stone slabs",
+      "Stone slabs"
+     ],
+     [
+      "Grass pavers",
+      "Grass pavers"
+     ],
+     [
+      "Decking",
+      "Decking"
+     ]
+    ]
    },
    "light_spacing": {
     "label": "Light spacing",
@@ -186,12 +925,171 @@
    "lamp_arrangement": {
     "label": "Lamp arrangement",
     "group": "Lighting",
-    "enum": [
-     "Symmetric",
-     "Alternating",
-     "Left only",
-     "Right only"
+    "choices": [
+     [
+      "Symmetric",
+      "Symmetric"
+     ],
+     [
+      "Alternating",
+      "Alternating"
+     ],
+     [
+      "Left only",
+      "Left only"
+     ],
+     [
+      "Right only",
+      "Right only"
+     ]
     ]
+   },
+   "tree_species": {
+    "label": "Tree row species",
+    "group": "Trees",
+    "choices": [
+     [
+      "",
+      "None"
+     ],
+     [
+      "English oak",
+      "English oak"
+     ],
+     [
+      "European beech",
+      "European beech"
+     ],
+     [
+      "Silver birch",
+      "Silver birch"
+     ],
+     [
+      "Small-leaved lime",
+      "Small-leaved lime"
+     ],
+     [
+      "London plane",
+      "London plane"
+     ],
+     [
+      "Field maple",
+      "Field maple"
+     ],
+     [
+      "Red maple",
+      "Red maple"
+     ],
+     [
+      "Horse chestnut",
+      "Horse chestnut"
+     ],
+     [
+      "Common ash",
+      "Common ash"
+     ],
+     [
+      "Lombardy poplar",
+      "Lombardy poplar"
+     ],
+     [
+      "Weeping willow",
+      "Weeping willow"
+     ],
+     [
+      "Ornamental cherry",
+      "Ornamental cherry"
+     ],
+     [
+      "Ginkgo",
+      "Ginkgo"
+     ],
+     [
+      "Walnut",
+      "Walnut"
+     ],
+     [
+      "Common fig",
+      "Common fig"
+     ],
+     [
+      "Hornbeam",
+      "Hornbeam"
+     ],
+     [
+      "Jacaranda",
+      "Jacaranda"
+     ],
+     [
+      "Orange tree",
+      "Orange tree"
+     ],
+     [
+      "Mandarin",
+      "Mandarin"
+     ],
+     [
+      "Apple tree",
+      "Apple tree"
+     ],
+     [
+      "Pear tree",
+      "Pear tree"
+     ],
+     [
+      "Plum tree",
+      "Plum tree"
+     ],
+     [
+      "Apricot tree",
+      "Apricot tree"
+     ],
+     [
+      "Peach tree",
+      "Peach tree"
+     ],
+     [
+      "Persimmon",
+      "Persimmon"
+     ],
+     [
+      "Pomegranate",
+      "Pomegranate"
+     ],
+     [
+      "Olive",
+      "Olive"
+     ],
+     [
+      "Holm oak",
+      "Holm oak"
+     ],
+     [
+      "Cork oak",
+      "Cork oak"
+     ],
+     [
+      "Carob",
+      "Carob"
+     ],
+     [
+      "Lemon tree",
+      "Lemon tree"
+     ],
+     [
+      "Southern magnolia",
+      "Southern magnolia"
+     ],
+     [
+      "Strawberry tree",
+      "Strawberry tree"
+     ]
+    ]
+   },
+   "tree_spacing": {
+    "label": "Tree spacing",
+    "group": "Trees",
+    "unit": "m"
    },
    "tree_offset": {
     "label": "Tree offset from kerb",
@@ -201,19 +1099,37 @@
    "tree_arrangement": {
     "label": "Tree arrangement",
     "group": "Trees",
-    "enum": [
-     "Symmetric",
-     "Alternating",
-     "Left only",
-     "Right only"
+    "choices": [
+     [
+      "Symmetric",
+      "Symmetric"
+     ],
+     [
+      "Alternating",
+      "Alternating"
+     ],
+     [
+      "Left only",
+      "Left only"
+     ],
+     [
+      "Right only",
+      "Right only"
+     ]
     ]
    },
    "tree_pit": {
     "label": "Tree pit shape",
     "group": "Pits",
-    "enum": [
-     "Square",
-     "Round"
+    "choices": [
+     [
+      "Square",
+      "Square"
+     ],
+     [
+      "Round",
+      "Round"
+     ]
     ]
    },
    "tree_pit_size": {
@@ -229,19 +1145,65 @@
    "pit_finish": {
     "label": "Pit finish",
     "group": "Pits",
-    "enum": [
-     "Soil",
-     "Mulch",
-     "Grass",
-     "Grate"
+    "choices": [
+     [
+      "Soil",
+      "Soil"
+     ],
+     [
+      "Mulch",
+      "Mulch"
+     ],
+     [
+      "Grass",
+      "Grass"
+     ],
+     [
+      "Grate",
+      "Grate"
+     ]
     ]
    }
   },
   "path": {
    "width": {
-    "label": "Carriageway width",
+    "label": "Width",
     "group": "Carriageway",
     "unit": "m"
+   },
+   "paving": {
+    "label": "Paving",
+    "group": "Carriageway",
+    "choices": [
+     [
+      "Asphalt",
+      "Asphalt"
+     ],
+     [
+      "Concrete",
+      "Concrete"
+     ],
+     [
+      "Porphyry setts",
+      "Porphyry setts"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Stone slabs",
+      "Stone slabs"
+     ],
+     [
+      "Grass pavers",
+      "Grass pavers"
+     ],
+     [
+      "Decking",
+      "Decking"
+     ]
+    ]
    },
    "parking_bay": {
     "label": "Parking bay width",
@@ -256,10 +1218,45 @@
    "verge_material": {
     "label": "Verge material",
     "group": "Verge",
-    "enum": [
-     "Grass",
-     "Gravel",
-     "Paving"
+    "choices": [
+     [
+      "Grass",
+      "Grass"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Paving (setts)",
+      "Paving (setts)"
+     ],
+     [
+      "Paving (slabs)",
+      "Paving (slabs)"
+     ],
+     [
+      "Soil",
+      "Soil"
+     ]
+    ]
+   },
+   "kerb_type": {
+    "label": "Kerb",
+    "group": "Sidewalk",
+    "choices": [
+     [
+      "None",
+      "None"
+     ],
+     [
+      "Edging",
+      "Edging"
+     ],
+     [
+      "Raised kerb 15 cm",
+      "Raised kerb 15 cm"
+     ]
     ]
    },
    "kerb": {
@@ -271,6 +1268,40 @@
     "label": "Sidewalk width",
     "group": "Sidewalk",
     "unit": "m"
+   },
+   "sidewalk_paving": {
+    "label": "Sidewalk paving",
+    "group": "Sidewalk",
+    "choices": [
+     [
+      "Asphalt",
+      "Asphalt"
+     ],
+     [
+      "Concrete",
+      "Concrete"
+     ],
+     [
+      "Porphyry setts",
+      "Porphyry setts"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Stone slabs",
+      "Stone slabs"
+     ],
+     [
+      "Grass pavers",
+      "Grass pavers"
+     ],
+     [
+      "Decking",
+      "Decking"
+     ]
+    ]
    },
    "light_spacing": {
     "label": "Light spacing",
@@ -285,12 +1316,171 @@
    "lamp_arrangement": {
     "label": "Lamp arrangement",
     "group": "Lighting",
-    "enum": [
-     "Symmetric",
-     "Alternating",
-     "Left only",
-     "Right only"
+    "choices": [
+     [
+      "Symmetric",
+      "Symmetric"
+     ],
+     [
+      "Alternating",
+      "Alternating"
+     ],
+     [
+      "Left only",
+      "Left only"
+     ],
+     [
+      "Right only",
+      "Right only"
+     ]
     ]
+   },
+   "tree_species": {
+    "label": "Tree row species",
+    "group": "Trees",
+    "choices": [
+     [
+      "",
+      "None"
+     ],
+     [
+      "English oak",
+      "English oak"
+     ],
+     [
+      "European beech",
+      "European beech"
+     ],
+     [
+      "Silver birch",
+      "Silver birch"
+     ],
+     [
+      "Small-leaved lime",
+      "Small-leaved lime"
+     ],
+     [
+      "London plane",
+      "London plane"
+     ],
+     [
+      "Field maple",
+      "Field maple"
+     ],
+     [
+      "Red maple",
+      "Red maple"
+     ],
+     [
+      "Horse chestnut",
+      "Horse chestnut"
+     ],
+     [
+      "Common ash",
+      "Common ash"
+     ],
+     [
+      "Lombardy poplar",
+      "Lombardy poplar"
+     ],
+     [
+      "Weeping willow",
+      "Weeping willow"
+     ],
+     [
+      "Ornamental cherry",
+      "Ornamental cherry"
+     ],
+     [
+      "Ginkgo",
+      "Ginkgo"
+     ],
+     [
+      "Walnut",
+      "Walnut"
+     ],
+     [
+      "Common fig",
+      "Common fig"
+     ],
+     [
+      "Hornbeam",
+      "Hornbeam"
+     ],
+     [
+      "Jacaranda",
+      "Jacaranda"
+     ],
+     [
+      "Orange tree",
+      "Orange tree"
+     ],
+     [
+      "Mandarin",
+      "Mandarin"
+     ],
+     [
+      "Apple tree",
+      "Apple tree"
+     ],
+     [
+      "Pear tree",
+      "Pear tree"
+     ],
+     [
+      "Plum tree",
+      "Plum tree"
+     ],
+     [
+      "Apricot tree",
+      "Apricot tree"
+     ],
+     [
+      "Peach tree",
+      "Peach tree"
+     ],
+     [
+      "Persimmon",
+      "Persimmon"
+     ],
+     [
+      "Pomegranate",
+      "Pomegranate"
+     ],
+     [
+      "Olive",
+      "Olive"
+     ],
+     [
+      "Holm oak",
+      "Holm oak"
+     ],
+     [
+      "Cork oak",
+      "Cork oak"
+     ],
+     [
+      "Carob",
+      "Carob"
+     ],
+     [
+      "Lemon tree",
+      "Lemon tree"
+     ],
+     [
+      "Southern magnolia",
+      "Southern magnolia"
+     ],
+     [
+      "Strawberry tree",
+      "Strawberry tree"
+     ]
+    ]
+   },
+   "tree_spacing": {
+    "label": "Tree spacing",
+    "group": "Trees",
+    "unit": "m"
    },
    "tree_offset": {
     "label": "Tree offset from kerb",
@@ -300,19 +1490,37 @@
    "tree_arrangement": {
     "label": "Tree arrangement",
     "group": "Trees",
-    "enum": [
-     "Symmetric",
-     "Alternating",
-     "Left only",
-     "Right only"
+    "choices": [
+     [
+      "Symmetric",
+      "Symmetric"
+     ],
+     [
+      "Alternating",
+      "Alternating"
+     ],
+     [
+      "Left only",
+      "Left only"
+     ],
+     [
+      "Right only",
+      "Right only"
+     ]
     ]
    },
    "tree_pit": {
     "label": "Tree pit shape",
     "group": "Pits",
-    "enum": [
-     "Square",
-     "Round"
+    "choices": [
+     [
+      "Square",
+      "Square"
+     ],
+     [
+      "Round",
+      "Round"
+     ]
     ]
    },
    "tree_pit_size": {
@@ -328,11 +1536,184 @@
    "pit_finish": {
     "label": "Pit finish",
     "group": "Pits",
-    "enum": [
-     "Soil",
-     "Mulch",
-     "Grass",
-     "Grate"
+    "choices": [
+     [
+      "Soil",
+      "Soil"
+     ],
+     [
+      "Mulch",
+      "Mulch"
+     ],
+     [
+      "Grass",
+      "Grass"
+     ],
+     [
+      "Grate",
+      "Grate"
+     ]
+    ]
+   }
+  },
+  "parking": {
+   "stall": {
+    "label": "Stall length along road",
+    "group": "Parking",
+    "unit": "m"
+   },
+   "depth": {
+    "label": "Stall depth",
+    "group": "Parking",
+    "unit": "m"
+   },
+   "angle": {
+    "label": "Angle (°)",
+    "group": "Parking"
+   },
+   "paving": {
+    "label": "Paving",
+    "group": "Parking",
+    "choices": [
+     [
+      "Asphalt",
+      "Asphalt"
+     ],
+     [
+      "Concrete",
+      "Concrete"
+     ],
+     [
+      "Porphyry setts",
+      "Porphyry setts"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Stone slabs",
+      "Stone slabs"
+     ],
+     [
+      "Grass pavers",
+      "Grass pavers"
+     ],
+     [
+      "Decking",
+      "Decking"
+     ]
+    ]
+   },
+   "marking": {
+    "label": "Marking colour",
+    "group": "Parking",
+    "colour": true
+   }
+  },
+  "parking-area": {
+   "stall_width": {
+    "label": "Stall width",
+    "group": "Parking",
+    "unit": "m"
+   },
+   "stall_length": {
+    "label": "Stall length",
+    "group": "Parking",
+    "unit": "m"
+   },
+   "angle": {
+    "label": "Angle (°)",
+    "group": "Parking"
+   },
+   "aisle": {
+    "label": "Aisle",
+    "group": "Parking",
+    "unit": "m"
+   },
+   "paving": {
+    "label": "Paving",
+    "group": "Parking",
+    "choices": [
+     [
+      "Asphalt",
+      "Asphalt"
+     ],
+     [
+      "Concrete",
+      "Concrete"
+     ],
+     [
+      "Porphyry setts",
+      "Porphyry setts"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Stone slabs",
+      "Stone slabs"
+     ],
+     [
+      "Grass pavers",
+      "Grass pavers"
+     ],
+     [
+      "Decking",
+      "Decking"
+     ]
+    ]
+   },
+   "marking": {
+    "label": "Marking colour",
+    "group": "Parking",
+    "colour": true
+   },
+   "elevation": {
+    "label": "Elevation",
+    "group": "Constraints",
+    "unit": "m"
+   }
+  },
+  "grading": {
+   "elevation": {
+    "label": "Elevation",
+    "group": "Constraints",
+    "unit": "m"
+   },
+   "paving": {
+    "label": "Paving",
+    "group": "Construction",
+    "choices": [
+     [
+      "Asphalt",
+      "Asphalt"
+     ],
+     [
+      "Concrete",
+      "Concrete"
+     ],
+     [
+      "Porphyry setts",
+      "Porphyry setts"
+     ],
+     [
+      "Gravel",
+      "Gravel"
+     ],
+     [
+      "Stone slabs",
+      "Stone slabs"
+     ],
+     [
+      "Grass pavers",
+      "Grass pavers"
+     ],
+     [
+      "Decking",
+      "Decking"
+     ]
     ]
    }
   }
@@ -375,7 +1756,222 @@
    "Tree pit shape": "Forma della formella",
    "Tree pit size": "Dimensione formella",
    "Pit recess": "Ribasso formella",
-   "Pit finish": "Finitura formella"
+   "Pit finish": "Finitura formella",
+   "Mulch": "Pacciamatura",
+   "Leaf density": "Densità fogliare",
+   "Lanes": "Corsie",
+   "Thuja": "Tuia",
+   "Stall width": "Larghezza stallo",
+   "Aisle": "Corsia",
+   "Layered": "A palchi",
+   "Wild hedgerow": "Siepe campestre",
+   "Beech": "Faggio",
+   "Right only": "Solo destra",
+   "Oleander": "Oleandro",
+   "Plane": "Platano",
+   "Myrtle": "Mirto",
+   "Mature height": "Altezza a maturità",
+   "Clump": "Cespo",
+   "Fruit": "Frutti",
+   "Laurel": "Lauro",
+   "Base Offset": "Offset base",
+   "Fastigiate": "Fastigiato",
+   "Grate": "Griglia",
+   "Rounded": "Tondeggiante",
+   "Lamps": "Lampioni",
+   "Start elevation": "Quota iniziale",
+   "Pine": "Pino",
+   "Acceleration / deceleration lanes": "Corsie di accelerazione / decelerazione",
+   "Paving (slabs)": "Pavimentazione (lastre)",
+   "Leaf shape": "Forma foglia",
+   "Stall depth": "Profondità stallo",
+   "Rosette": "Rosetta",
+   "Winter": "Inverno",
+   "Rotation": "Rotazione",
+   "Flat at level": "Piana alla quota",
+   "Privet": "Ligustro",
+   "Gravel": "Ghiaia",
+   "Evergreen": "Sempreverde",
+   "Compound pinnate": "Composta pennata",
+   "Instance": "Istanza",
+   "Porphyry setts": "Cubetti di porfido",
+   "Worn / dry patches": "Zone consumate / secche",
+   "Dimensions": "Quote",
+   "Sloped start → end": "In pendenza inizio → fine",
+   "Trunk + rosette": "Fusto e rosetta",
+   "Asphalt": "Asfalto",
+   "End elevation": "Quota finale",
+   "Pinnate palm": "Palma pennata",
+   "Cordate": "Cuoriforme",
+   "Palmate": "Palmata",
+   "Clumping fan palm": "Palma cespitosa",
+   "Flowering from (month)": "Fioritura da (mese)",
+   "Kerb": "Cordolo",
+   "Grey": "Grigia",
+   "Clover / weeds (%)": "Trifoglio / infestanti (%)",
+   "Bark": "Corteccia",
+   "Pinnate frond": "Fronda pennata",
+   "Spring": "Primavera",
+   "Main road lanes": "Corsie strada principale",
+   "Deciduous": "Caducifoglio",
+   "Decking": "Doghe in legno",
+   "Colour tint": "Tinta",
+   "Hawthorn": "Biancospino",
+   "Conical": "Conico",
+   "Green": "Verde",
+   "Species (look)": "Specie (aspetto)",
+   "Box": "Bosso",
+   "Photinia": "Fotinia",
+   "Finish face: left": "Faccia finita: sinistra",
+   "Orbicular": "Orbicolare",
+   "Manual": "Manuale",
+   "Rosemary": "Rosmarino",
+   "Blade width factor": "Fattore larghezza filo",
+   "Wind response": "Risposta al vento",
+   "Dry tip / worn colour": "Colore punte secche / usura",
+   "Light pole": "Palo di illuminazione",
+   "Autumn colour": "Colore autunnale",
+   "Square": "Quadrata",
+   "Height": "Altezza",
+   "Auto from date": "Automatica dalla data",
+   "Upright canes": "Fusti eretti",
+   "Centerline": "Linea d'asse",
+   "Palm": "Palma",
+   "Spreading": "Espanso",
+   "Cherry": "Ciliegio",
+   "Leaf colour": "Colore foglie",
+   "Width": "Larghezza",
+   "Blade height": "Altezza filo",
+   "Planting": "Piantagione",
+   "Edging": "Bordura",
+   "Weeping": "Piangente",
+   "Yew": "Tasso",
+   "Grass": "Erba",
+   "Succulent": "Succulenta",
+   "Default blade height": "Altezza filo predefinita",
+   "Lavender": "Lavanda",
+   "Left only": "Solo sinistra",
+   "Concrete": "Calcestruzzo",
+   "Ovate": "Ovata",
+   "Stone slabs": "Lastre di pietra",
+   "Clipped": "Potata",
+   "Leaf habit": "Fogliame",
+   "Flowering to (month)": "Fioritura a (mese)",
+   "Location Line": "Linea di ubicazione",
+   "Central left-turn lane": "Corsia centrale di svolta a sinistra",
+   "Form": "Forma",
+   "Density (blades/m²)": "Densità (fili/m²)",
+   "Stalls": "Posti auto",
+   "Leylandii": "Cipresso di Leyland",
+   "Flat": "Piana",
+   "Seed": "Seme",
+   "Season": "Stagione",
+   "Default density (blades/m²)": "Densità predefinita (fili/m²)",
+   "Layout": "Configurazione",
+   "Broad": "Larga",
+   "Paving (setts)": "Pavimentazione (cubetti)",
+   "Lobed": "Lobata",
+   "Alternating": "Alternata",
+   "Elevation": "Quota",
+   "Umbrella": "Ombrello",
+   "Pittosporum": "Pittosporo",
+   "Raised kerb 15 cm": "Cordolo rialzato 15 cm",
+   "Mature crown spread": "Diametro chioma a maturità",
+   "Cork": "Sughero",
+   "Clipped hedge": "Siepe potata",
+   "Wide-blade species share": "Quota specie a foglia larga",
+   "Tree row species": "Specie del filare",
+   "Construction": "Costruzione",
+   "Variation": "Variazione",
+   "Summer": "Estate",
+   "Channelized islands": "Isole canalizzatrici",
+   "Top Offset": "Offset superiore",
+   "Season mode": "Modalità stagione",
+   "Colour": "Colore",
+   "Angle (°)": "Angolo (°)",
+   "Bamboo": "Bambù",
+   "Low mound": "Cuscino basso",
+   "Firethorn": "Piracanta",
+   "Broad-leaf herb": "Erbacea a foglia larga",
+   "Autumn": "Autunno",
+   "Species": "Specie",
+   "Needle": "Aghiforme",
+   "Brown": "Marrone",
+   "Grass pavers": "Grigliato erboso",
+   "Symmetric": "Simmetrica",
+   "Sidewalk paving": "Pavimentazione marciapiede",
+   "Linear": "Lineare",
+   "None": "Nessuno",
+   "Stall length": "Lunghezza stallo",
+   "White": "Bianca",
+   "Scale": "Squamiforme",
+   "Parking": "Parcheggio",
+   "Follow terrain": "Segue il terreno",
+   "Cloud": "A nuvola",
+   "Canopy radius": "Raggio chioma",
+   "Generation": "Generazione",
+   "Stall length along road": "Lunghezza stallo lungo la strada",
+   "Climbing": "Rampicante",
+   "Finish face: right": "Faccia finita: destra",
+   "Pedestrian crossings": "Attraversamenti pedonali",
+   "Joining road lanes": "Corsie strada confluente",
+   "Holly": "Agrifoglio",
+   "Flower colour": "Colore fiori",
+   "Lanceolate": "Lanceolata",
+   "Leaves": "Foglie",
+   "Escallonia": "Escallonia",
+   "Paving": "Pavimentazione",
+   "Roundabout": "Rotatoria",
+   "Top shape": "Forma della sommità",
+   "Soil": "Terra",
+   "Constraints": "Vincoli",
+   "Habit": "Portamento",
+   "Fan": "Ventaglio",
+   "Dome": "A cupola",
+   "Round": "Rotonda",
+   "Wildflowers (%)": "Fiori di campo (%)",
+   "Columnar": "Colonnare",
+   "Tree spacing": "Interasse alberi",
+   "Fan palm": "Palma a ventaglio",
+   "Kind": "Genere",
+   "Flowers": "Fiori",
+   "Informal": "Libera",
+   "Fruit density (%)": "Densità frutti (%)",
+   "Leaf size": "Dimensione foglia",
+   "Bell": "Campana",
+   "Double": "Doppio",
+   "Flower density (%)": "Densità fiori (%)",
+   "Smooth": "Liscio",
+   "Leaflets (compound)": "Foglioline (composta)",
+   "Fruit colour": "Colore frutti",
+   "Oblate": "Schiacciato",
+   "Marking colour": "Colore segnaletica",
+   "Ovoid": "Ovoidale",
+   "Cup": "Coppa",
+   "Default flower density (%)": "Densità fiori predefinita (%)",
+   "Nut": "Noce",
+   "Fruit ripe (month)": "Maturazione (mese)",
+   "Margin": "Margine",
+   "Fruit drop (month)": "Caduta (mese)",
+   "Umbel": "Ombrella",
+   "Spike": "Spiga",
+   "Catkin": "Amento",
+   "Fruit shape": "Forma frutto",
+   "Fruit set (month)": "Allegagione (mese)",
+   "Sphere": "Sfera",
+   "Flower shape": "Forma fiore",
+   "Pear": "Pera",
+   "Fruit count": "Numero frutti",
+   "Fruit size": "Dimensione frutto",
+   "Leaf colour 2": "Colore foglie 2",
+   "Ripe colour": "Colore maturo",
+   "Autumn colour 2": "Colore autunnale 2",
+   "Serrated": "Seghettato",
+   "Flower size": "Dimensione fiore",
+   "Unripe colour": "Colore acerbo",
+   "Default fruit density (%)": "Densità frutti predefinita (%)",
+   "Single": "Semplice",
+   "Drupe": "Drupa"
   },
   "de": {
    "Vegetation": "Vegetation",
@@ -414,7 +2010,222 @@
    "Tree pit shape": "Form der Baumscheibe",
    "Tree pit size": "Größe der Baumscheibe",
    "Pit recess": "Absenkung der Baumscheibe",
-   "Pit finish": "Abdeckung der Baumscheibe"
+   "Pit finish": "Abdeckung der Baumscheibe",
+   "Mulch": "Mulch",
+   "Leaf density": "Blattdichte",
+   "Lanes": "Fahrstreifen",
+   "Thuja": "Thuja",
+   "Stall width": "Stellplatzbreite",
+   "Aisle": "Fahrgasse",
+   "Layered": "Etagenförmig",
+   "Wild hedgerow": "Wildhecke",
+   "Beech": "Buche",
+   "Right only": "Nur rechts",
+   "Oleander": "Oleander",
+   "Plane": "Platane",
+   "Myrtle": "Myrte",
+   "Mature height": "Endhöhe",
+   "Clump": "Horst",
+   "Fruit": "Früchte",
+   "Laurel": "Lorbeer",
+   "Base Offset": "Basisversatz",
+   "Fastigiate": "Säulenartig schmal",
+   "Grate": "Rost",
+   "Rounded": "Rundlich",
+   "Lamps": "Leuchten",
+   "Start elevation": "Anfangshöhe",
+   "Pine": "Kiefer",
+   "Acceleration / deceleration lanes": "Beschleunigungs- / Verzögerungsstreifen",
+   "Paving (slabs)": "Pflaster (Platten)",
+   "Leaf shape": "Blattform",
+   "Stall depth": "Stellplatztiefe",
+   "Rosette": "Rosette",
+   "Winter": "Winter",
+   "Rotation": "Drehung",
+   "Flat at level": "Eben auf Höhe",
+   "Privet": "Liguster",
+   "Gravel": "Kies",
+   "Evergreen": "Immergrün",
+   "Compound pinnate": "Gefiedert",
+   "Instance": "Exemplar",
+   "Porphyry setts": "Porphyrpflaster",
+   "Worn / dry patches": "Abgenutzte / trockene Stellen",
+   "Dimensions": "Abmessungen",
+   "Sloped start → end": "Geneigt Anfang → Ende",
+   "Trunk + rosette": "Stamm mit Rosette",
+   "Asphalt": "Asphalt",
+   "End elevation": "Endhöhe",
+   "Pinnate palm": "Fiederpalme",
+   "Cordate": "Herzförmig",
+   "Palmate": "Handförmig",
+   "Clumping fan palm": "Horstbildende Fächerpalme",
+   "Flowering from (month)": "Blüte ab (Monat)",
+   "Kerb": "Bordstein",
+   "Grey": "Grau",
+   "Clover / weeds (%)": "Klee / Unkraut (%)",
+   "Bark": "Rinde",
+   "Pinnate frond": "Fiederwedel",
+   "Spring": "Frühling",
+   "Main road lanes": "Fahrstreifen Hauptstraße",
+   "Deciduous": "Laubabwerfend",
+   "Decking": "Holzdielen",
+   "Colour tint": "Farbton",
+   "Hawthorn": "Weißdorn",
+   "Conical": "Kegelförmig",
+   "Green": "Grün",
+   "Species (look)": "Art (Aussehen)",
+   "Box": "Buchsbaum",
+   "Photinia": "Glanzmispel",
+   "Finish face: left": "Fertigoberfläche: links",
+   "Orbicular": "Kreisrund",
+   "Manual": "Manuell",
+   "Rosemary": "Rosmarin",
+   "Blade width factor": "Halmbreitenfaktor",
+   "Wind response": "Windreaktion",
+   "Dry tip / worn colour": "Farbe trockener Spitzen / Abnutzung",
+   "Light pole": "Lichtmast",
+   "Autumn colour": "Herbstfarbe",
+   "Square": "Quadratisch",
+   "Height": "Höhe",
+   "Auto from date": "Automatisch nach Datum",
+   "Upright canes": "Aufrechte Triebe",
+   "Centerline": "Mittellinie",
+   "Palm": "Palme",
+   "Spreading": "Ausladend",
+   "Cherry": "Kirsche",
+   "Leaf colour": "Blattfarbe",
+   "Width": "Breite",
+   "Blade height": "Halmhöhe",
+   "Planting": "Bepflanzung",
+   "Edging": "Einfassung",
+   "Weeping": "Hängend",
+   "Yew": "Eibe",
+   "Grass": "Gras",
+   "Succulent": "Sukkulent",
+   "Default blade height": "Standard-Halmhöhe",
+   "Lavender": "Lavendel",
+   "Left only": "Nur links",
+   "Concrete": "Beton",
+   "Ovate": "Eiförmig",
+   "Stone slabs": "Steinplatten",
+   "Clipped": "Geschnitten",
+   "Leaf habit": "Laubverhalten",
+   "Flowering to (month)": "Blüte bis (Monat)",
+   "Location Line": "Positionslinie",
+   "Central left-turn lane": "Linksabbiegestreifen",
+   "Form": "Form",
+   "Density (blades/m²)": "Dichte (Halme/m²)",
+   "Stalls": "Stellplätze",
+   "Leylandii": "Leylandzypresse",
+   "Flat": "Flach",
+   "Seed": "Startwert",
+   "Season": "Jahreszeit",
+   "Default density (blades/m²)": "Standarddichte (Halme/m²)",
+   "Layout": "Anordnung",
+   "Broad": "Breit",
+   "Paving (setts)": "Pflaster (Steine)",
+   "Lobed": "Gelappt",
+   "Alternating": "Wechselseitig",
+   "Elevation": "Höhe",
+   "Umbrella": "Schirmförmig",
+   "Pittosporum": "Klebsame",
+   "Raised kerb 15 cm": "Hochbord 15 cm",
+   "Mature crown spread": "Kronendurchmesser",
+   "Cork": "Kork",
+   "Clipped hedge": "Formschnitthecke",
+   "Wide-blade species share": "Anteil breitblättriger Arten",
+   "Tree row species": "Art der Baumreihe",
+   "Construction": "Konstruktion",
+   "Variation": "Variation",
+   "Summer": "Sommer",
+   "Channelized islands": "Fahrbahnteiler",
+   "Top Offset": "Versatz oben",
+   "Season mode": "Jahreszeitmodus",
+   "Colour": "Farbe",
+   "Angle (°)": "Winkel (°)",
+   "Bamboo": "Bambus",
+   "Low mound": "Flaches Polster",
+   "Firethorn": "Feuerdorn",
+   "Broad-leaf herb": "Großblättrige Staude",
+   "Autumn": "Herbst",
+   "Species": "Art",
+   "Needle": "Nadel",
+   "Brown": "Braun",
+   "Grass pavers": "Rasengittersteine",
+   "Symmetric": "Symmetrisch",
+   "Sidewalk paving": "Gehwegbelag",
+   "Linear": "Linealisch",
+   "None": "Keine",
+   "Stall length": "Stellplatzlänge",
+   "White": "Weiß",
+   "Scale": "Schuppe",
+   "Parking": "Parken",
+   "Follow terrain": "Folgt dem Gelände",
+   "Cloud": "Wolkenförmig",
+   "Canopy radius": "Kronenradius",
+   "Generation": "Erzeugung",
+   "Stall length along road": "Stellplatzlänge entlang der Straße",
+   "Climbing": "Kletternd",
+   "Finish face: right": "Fertigoberfläche: rechts",
+   "Pedestrian crossings": "Fußgängerüberwege",
+   "Joining road lanes": "Fahrstreifen einmündende Straße",
+   "Holly": "Stechpalme",
+   "Flower colour": "Blütenfarbe",
+   "Lanceolate": "Lanzettlich",
+   "Leaves": "Blätter",
+   "Escallonia": "Escallonie",
+   "Paving": "Belag",
+   "Roundabout": "Kreisverkehr",
+   "Top shape": "Kronenform",
+   "Soil": "Erde",
+   "Constraints": "Abhängigkeiten",
+   "Habit": "Wuchsform",
+   "Fan": "Fächer",
+   "Dome": "Kuppelförmig",
+   "Round": "Rund",
+   "Wildflowers (%)": "Wildblumen (%)",
+   "Columnar": "Säulenförmig",
+   "Tree spacing": "Baumabstand",
+   "Fan palm": "Fächerpalme",
+   "Kind": "Art",
+   "Flowers": "Blüten",
+   "Informal": "Frei wachsend",
+   "Fruit density (%)": "Fruchtdichte (%)",
+   "Leaf size": "Blattgröße",
+   "Bell": "Glocke",
+   "Double": "Gefüllt",
+   "Flower density (%)": "Blütendichte (%)",
+   "Smooth": "Glatt",
+   "Leaflets (compound)": "Fiederblättchen (zusammengesetzt)",
+   "Fruit colour": "Fruchtfarbe",
+   "Oblate": "Abgeflacht",
+   "Marking colour": "Markierungsfarbe",
+   "Ovoid": "Eiförmig rund",
+   "Cup": "Schale",
+   "Default flower density (%)": "Standard-Blütendichte (%)",
+   "Nut": "Nuss",
+   "Fruit ripe (month)": "Fruchtreife (Monat)",
+   "Margin": "Blattrand",
+   "Fruit drop (month)": "Fruchtfall (Monat)",
+   "Umbel": "Dolde",
+   "Spike": "Ähre",
+   "Catkin": "Kätzchen",
+   "Fruit shape": "Fruchtform",
+   "Fruit set (month)": "Fruchtansatz (Monat)",
+   "Sphere": "Kugel",
+   "Flower shape": "Blütenform",
+   "Pear": "Birnenförmig",
+   "Fruit count": "Fruchtanzahl",
+   "Fruit size": "Fruchtgröße",
+   "Leaf colour 2": "Blattfarbe 2",
+   "Ripe colour": "Farbe reif",
+   "Autumn colour 2": "Herbstfarbe 2",
+   "Serrated": "Gesägt",
+   "Flower size": "Blütengröße",
+   "Unripe colour": "Farbe unreif",
+   "Default fruit density (%)": "Standard-Fruchtdichte (%)",
+   "Single": "Einfach",
+   "Drupe": "Steinfrucht"
   },
   "fr": {
    "Vegetation": "Végétation",
@@ -453,7 +2264,222 @@
    "Tree pit shape": "Forme de la fosse",
    "Tree pit size": "Taille de la fosse",
    "Pit recess": "Retrait de la fosse",
-   "Pit finish": "Finition de la fosse"
+   "Pit finish": "Finition de la fosse",
+   "Mulch": "Paillage",
+   "Leaf density": "Densité du feuillage",
+   "Lanes": "Voies",
+   "Thuja": "Thuya",
+   "Stall width": "Largeur de place",
+   "Aisle": "Allée",
+   "Layered": "Étagé",
+   "Wild hedgerow": "Haie champêtre",
+   "Beech": "Hêtre",
+   "Right only": "Droite seulement",
+   "Oleander": "Laurier-rose",
+   "Plane": "Platane",
+   "Myrtle": "Myrte",
+   "Mature height": "Hauteur adulte",
+   "Clump": "Touffe",
+   "Fruit": "Fruits",
+   "Laurel": "Laurier",
+   "Base Offset": "Décalage inférieur",
+   "Fastigiate": "Fastigié",
+   "Grate": "Grille",
+   "Rounded": "Arrondi",
+   "Lamps": "Lampadaires",
+   "Start elevation": "Cote de départ",
+   "Pine": "Pin",
+   "Acceleration / deceleration lanes": "Voies d'accélération / décélération",
+   "Paving (slabs)": "Pavage (dalles)",
+   "Leaf shape": "Forme de feuille",
+   "Stall depth": "Profondeur de place",
+   "Rosette": "Rosette",
+   "Winter": "Hiver",
+   "Rotation": "Rotation",
+   "Flat at level": "Plan à la cote",
+   "Privet": "Troène",
+   "Gravel": "Gravier",
+   "Evergreen": "Persistant",
+   "Compound pinnate": "Composée pennée",
+   "Instance": "Occurrence",
+   "Porphyry setts": "Pavés de porphyre",
+   "Worn / dry patches": "Zones usées / sèches",
+   "Dimensions": "Cotes",
+   "Sloped start → end": "En pente début → fin",
+   "Trunk + rosette": "Tronc et rosette",
+   "Asphalt": "Enrobé",
+   "End elevation": "Cote d'arrivée",
+   "Pinnate palm": "Palmier penné",
+   "Cordate": "Cordée",
+   "Palmate": "Palmée",
+   "Clumping fan palm": "Palmier éventail en touffe",
+   "Flowering from (month)": "Floraison de (mois)",
+   "Kerb": "Bordure",
+   "Grey": "Grise",
+   "Clover / weeds (%)": "Trèfle / adventices (%)",
+   "Bark": "Écorce",
+   "Pinnate frond": "Fronde pennée",
+   "Spring": "Printemps",
+   "Main road lanes": "Voies route principale",
+   "Deciduous": "Caduc",
+   "Decking": "Platelage bois",
+   "Colour tint": "Teinte",
+   "Hawthorn": "Aubépine",
+   "Conical": "Conique",
+   "Green": "Verte",
+   "Species (look)": "Espèce (aspect)",
+   "Box": "Buis",
+   "Photinia": "Photinia",
+   "Finish face: left": "Nu fini : gauche",
+   "Orbicular": "Orbiculaire",
+   "Manual": "Manuel",
+   "Rosemary": "Romarin",
+   "Blade width factor": "Facteur de largeur de brin",
+   "Wind response": "Réponse au vent",
+   "Dry tip / worn colour": "Couleur des pointes sèches / usure",
+   "Light pole": "Mât d'éclairage",
+   "Autumn colour": "Couleur d'automne",
+   "Square": "Carrée",
+   "Height": "Hauteur",
+   "Auto from date": "Auto selon la date",
+   "Upright canes": "Tiges dressées",
+   "Centerline": "Axe",
+   "Palm": "Palmier",
+   "Spreading": "Étalé",
+   "Cherry": "Cerisier",
+   "Leaf colour": "Couleur des feuilles",
+   "Width": "Largeur",
+   "Blade height": "Hauteur de brin",
+   "Planting": "Plantation",
+   "Edging": "Bordurette",
+   "Weeping": "Pleureur",
+   "Yew": "If",
+   "Grass": "Herbe",
+   "Succulent": "Succulente",
+   "Default blade height": "Hauteur de brin par défaut",
+   "Lavender": "Lavande",
+   "Left only": "Gauche seulement",
+   "Concrete": "Béton",
+   "Ovate": "Ovale",
+   "Stone slabs": "Dalles de pierre",
+   "Clipped": "Taillée",
+   "Leaf habit": "Feuillage",
+   "Flowering to (month)": "Floraison à (mois)",
+   "Location Line": "Ligne de justification",
+   "Central left-turn lane": "Voie centrale de tourne-à-gauche",
+   "Form": "Forme",
+   "Density (blades/m²)": "Densité (brins/m²)",
+   "Stalls": "Places",
+   "Leylandii": "Cyprès de Leyland",
+   "Flat": "Plat",
+   "Seed": "Graine",
+   "Season": "Saison",
+   "Default density (blades/m²)": "Densité par défaut (brins/m²)",
+   "Layout": "Configuration",
+   "Broad": "Large",
+   "Paving (setts)": "Pavage (pavés)",
+   "Lobed": "Lobée",
+   "Alternating": "Alternée",
+   "Elevation": "Cote",
+   "Umbrella": "Parasol",
+   "Pittosporum": "Pittospore",
+   "Raised kerb 15 cm": "Bordure haute 15 cm",
+   "Mature crown spread": "Diamètre de couronne adulte",
+   "Cork": "Liège",
+   "Clipped hedge": "Haie taillée",
+   "Wide-blade species share": "Part d'espèces à feuilles larges",
+   "Tree row species": "Espèce de l'alignement",
+   "Construction": "Construction",
+   "Variation": "Variation",
+   "Summer": "Été",
+   "Channelized islands": "Îlots directionnels",
+   "Top Offset": "Décalage supérieur",
+   "Season mode": "Mode saison",
+   "Colour": "Couleur",
+   "Angle (°)": "Angle (°)",
+   "Bamboo": "Bambou",
+   "Low mound": "Coussin bas",
+   "Firethorn": "Buisson ardent",
+   "Broad-leaf herb": "Herbacée à larges feuilles",
+   "Autumn": "Automne",
+   "Species": "Espèce",
+   "Needle": "Aiguille",
+   "Brown": "Brune",
+   "Grass pavers": "Dalles gazon",
+   "Symmetric": "Symétrique",
+   "Sidewalk paving": "Revêtement du trottoir",
+   "Linear": "Linéaire",
+   "None": "Aucune",
+   "Stall length": "Longueur de place",
+   "White": "Blanche",
+   "Scale": "Écaille",
+   "Parking": "Stationnement",
+   "Follow terrain": "Suit le terrain",
+   "Cloud": "En nuage",
+   "Canopy radius": "Rayon de couronne",
+   "Generation": "Génération",
+   "Stall length along road": "Longueur de place le long de la voie",
+   "Climbing": "Grimpant",
+   "Finish face: right": "Nu fini : droite",
+   "Pedestrian crossings": "Passages piétons",
+   "Joining road lanes": "Voies route affluente",
+   "Holly": "Houx",
+   "Flower colour": "Couleur des fleurs",
+   "Lanceolate": "Lancéolée",
+   "Leaves": "Feuilles",
+   "Escallonia": "Escallonia",
+   "Paving": "Revêtement",
+   "Roundabout": "Giratoire",
+   "Top shape": "Forme du sommet",
+   "Soil": "Terre",
+   "Constraints": "Contraintes",
+   "Habit": "Port",
+   "Fan": "Éventail",
+   "Dome": "En dôme",
+   "Round": "Ronde",
+   "Wildflowers (%)": "Fleurs sauvages (%)",
+   "Columnar": "Colonnaire",
+   "Tree spacing": "Espacement des arbres",
+   "Fan palm": "Palmier éventail",
+   "Kind": "Genre",
+   "Flowers": "Fleurs",
+   "Informal": "Libre",
+   "Fruit density (%)": "Densité de fruits (%)",
+   "Leaf size": "Taille de feuille",
+   "Bell": "Cloche",
+   "Double": "Double",
+   "Flower density (%)": "Densité de fleurs (%)",
+   "Smooth": "Lisse",
+   "Leaflets (compound)": "Folioles (composée)",
+   "Fruit colour": "Couleur des fruits",
+   "Oblate": "Aplati",
+   "Marking colour": "Couleur du marquage",
+   "Ovoid": "Ovoïde",
+   "Cup": "Coupe",
+   "Default flower density (%)": "Densité de fleurs par défaut (%)",
+   "Nut": "Noix",
+   "Fruit ripe (month)": "Maturité (mois)",
+   "Margin": "Marge",
+   "Fruit drop (month)": "Chute (mois)",
+   "Umbel": "Ombelle",
+   "Spike": "Épi",
+   "Catkin": "Chaton",
+   "Fruit shape": "Forme du fruit",
+   "Fruit set (month)": "Nouaison (mois)",
+   "Sphere": "Sphère",
+   "Flower shape": "Forme de fleur",
+   "Pear": "Poire",
+   "Fruit count": "Nombre de fruits",
+   "Fruit size": "Taille du fruit",
+   "Leaf colour 2": "Couleur des feuilles 2",
+   "Ripe colour": "Couleur mûr",
+   "Autumn colour 2": "Couleur d'automne 2",
+   "Serrated": "Denté",
+   "Flower size": "Taille de fleur",
+   "Unripe colour": "Couleur non mûr",
+   "Default fruit density (%)": "Densité de fruits par défaut (%)",
+   "Single": "Simple",
+   "Drupe": "Drupe"
   },
   "es": {
    "Vegetation": "Vegetación",
@@ -492,7 +2518,222 @@
    "Tree pit shape": "Forma del alcorque",
    "Tree pit size": "Tamaño del alcorque",
    "Pit recess": "Rebaje del alcorque",
-   "Pit finish": "Acabado del alcorque"
+   "Pit finish": "Acabado del alcorque",
+   "Mulch": "Acolchado",
+   "Leaf density": "Densidad foliar",
+   "Lanes": "Carriles",
+   "Thuja": "Tuya",
+   "Stall width": "Anchura de plaza",
+   "Aisle": "Pasillo",
+   "Layered": "Escalonado",
+   "Wild hedgerow": "Seto silvestre",
+   "Beech": "Haya",
+   "Right only": "Solo derecha",
+   "Oleander": "Adelfa",
+   "Plane": "Plátano",
+   "Myrtle": "Mirto",
+   "Mature height": "Altura adulta",
+   "Clump": "Mata",
+   "Fruit": "Frutos",
+   "Laurel": "Laurel",
+   "Base Offset": "Desfase de base",
+   "Fastigiate": "Fastigiado",
+   "Grate": "Rejilla",
+   "Rounded": "Redondeado",
+   "Lamps": "Farolas",
+   "Start elevation": "Cota inicial",
+   "Pine": "Pino",
+   "Acceleration / deceleration lanes": "Carriles de aceleración / deceleración",
+   "Paving (slabs)": "Pavimento (losas)",
+   "Leaf shape": "Forma de hoja",
+   "Stall depth": "Profundidad de plaza",
+   "Rosette": "Roseta",
+   "Winter": "Invierno",
+   "Rotation": "Rotación",
+   "Flat at level": "Plano a cota",
+   "Privet": "Aligustre",
+   "Gravel": "Grava",
+   "Evergreen": "Perenne",
+   "Compound pinnate": "Compuesta pinnada",
+   "Instance": "Ejemplar",
+   "Porphyry setts": "Adoquines de pórfido",
+   "Worn / dry patches": "Zonas desgastadas / secas",
+   "Dimensions": "Cotas",
+   "Sloped start → end": "En pendiente inicio → fin",
+   "Trunk + rosette": "Tronco y roseta",
+   "Asphalt": "Asfalto",
+   "End elevation": "Cota final",
+   "Pinnate palm": "Palmera pinnada",
+   "Cordate": "Acorazonada",
+   "Palmate": "Palmeada",
+   "Clumping fan palm": "Palmera de abanico en mata",
+   "Flowering from (month)": "Floración desde (mes)",
+   "Kerb": "Bordillo",
+   "Grey": "Gris",
+   "Clover / weeds (%)": "Trébol / malas hierbas (%)",
+   "Bark": "Corteza",
+   "Pinnate frond": "Fronda pinnada",
+   "Spring": "Primavera",
+   "Main road lanes": "Carriles vía principal",
+   "Deciduous": "Caducifolio",
+   "Decking": "Tarima de madera",
+   "Colour tint": "Tono",
+   "Hawthorn": "Espino albar",
+   "Conical": "Cónico",
+   "Green": "Verde",
+   "Species (look)": "Especie (aspecto)",
+   "Box": "Boj",
+   "Photinia": "Fotinia",
+   "Finish face: left": "Cara de acabado: izquierda",
+   "Orbicular": "Orbicular",
+   "Manual": "Manual",
+   "Rosemary": "Romero",
+   "Blade width factor": "Factor de anchura de brizna",
+   "Wind response": "Respuesta al viento",
+   "Dry tip / worn colour": "Color de puntas secas / desgaste",
+   "Light pole": "Báculo de alumbrado",
+   "Autumn colour": "Color otoñal",
+   "Square": "Cuadrada",
+   "Height": "Altura",
+   "Auto from date": "Automática por fecha",
+   "Upright canes": "Tallos erectos",
+   "Centerline": "Eje",
+   "Palm": "Palmera",
+   "Spreading": "Extendido",
+   "Cherry": "Cerezo",
+   "Leaf colour": "Color de hojas",
+   "Width": "Anchura",
+   "Blade height": "Altura de brizna",
+   "Planting": "Plantación",
+   "Edging": "Bordillo bajo",
+   "Weeping": "Llorón",
+   "Yew": "Tejo",
+   "Grass": "Césped",
+   "Succulent": "Suculenta",
+   "Default blade height": "Altura de brizna predeterminada",
+   "Lavender": "Lavanda",
+   "Left only": "Solo izquierda",
+   "Concrete": "Hormigón",
+   "Ovate": "Ovada",
+   "Stone slabs": "Losas de piedra",
+   "Clipped": "Podado",
+   "Leaf habit": "Follaje",
+   "Flowering to (month)": "Floración hasta (mes)",
+   "Location Line": "Línea de ubicación",
+   "Central left-turn lane": "Carril central de giro a la izquierda",
+   "Form": "Forma",
+   "Density (blades/m²)": "Densidad (briznas/m²)",
+   "Stalls": "Plazas",
+   "Leylandii": "Ciprés de Leyland",
+   "Flat": "Plana",
+   "Seed": "Semilla",
+   "Season": "Estación",
+   "Default density (blades/m²)": "Densidad predeterminada (briznas/m²)",
+   "Layout": "Configuración",
+   "Broad": "Ancha",
+   "Paving (setts)": "Pavimento (adoquines)",
+   "Lobed": "Lobulada",
+   "Alternating": "Alterna",
+   "Elevation": "Cota",
+   "Umbrella": "Paraguas",
+   "Pittosporum": "Pitosporo",
+   "Raised kerb 15 cm": "Bordillo elevado 15 cm",
+   "Mature crown spread": "Diámetro de copa adulta",
+   "Cork": "Corcho",
+   "Clipped hedge": "Seto podado",
+   "Wide-blade species share": "Proporción de especies de hoja ancha",
+   "Tree row species": "Especie de la hilera",
+   "Construction": "Construcción",
+   "Variation": "Variación",
+   "Summer": "Verano",
+   "Channelized islands": "Isletas canalizadoras",
+   "Top Offset": "Desfase superior",
+   "Season mode": "Modo de estación",
+   "Colour": "Color",
+   "Angle (°)": "Ángulo (°)",
+   "Bamboo": "Bambú",
+   "Low mound": "Cojín bajo",
+   "Firethorn": "Espino de fuego",
+   "Broad-leaf herb": "Herbácea de hoja ancha",
+   "Autumn": "Otoño",
+   "Species": "Especie",
+   "Needle": "Acicular",
+   "Brown": "Marrón",
+   "Grass pavers": "Adoquín césped",
+   "Symmetric": "Simétrica",
+   "Sidewalk paving": "Pavimento de la acera",
+   "Linear": "Linear",
+   "None": "Ninguno",
+   "Stall length": "Longitud de plaza",
+   "White": "Blanca",
+   "Scale": "Escamosa",
+   "Parking": "Aparcamiento",
+   "Follow terrain": "Sigue el terreno",
+   "Cloud": "En nube",
+   "Canopy radius": "Radio de copa",
+   "Generation": "Generación",
+   "Stall length along road": "Longitud de plaza a lo largo de la vía",
+   "Climbing": "Trepadora",
+   "Finish face: right": "Cara de acabado: derecha",
+   "Pedestrian crossings": "Pasos de peatones",
+   "Joining road lanes": "Carriles vía confluente",
+   "Holly": "Acebo",
+   "Flower colour": "Color de flores",
+   "Lanceolate": "Lanceolada",
+   "Leaves": "Hojas",
+   "Escallonia": "Escalonia",
+   "Paving": "Pavimento",
+   "Roundabout": "Glorieta",
+   "Top shape": "Forma superior",
+   "Soil": "Tierra",
+   "Constraints": "Restricciones",
+   "Habit": "Porte",
+   "Fan": "Abanico",
+   "Dome": "En cúpula",
+   "Round": "Redonda",
+   "Wildflowers (%)": "Flores silvestres (%)",
+   "Columnar": "Columnar",
+   "Tree spacing": "Separación de árboles",
+   "Fan palm": "Palmera de abanico",
+   "Kind": "Clase",
+   "Flowers": "Flores",
+   "Informal": "Libre",
+   "Fruit density (%)": "Densidad de frutos (%)",
+   "Leaf size": "Tamaño de hoja",
+   "Bell": "Campana",
+   "Double": "Doble",
+   "Flower density (%)": "Densidad de flores (%)",
+   "Smooth": "Liso",
+   "Leaflets (compound)": "Folíolos (compuesta)",
+   "Fruit colour": "Color de frutos",
+   "Oblate": "Achatado",
+   "Marking colour": "Color de señalización",
+   "Ovoid": "Ovoide",
+   "Cup": "Copa",
+   "Default flower density (%)": "Densidad de flores predeterminada (%)",
+   "Nut": "Nuez",
+   "Fruit ripe (month)": "Maduración (mes)",
+   "Margin": "Margen",
+   "Fruit drop (month)": "Caída (mes)",
+   "Umbel": "Umbela",
+   "Spike": "Espiga",
+   "Catkin": "Amento",
+   "Fruit shape": "Forma del fruto",
+   "Fruit set (month)": "Cuajado (mes)",
+   "Sphere": "Esfera",
+   "Flower shape": "Forma de flor",
+   "Pear": "Pera",
+   "Fruit count": "Número de frutos",
+   "Fruit size": "Tamaño del fruto",
+   "Leaf colour 2": "Color de hojas 2",
+   "Ripe colour": "Color maduro",
+   "Autumn colour 2": "Color otoñal 2",
+   "Serrated": "Aserrado",
+   "Flower size": "Tamaño de flor",
+   "Unripe colour": "Color inmaduro",
+   "Default fruit density (%)": "Densidad de frutos predeterminada (%)",
+   "Single": "Simple",
+   "Drupe": "Drupa"
   },
   "ar": {
    "Vegetation": "الغطاء النباتي",
@@ -531,7 +2772,222 @@
    "Tree pit shape": "شكل حوض الشجرة",
    "Tree pit size": "حجم حوض الشجرة",
    "Pit recess": "انخفاض الحوض",
-   "Pit finish": "تشطيب الحوض"
+   "Pit finish": "تشطيب الحوض",
+   "Mulch": "نشارة",
+   "Leaf density": "كثافة الأوراق",
+   "Lanes": "المسارات",
+   "Thuja": "الثويا",
+   "Stall width": "عرض الموقف",
+   "Aisle": "الممر",
+   "Layered": "طبقي",
+   "Wild hedgerow": "سياج بري",
+   "Beech": "الزان",
+   "Right only": "اليمين فقط",
+   "Oleander": "الدفلى",
+   "Plane": "دلب",
+   "Myrtle": "الآس",
+   "Mature height": "الارتفاع عند النضج",
+   "Clump": "كتلة",
+   "Fruit": "الثمار",
+   "Laurel": "غار",
+   "Base Offset": "إزاحة القاعدة",
+   "Fastigiate": "منتصب ضيق",
+   "Grate": "شبكة",
+   "Rounded": "مستدير",
+   "Lamps": "المصابيح",
+   "Start elevation": "منسوب البداية",
+   "Pine": "صنوبري",
+   "Acceleration / deceleration lanes": "مسارات التسارع / التباطؤ",
+   "Paving (slabs)": "رصف (ألواح)",
+   "Leaf shape": "شكل الورقة",
+   "Stall depth": "عمق الموقف",
+   "Rosette": "وردية",
+   "Winter": "الشتاء",
+   "Rotation": "الدوران",
+   "Flat at level": "مستوٍ عند المنسوب",
+   "Privet": "الحناء البري",
+   "Gravel": "حصى",
+   "Evergreen": "دائم الخضرة",
+   "Compound pinnate": "مركبة ريشية",
+   "Instance": "المثيل",
+   "Porphyry setts": "مكعبات البورفير",
+   "Worn / dry patches": "بقع متآكلة / جافة",
+   "Dimensions": "الأبعاد",
+   "Sloped start → end": "منحدر من البداية ← النهاية",
+   "Trunk + rosette": "جذع ووردية",
+   "Asphalt": "الأسفلت",
+   "End elevation": "منسوب النهاية",
+   "Pinnate palm": "نخلة ريشية",
+   "Cordate": "قلبية",
+   "Palmate": "كفّية",
+   "Clumping fan palm": "نخلة مروحية متكتلة",
+   "Flowering from (month)": "الإزهار من (شهر)",
+   "Kerb": "الرصيف الحجري",
+   "Grey": "رمادي",
+   "Clover / weeds (%)": "برسيم / أعشاب ضارة (%)",
+   "Bark": "اللحاء",
+   "Pinnate frond": "سعفة ريشية",
+   "Spring": "الربيع",
+   "Main road lanes": "مسارات الطريق الرئيسي",
+   "Deciduous": "متساقط الأوراق",
+   "Decking": "أرضية خشبية",
+   "Colour tint": "درجة اللون",
+   "Hawthorn": "الزعرور",
+   "Conical": "مخروطي",
+   "Green": "أخضر",
+   "Species (look)": "النوع (المظهر)",
+   "Box": "البقس",
+   "Photinia": "الفوتينيا",
+   "Finish face: left": "وجه التشطيب: يسار",
+   "Orbicular": "دائرية",
+   "Manual": "يدوي",
+   "Rosemary": "إكليل الجبل",
+   "Blade width factor": "معامل عرض النصل",
+   "Wind response": "الاستجابة للرياح",
+   "Dry tip / worn colour": "لون الأطراف الجافة / التآكل",
+   "Light pole": "عمود الإنارة",
+   "Autumn colour": "لون الخريف",
+   "Square": "مربع",
+   "Height": "الارتفاع",
+   "Auto from date": "تلقائي من التاريخ",
+   "Upright canes": "سيقان قائمة",
+   "Centerline": "خط المحور",
+   "Palm": "نخيل",
+   "Spreading": "منتشر",
+   "Cherry": "كرزي",
+   "Leaf colour": "لون الأوراق",
+   "Width": "العرض",
+   "Blade height": "ارتفاع النصل",
+   "Planting": "الزراعة",
+   "Edging": "حافة",
+   "Weeping": "متدلٍّ",
+   "Yew": "الطقسوس",
+   "Grass": "العشب",
+   "Succulent": "عصارية",
+   "Default blade height": "ارتفاع النصل الافتراضي",
+   "Lavender": "الخزامى",
+   "Left only": "اليسار فقط",
+   "Concrete": "الخرسانة",
+   "Ovate": "بيضوية",
+   "Stone slabs": "ألواح حجرية",
+   "Clipped": "مشذّب",
+   "Leaf habit": "نوع الأوراق",
+   "Flowering to (month)": "الإزهار حتى (شهر)",
+   "Location Line": "خط الموقع",
+   "Central left-turn lane": "مسار انعطاف يسار مركزي",
+   "Form": "الشكل",
+   "Density (blades/m²)": "الكثافة (نصل/م²)",
+   "Stalls": "المواقف",
+   "Leylandii": "سرو ليلاند",
+   "Flat": "مسطحة",
+   "Seed": "البذرة",
+   "Season": "الموسم",
+   "Default density (blades/m²)": "الكثافة الافتراضية (نصل/م²)",
+   "Layout": "التخطيط",
+   "Broad": "عريضة",
+   "Paving (setts)": "رصف (مكعبات)",
+   "Lobed": "مفصّصة",
+   "Alternating": "متناوب",
+   "Elevation": "المنسوب",
+   "Umbrella": "مظلي",
+   "Pittosporum": "البيتوسبورم",
+   "Raised kerb 15 cm": "رصيف مرتفع 15 سم",
+   "Mature crown spread": "قطر التاج عند النضج",
+   "Cork": "فلّين",
+   "Clipped hedge": "سياج مشذّب",
+   "Wide-blade species share": "نسبة الأنواع عريضة الأوراق",
+   "Tree row species": "نوع صف الأشجار",
+   "Construction": "الإنشاء",
+   "Variation": "التباين",
+   "Summer": "الصيف",
+   "Channelized islands": "جزر توجيهية",
+   "Top Offset": "الإزاحة العلوية",
+   "Season mode": "وضع الموسم",
+   "Colour": "اللون",
+   "Angle (°)": "الزاوية (°)",
+   "Bamboo": "الخيزران",
+   "Low mound": "كومة منخفضة",
+   "Firethorn": "الشوك الناري",
+   "Broad-leaf herb": "عشبة عريضة الأوراق",
+   "Autumn": "الخريف",
+   "Species": "النوع النباتي",
+   "Needle": "إبرية",
+   "Brown": "بني",
+   "Grass pavers": "بلاط عشبي",
+   "Symmetric": "متماثل",
+   "Sidewalk paving": "رصف الرصيف",
+   "Linear": "خطية",
+   "None": "لا شيء",
+   "Stall length": "طول الموقف",
+   "White": "أبيض",
+   "Scale": "حرشفية",
+   "Parking": "المواقف",
+   "Follow terrain": "يتبع التضاريس",
+   "Cloud": "سحابية",
+   "Canopy radius": "نصف قطر التاج",
+   "Generation": "التوليد",
+   "Stall length along road": "طول الموقف على طول الطريق",
+   "Climbing": "متسلّق",
+   "Finish face: right": "وجه التشطيب: يمين",
+   "Pedestrian crossings": "معابر المشاة",
+   "Joining road lanes": "مسارات الطريق الفرعي",
+   "Holly": "البهشية",
+   "Flower colour": "لون الأزهار",
+   "Lanceolate": "رمحية",
+   "Leaves": "الأوراق",
+   "Escallonia": "الإسكالونيا",
+   "Paving": "الرصف",
+   "Roundabout": "دوّار",
+   "Top shape": "شكل القمة",
+   "Soil": "تربة",
+   "Constraints": "القيود",
+   "Habit": "نمط النمو",
+   "Fan": "مروحية",
+   "Dome": "قبّي",
+   "Round": "دائري",
+   "Wildflowers (%)": "أزهار برية (%)",
+   "Columnar": "عمودي",
+   "Tree spacing": "تباعد الأشجار",
+   "Fan palm": "نخلة مروحية",
+   "Kind": "النوع",
+   "Flowers": "الأزهار",
+   "Informal": "حرّة",
+   "Fruit density (%)": "كثافة الثمار (%)",
+   "Leaf size": "حجم الورقة",
+   "Bell": "جرسية",
+   "Double": "مزدوجة",
+   "Flower density (%)": "كثافة الأزهار (%)",
+   "Smooth": "أملس",
+   "Leaflets (compound)": "وريقات (مركبة)",
+   "Fruit colour": "لون الثمار",
+   "Oblate": "مفلطحة",
+   "Marking colour": "لون العلامات",
+   "Ovoid": "بيضاوية",
+   "Cup": "كأسية",
+   "Default flower density (%)": "كثافة الأزهار الافتراضية (%)",
+   "Nut": "جوزة",
+   "Fruit ripe (month)": "النضج (شهر)",
+   "Margin": "الحافة",
+   "Fruit drop (month)": "التساقط (شهر)",
+   "Umbel": "خيمية",
+   "Spike": "سنبلة",
+   "Catkin": "نورة هرية",
+   "Fruit shape": "شكل الثمرة",
+   "Fruit set (month)": "العقد (شهر)",
+   "Sphere": "كروية",
+   "Flower shape": "شكل الزهرة",
+   "Pear": "كمثرية",
+   "Fruit count": "عدد الثمار",
+   "Fruit size": "حجم الثمرة",
+   "Leaf colour 2": "لون الأوراق 2",
+   "Ripe colour": "لون ناضج",
+   "Autumn colour 2": "لون الخريف 2",
+   "Serrated": "مسنّن",
+   "Flower size": "حجم الزهرة",
+   "Unripe colour": "لون غير ناضج",
+   "Default fruit density (%)": "كثافة الثمار الافتراضية (%)",
+   "Single": "مفردة",
+   "Drupe": "حسلة"
   },
   "pl": {
    "Vegetation": "Roślinność",
@@ -570,7 +3026,222 @@
    "Tree pit shape": "Kształt misy drzewa",
    "Tree pit size": "Rozmiar misy drzewa",
    "Pit recess": "Obniżenie misy",
-   "Pit finish": "Wykończenie misy"
+   "Pit finish": "Wykończenie misy",
+   "Mulch": "Ściółka",
+   "Leaf density": "Gęstość ulistnienia",
+   "Lanes": "Pasy ruchu",
+   "Thuja": "Żywotnik",
+   "Stall width": "Szerokość stanowiska",
+   "Aisle": "Aleja",
+   "Layered": "Piętrowy",
+   "Wild hedgerow": "Żywopłot naturalny",
+   "Beech": "Buk",
+   "Right only": "Tylko prawa",
+   "Oleander": "Oleander",
+   "Plane": "Platanowa",
+   "Myrtle": "Mirt",
+   "Mature height": "Wysokość dojrzała",
+   "Clump": "Kępa",
+   "Fruit": "Owoce",
+   "Laurel": "Laur",
+   "Base Offset": "Odsunięcie podstawy",
+   "Fastigiate": "Strzelisty",
+   "Grate": "Krata",
+   "Rounded": "Zaokrąglony",
+   "Lamps": "Latarnie",
+   "Start elevation": "Rzędna początkowa",
+   "Pine": "Sosnowa",
+   "Acceleration / deceleration lanes": "Pasy rozbiegowe / włączeniowe",
+   "Paving (slabs)": "Nawierzchnia (płyty)",
+   "Leaf shape": "Kształt liścia",
+   "Stall depth": "Głębokość stanowiska",
+   "Rosette": "Rozeta",
+   "Winter": "Zima",
+   "Rotation": "Obrót",
+   "Flat at level": "Płasko na rzędnej",
+   "Privet": "Ligustr",
+   "Gravel": "Żwir",
+   "Evergreen": "Zimozielony",
+   "Compound pinnate": "Złożony pierzasty",
+   "Instance": "Wystąpienie",
+   "Porphyry setts": "Kostka porfirowa",
+   "Worn / dry patches": "Wydeptane / suche placki",
+   "Dimensions": "Wymiary",
+   "Sloped start → end": "Spadek początek → koniec",
+   "Trunk + rosette": "Pień z rozetą",
+   "Asphalt": "Asfalt",
+   "End elevation": "Rzędna końcowa",
+   "Pinnate palm": "Palma pierzasta",
+   "Cordate": "Sercowaty",
+   "Palmate": "Dłoniasty",
+   "Clumping fan palm": "Palma kępiasta",
+   "Flowering from (month)": "Kwitnienie od (miesiąc)",
+   "Kerb": "Krawężnik",
+   "Grey": "Szara",
+   "Clover / weeds (%)": "Koniczyna / chwasty (%)",
+   "Bark": "Kora",
+   "Pinnate frond": "Liść pierzasty palmy",
+   "Spring": "Wiosna",
+   "Main road lanes": "Pasy drogi głównej",
+   "Deciduous": "Liściasty sezonowo",
+   "Decking": "Deski tarasowe",
+   "Colour tint": "Odcień",
+   "Hawthorn": "Głóg",
+   "Conical": "Stożkowy",
+   "Green": "Zielona",
+   "Species (look)": "Gatunek (wygląd)",
+   "Box": "Bukszpan",
+   "Photinia": "Głogownik",
+   "Finish face: left": "Lico wykończenia: lewe",
+   "Orbicular": "Okrągły",
+   "Manual": "Ręcznie",
+   "Rosemary": "Rozmaryn",
+   "Blade width factor": "Współczynnik szerokości źdźbła",
+   "Wind response": "Reakcja na wiatr",
+   "Dry tip / worn colour": "Kolor suchych końcówek / zużycia",
+   "Light pole": "Słup oświetleniowy",
+   "Autumn colour": "Kolor jesienny",
+   "Square": "Kwadratowa",
+   "Height": "Wysokość",
+   "Auto from date": "Automatycznie z daty",
+   "Upright canes": "Pędy wzniesione",
+   "Centerline": "Oś",
+   "Palm": "Palmowa",
+   "Spreading": "Rozłożysty",
+   "Cherry": "Wiśniowa",
+   "Leaf colour": "Kolor liści",
+   "Width": "Szerokość",
+   "Blade height": "Wysokość źdźbła",
+   "Planting": "Nasadzenia",
+   "Edging": "Obrzeże",
+   "Weeping": "Płaczący",
+   "Yew": "Cis",
+   "Grass": "Trawa",
+   "Succulent": "Sukulent",
+   "Default blade height": "Domyślna wysokość źdźbła",
+   "Lavender": "Lawenda",
+   "Left only": "Tylko lewa",
+   "Concrete": "Beton",
+   "Ovate": "Jajowaty",
+   "Stone slabs": "Płyty kamienne",
+   "Clipped": "Przycinany",
+   "Leaf habit": "Ulistnienie",
+   "Flowering to (month)": "Kwitnienie do (miesiąc)",
+   "Location Line": "Linia lokalizacji",
+   "Central left-turn lane": "Środkowy pas do skrętu w lewo",
+   "Form": "Forma",
+   "Density (blades/m²)": "Gęstość (źdźbła/m²)",
+   "Stalls": "Miejsca",
+   "Leylandii": "Cyprysik Leylanda",
+   "Flat": "Płaski",
+   "Seed": "Ziarno",
+   "Season": "Pora roku",
+   "Default density (blades/m²)": "Domyślna gęstość (źdźbła/m²)",
+   "Layout": "Układ",
+   "Broad": "Szeroki",
+   "Paving (setts)": "Nawierzchnia (kostka)",
+   "Lobed": "Klapowany",
+   "Alternating": "Naprzemiennie",
+   "Elevation": "Rzędna",
+   "Umbrella": "Parasolowy",
+   "Pittosporum": "Pittosporum",
+   "Raised kerb 15 cm": "Krawężnik wyniesiony 15 cm",
+   "Mature crown spread": "Średnica korony",
+   "Cork": "Korkowa",
+   "Clipped hedge": "Żywopłot formowany",
+   "Wide-blade species share": "Udział gatunków szerokolistnych",
+   "Tree row species": "Gatunek szpaleru",
+   "Construction": "Konstrukcja",
+   "Variation": "Zmienność",
+   "Summer": "Lato",
+   "Channelized islands": "Wyspy kanalizujące",
+   "Top Offset": "Odsunięcie górne",
+   "Season mode": "Tryb pory roku",
+   "Colour": "Kolor",
+   "Angle (°)": "Kąt (°)",
+   "Bamboo": "Bambus",
+   "Low mound": "Niska poducha",
+   "Firethorn": "Ognik",
+   "Broad-leaf herb": "Bylina szerokolistna",
+   "Autumn": "Jesień",
+   "Species": "Gatunek",
+   "Needle": "Igła",
+   "Brown": "Brązowa",
+   "Grass pavers": "Kratka trawnikowa",
+   "Symmetric": "Symetrycznie",
+   "Sidewalk paving": "Nawierzchnia chodnika",
+   "Linear": "Równowąski",
+   "None": "Brak",
+   "Stall length": "Długość stanowiska",
+   "White": "Biała",
+   "Scale": "Łuska",
+   "Parking": "Parking",
+   "Follow terrain": "Zgodnie z terenem",
+   "Cloud": "Chmurkowy",
+   "Canopy radius": "Promień korony",
+   "Generation": "Generowanie",
+   "Stall length along road": "Długość stanowiska wzdłuż drogi",
+   "Climbing": "Pnący",
+   "Finish face: right": "Lico wykończenia: prawe",
+   "Pedestrian crossings": "Przejścia dla pieszych",
+   "Joining road lanes": "Pasy drogi podporządkowanej",
+   "Holly": "Ostrokrzew",
+   "Flower colour": "Kolor kwiatów",
+   "Lanceolate": "Lancetowaty",
+   "Leaves": "Liście",
+   "Escallonia": "Eskalonia",
+   "Paving": "Nawierzchnia",
+   "Roundabout": "Rondo",
+   "Top shape": "Kształt wierzchołka",
+   "Soil": "Ziemia",
+   "Constraints": "Wiązania",
+   "Habit": "Pokrój",
+   "Fan": "Wachlarzowaty",
+   "Dome": "Kopulasty",
+   "Round": "Okrągła",
+   "Wildflowers (%)": "Kwiaty polne (%)",
+   "Columnar": "Kolumnowy",
+   "Tree spacing": "Rozstaw drzew",
+   "Fan palm": "Palma wachlarzowata",
+   "Kind": "Rodzaj",
+   "Flowers": "Kwiaty",
+   "Informal": "Swobodny",
+   "Fruit density (%)": "Gęstość owoców (%)",
+   "Leaf size": "Wielkość liścia",
+   "Bell": "Dzwonek",
+   "Double": "Pełny",
+   "Flower density (%)": "Gęstość kwiatów (%)",
+   "Smooth": "Gładki",
+   "Leaflets (compound)": "Listki (złożony)",
+   "Fruit colour": "Kolor owoców",
+   "Oblate": "Spłaszczony",
+   "Marking colour": "Kolor oznakowania",
+   "Ovoid": "Jajowaty owoc",
+   "Cup": "Kielich",
+   "Default flower density (%)": "Domyślna gęstość kwiatów (%)",
+   "Nut": "Orzech",
+   "Fruit ripe (month)": "Dojrzewanie (miesiąc)",
+   "Margin": "Brzeg",
+   "Fruit drop (month)": "Opadanie (miesiąc)",
+   "Umbel": "Baldach",
+   "Spike": "Kłos",
+   "Catkin": "Kotka",
+   "Fruit shape": "Kształt owocu",
+   "Fruit set (month)": "Zawiązanie owoców (miesiąc)",
+   "Sphere": "Kula",
+   "Flower shape": "Kształt kwiatu",
+   "Pear": "Gruszkowaty",
+   "Fruit count": "Liczba owoców",
+   "Fruit size": "Wielkość owocu",
+   "Leaf colour 2": "Kolor liści 2",
+   "Ripe colour": "Kolor dojrzały",
+   "Autumn colour 2": "Kolor jesienny 2",
+   "Serrated": "Piłkowany",
+   "Flower size": "Wielkość kwiatu",
+   "Unripe colour": "Kolor niedojrzały",
+   "Default fruit density (%)": "Domyślna gęstość owoców (%)",
+   "Single": "Pojedynczy",
+   "Drupe": "Pestkowiec"
   },
   "pt-BR": {
    "Vegetation": "Vegetação",
@@ -609,7 +3280,222 @@
    "Tree pit shape": "Forma do canteiro",
    "Tree pit size": "Tamanho do canteiro",
    "Pit recess": "Rebaixo do canteiro",
-   "Pit finish": "Acabamento do canteiro"
+   "Pit finish": "Acabamento do canteiro",
+   "Mulch": "Cobertura morta",
+   "Leaf density": "Densidade foliar",
+   "Lanes": "Faixas",
+   "Thuja": "Tuia",
+   "Stall width": "Largura da vaga",
+   "Aisle": "Corredor",
+   "Layered": "Em camadas",
+   "Wild hedgerow": "Cerca silvestre",
+   "Beech": "Faia",
+   "Right only": "Somente direita",
+   "Oleander": "Espirradeira",
+   "Plane": "Plátano",
+   "Myrtle": "Murta",
+   "Mature height": "Altura adulta",
+   "Clump": "Touceira",
+   "Fruit": "Frutos",
+   "Laurel": "Louro",
+   "Base Offset": "Deslocamento da base",
+   "Fastigiate": "Fastigiado",
+   "Grate": "Grelha",
+   "Rounded": "Arredondado",
+   "Lamps": "Postes de luz",
+   "Start elevation": "Cota inicial",
+   "Pine": "Pinheiro",
+   "Acceleration / deceleration lanes": "Faixas de aceleração / desaceleração",
+   "Paving (slabs)": "Pavimentação (lajes)",
+   "Leaf shape": "Formato da folha",
+   "Stall depth": "Profundidade da vaga",
+   "Rosette": "Roseta",
+   "Winter": "Inverno",
+   "Rotation": "Rotação",
+   "Flat at level": "Plano na cota",
+   "Privet": "Alfeneiro",
+   "Gravel": "Cascalho",
+   "Evergreen": "Perene",
+   "Compound pinnate": "Composta pinada",
+   "Instance": "Instância",
+   "Porphyry setts": "Paralelepípedos de pórfiro",
+   "Worn / dry patches": "Áreas gastas / secas",
+   "Dimensions": "Dimensões",
+   "Sloped start → end": "Inclinado início → fim",
+   "Trunk + rosette": "Tronco e roseta",
+   "Asphalt": "Asfalto",
+   "End elevation": "Cota final",
+   "Pinnate palm": "Palmeira pinada",
+   "Cordate": "Cordiforme",
+   "Palmate": "Palmada",
+   "Clumping fan palm": "Palmeira-leque touceira",
+   "Flowering from (month)": "Floração de (mês)",
+   "Kerb": "Meio-fio",
+   "Grey": "Cinza",
+   "Clover / weeds (%)": "Trevo / ervas daninhas (%)",
+   "Bark": "Casca",
+   "Pinnate frond": "Fronde pinada",
+   "Spring": "Primavera",
+   "Main road lanes": "Faixas da via principal",
+   "Deciduous": "Caducifólia",
+   "Decking": "Deck de madeira",
+   "Colour tint": "Tonalidade",
+   "Hawthorn": "Espinheiro-alvar",
+   "Conical": "Cônico",
+   "Green": "Verde",
+   "Species (look)": "Espécie (aparência)",
+   "Box": "Buxo",
+   "Photinia": "Fotínia",
+   "Finish face: left": "Face de acabamento: esquerda",
+   "Orbicular": "Orbicular",
+   "Manual": "Manual",
+   "Rosemary": "Alecrim",
+   "Blade width factor": "Fator de largura da folha",
+   "Wind response": "Resposta ao vento",
+   "Dry tip / worn colour": "Cor das pontas secas / desgaste",
+   "Light pole": "Poste de iluminação",
+   "Autumn colour": "Cor de outono",
+   "Square": "Quadrada",
+   "Height": "Altura",
+   "Auto from date": "Automática pela data",
+   "Upright canes": "Hastes eretas",
+   "Centerline": "Eixo",
+   "Palm": "Palmeira",
+   "Spreading": "Espalhado",
+   "Cherry": "Cerejeira",
+   "Leaf colour": "Cor das folhas",
+   "Width": "Largura",
+   "Blade height": "Altura da folha",
+   "Planting": "Plantio",
+   "Edging": "Bordadura",
+   "Weeping": "Pendente",
+   "Yew": "Teixo",
+   "Grass": "Grama",
+   "Succulent": "Suculenta",
+   "Default blade height": "Altura padrão da folha",
+   "Lavender": "Lavanda",
+   "Left only": "Somente esquerda",
+   "Concrete": "Concreto",
+   "Ovate": "Ovada",
+   "Stone slabs": "Lajes de pedra",
+   "Clipped": "Podada",
+   "Leaf habit": "Folhagem",
+   "Flowering to (month)": "Floração até (mês)",
+   "Location Line": "Linha de localização",
+   "Central left-turn lane": "Faixa central de conversão à esquerda",
+   "Form": "Forma",
+   "Density (blades/m²)": "Densidade (folhas/m²)",
+   "Stalls": "Vagas",
+   "Leylandii": "Cipreste-de-leyland",
+   "Flat": "Plana",
+   "Seed": "Semente",
+   "Season": "Estação",
+   "Default density (blades/m²)": "Densidade padrão (folhas/m²)",
+   "Layout": "Configuração",
+   "Broad": "Larga",
+   "Paving (setts)": "Pavimentação (paralelepípedos)",
+   "Lobed": "Lobada",
+   "Alternating": "Alternada",
+   "Elevation": "Cota",
+   "Umbrella": "Guarda-chuva",
+   "Pittosporum": "Pitósporo",
+   "Raised kerb 15 cm": "Meio-fio elevado 15 cm",
+   "Mature crown spread": "Diâmetro da copa adulta",
+   "Cork": "Cortiça",
+   "Clipped hedge": "Cerca podada",
+   "Wide-blade species share": "Proporção de espécies de folha larga",
+   "Tree row species": "Espécie da fileira",
+   "Construction": "Construção",
+   "Variation": "Variação",
+   "Summer": "Verão",
+   "Channelized islands": "Ilhas canalizadoras",
+   "Top Offset": "Deslocamento superior",
+   "Season mode": "Modo da estação",
+   "Colour": "Cor",
+   "Angle (°)": "Ângulo (°)",
+   "Bamboo": "Bambu",
+   "Low mound": "Almofada baixa",
+   "Firethorn": "Piracanta",
+   "Broad-leaf herb": "Herbácea de folha larga",
+   "Autumn": "Outono",
+   "Species": "Espécie",
+   "Needle": "Acicular",
+   "Brown": "Marrom",
+   "Grass pavers": "Piso grama",
+   "Symmetric": "Simétrica",
+   "Sidewalk paving": "Pavimentação da calçada",
+   "Linear": "Linear",
+   "None": "Nenhum",
+   "Stall length": "Comprimento da vaga",
+   "White": "Branca",
+   "Scale": "Escamiforme",
+   "Parking": "Estacionamento",
+   "Follow terrain": "Segue o terreno",
+   "Cloud": "Em nuvem",
+   "Canopy radius": "Raio da copa",
+   "Generation": "Geração",
+   "Stall length along road": "Comprimento da vaga ao longo da via",
+   "Climbing": "Trepadeira",
+   "Finish face: right": "Face de acabamento: direita",
+   "Pedestrian crossings": "Faixas de pedestres",
+   "Joining road lanes": "Faixas da via confluente",
+   "Holly": "Azevinho",
+   "Flower colour": "Cor das flores",
+   "Lanceolate": "Lanceolada",
+   "Leaves": "Folhas",
+   "Escallonia": "Escalônia",
+   "Paving": "Pavimentação",
+   "Roundabout": "Rotatória",
+   "Top shape": "Forma do topo",
+   "Soil": "Terra",
+   "Constraints": "Restrições",
+   "Habit": "Porte",
+   "Fan": "Leque",
+   "Dome": "Em cúpula",
+   "Round": "Redonda",
+   "Wildflowers (%)": "Flores silvestres (%)",
+   "Columnar": "Colunar",
+   "Tree spacing": "Espaçamento das árvores",
+   "Fan palm": "Palmeira-leque",
+   "Kind": "Tipo",
+   "Flowers": "Flores",
+   "Informal": "Livre",
+   "Fruit density (%)": "Densidade de frutos (%)",
+   "Leaf size": "Tamanho da folha",
+   "Bell": "Sino",
+   "Double": "Dobrada",
+   "Flower density (%)": "Densidade de flores (%)",
+   "Smooth": "Liso",
+   "Leaflets (compound)": "Folíolos (composta)",
+   "Fruit colour": "Cor dos frutos",
+   "Oblate": "Achatado",
+   "Marking colour": "Cor da sinalização",
+   "Ovoid": "Ovoide",
+   "Cup": "Taça",
+   "Default flower density (%)": "Densidade de flores padrão (%)",
+   "Nut": "Noz",
+   "Fruit ripe (month)": "Maturação (mês)",
+   "Margin": "Margem",
+   "Fruit drop (month)": "Queda (mês)",
+   "Umbel": "Umbela",
+   "Spike": "Espiga",
+   "Catkin": "Amentilho",
+   "Fruit shape": "Forma do fruto",
+   "Fruit set (month)": "Vingamento (mês)",
+   "Sphere": "Esfera",
+   "Flower shape": "Forma da flor",
+   "Pear": "Pera",
+   "Fruit count": "Número de frutos",
+   "Fruit size": "Tamanho do fruto",
+   "Leaf colour 2": "Cor das folhas 2",
+   "Ripe colour": "Cor madura",
+   "Autumn colour 2": "Cor de outono 2",
+   "Serrated": "Serrilhado",
+   "Flower size": "Tamanho da flor",
+   "Unripe colour": "Cor verde",
+   "Default fruit density (%)": "Densidade de frutos padrão (%)",
+   "Single": "Simples",
+   "Drupe": "Drupa"
   },
   "zh-CN": {
    "Vegetation": "植被",
@@ -648,7 +3534,222 @@
    "Tree pit shape": "树池形状",
    "Tree pit size": "树池尺寸",
    "Pit recess": "树池下沉",
-   "Pit finish": "树池饰面"
+   "Pit finish": "树池饰面",
+   "Mulch": "覆盖物",
+   "Leaf density": "叶密度",
+   "Lanes": "车道",
+   "Thuja": "侧柏",
+   "Stall width": "车位宽度",
+   "Aisle": "通道",
+   "Layered": "层状",
+   "Wild hedgerow": "野生树篱",
+   "Beech": "山毛榉",
+   "Right only": "仅右侧",
+   "Oleander": "夹竹桃",
+   "Plane": "悬铃木",
+   "Myrtle": "香桃木",
+   "Mature height": "成熟高度",
+   "Clump": "丛生",
+   "Fruit": "果实",
+   "Laurel": "月桂",
+   "Base Offset": "底部偏移",
+   "Fastigiate": "窄冠形",
+   "Grate": "树篦",
+   "Rounded": "圆形",
+   "Lamps": "路灯",
+   "Start elevation": "起点标高",
+   "Pine": "松树",
+   "Acceleration / deceleration lanes": "加速/减速车道",
+   "Paving (slabs)": "铺装（板材）",
+   "Leaf shape": "叶形",
+   "Stall depth": "车位深度",
+   "Rosette": "莲座形",
+   "Winter": "冬",
+   "Rotation": "旋转",
+   "Flat at level": "水平于标高",
+   "Privet": "女贞",
+   "Gravel": "砾石",
+   "Evergreen": "常绿",
+   "Compound pinnate": "羽状复叶",
+   "Instance": "实例",
+   "Porphyry setts": "斑岩方石",
+   "Worn / dry patches": "磨损/干枯斑块",
+   "Dimensions": "尺寸标注",
+   "Sloped start → end": "起点→终点坡度",
+   "Trunk + rosette": "树干加莲座",
+   "Asphalt": "沥青",
+   "End elevation": "终点标高",
+   "Pinnate palm": "羽状棕榈",
+   "Cordate": "心形",
+   "Palmate": "掌状",
+   "Clumping fan palm": "丛生扇叶棕榈",
+   "Flowering from (month)": "花期起始（月）",
+   "Kerb": "路缘",
+   "Grey": "灰色",
+   "Clover / weeds (%)": "三叶草/杂草（%）",
+   "Bark": "树皮",
+   "Pinnate frond": "羽状叶",
+   "Spring": "春",
+   "Main road lanes": "主路车道数",
+   "Deciduous": "落叶",
+   "Decking": "木平台",
+   "Colour tint": "色调",
+   "Hawthorn": "山楂",
+   "Conical": "圆锥形",
+   "Green": "绿色",
+   "Species (look)": "树种（外观）",
+   "Box": "黄杨",
+   "Photinia": "石楠",
+   "Finish face: left": "面层面：左",
+   "Orbicular": "圆形叶",
+   "Manual": "手动",
+   "Rosemary": "迷迭香",
+   "Blade width factor": "叶片宽度系数",
+   "Wind response": "风响应",
+   "Dry tip / worn colour": "干尖/磨损颜色",
+   "Light pole": "灯杆",
+   "Autumn colour": "秋色",
+   "Square": "方形",
+   "Height": "高度",
+   "Auto from date": "按日期自动",
+   "Upright canes": "直立茎",
+   "Centerline": "中心线",
+   "Palm": "棕榈",
+   "Spreading": "开展形",
+   "Cherry": "樱桃",
+   "Leaf colour": "叶色",
+   "Width": "宽度",
+   "Blade height": "草高",
+   "Planting": "种植",
+   "Edging": "镶边",
+   "Weeping": "垂枝形",
+   "Yew": "红豆杉",
+   "Grass": "草",
+   "Succulent": "多肉",
+   "Default blade height": "默认草高",
+   "Lavender": "薰衣草",
+   "Left only": "仅左侧",
+   "Concrete": "混凝土",
+   "Ovate": "卵形",
+   "Stone slabs": "石板",
+   "Clipped": "修剪",
+   "Leaf habit": "叶习性",
+   "Flowering to (month)": "花期结束（月）",
+   "Location Line": "定位线",
+   "Central left-turn lane": "中央左转车道",
+   "Form": "形态",
+   "Density (blades/m²)": "密度（株/m²）",
+   "Stalls": "车位",
+   "Leylandii": "莱兰柏",
+   "Flat": "平顶",
+   "Seed": "种子",
+   "Season": "季节",
+   "Default density (blades/m²)": "默认密度（株/m²）",
+   "Layout": "布局",
+   "Broad": "阔叶",
+   "Paving (setts)": "铺装（方石）",
+   "Lobed": "裂叶",
+   "Alternating": "交错",
+   "Elevation": "标高",
+   "Umbrella": "伞形",
+   "Pittosporum": "海桐",
+   "Raised kerb 15 cm": "高路缘 15 cm",
+   "Mature crown spread": "成熟冠幅",
+   "Cork": "软木",
+   "Clipped hedge": "修剪绿篱",
+   "Wide-blade species share": "宽叶草种比例",
+   "Tree row species": "行道树树种",
+   "Construction": "构造",
+   "Variation": "变化",
+   "Summer": "夏",
+   "Channelized islands": "渠化岛",
+   "Top Offset": "顶部偏移",
+   "Season mode": "季节模式",
+   "Colour": "颜色",
+   "Angle (°)": "角度（°）",
+   "Bamboo": "竹",
+   "Low mound": "低矮垫状",
+   "Firethorn": "火棘",
+   "Broad-leaf herb": "阔叶草本",
+   "Autumn": "秋",
+   "Species": "树种",
+   "Needle": "针叶",
+   "Brown": "棕色",
+   "Grass pavers": "植草砖",
+   "Symmetric": "对称",
+   "Sidewalk paving": "人行道铺装",
+   "Linear": "线形",
+   "None": "无",
+   "Stall length": "车位长度",
+   "White": "白色",
+   "Scale": "鳞叶",
+   "Parking": "停车",
+   "Follow terrain": "随地形",
+   "Cloud": "云朵形",
+   "Canopy radius": "冠幅半径",
+   "Generation": "生成",
+   "Stall length along road": "沿路车位长度",
+   "Climbing": "攀援",
+   "Finish face: right": "面层面：右",
+   "Pedestrian crossings": "人行横道",
+   "Joining road lanes": "支路车道数",
+   "Holly": "冬青",
+   "Flower colour": "花色",
+   "Lanceolate": "披针形",
+   "Leaves": "叶片",
+   "Escallonia": "鼠刺",
+   "Paving": "铺装",
+   "Roundabout": "环岛",
+   "Top shape": "顶部形状",
+   "Soil": "土壤",
+   "Constraints": "约束",
+   "Habit": "树形",
+   "Fan": "扇形",
+   "Dome": "穹顶形",
+   "Round": "圆形",
+   "Wildflowers (%)": "野花（%）",
+   "Columnar": "柱形",
+   "Tree spacing": "树木间距",
+   "Fan palm": "扇叶棕榈",
+   "Kind": "种类",
+   "Flowers": "花",
+   "Informal": "自然形",
+   "Fruit density (%)": "果密度（%）",
+   "Leaf size": "叶片大小",
+   "Bell": "钟形",
+   "Double": "重瓣",
+   "Flower density (%)": "花密度（%）",
+   "Smooth": "全缘",
+   "Leaflets (compound)": "小叶（复叶）",
+   "Fruit colour": "果色",
+   "Oblate": "扁圆",
+   "Marking colour": "标线颜色",
+   "Ovoid": "卵圆",
+   "Cup": "杯形",
+   "Default flower density (%)": "默认花密度（%）",
+   "Nut": "坚果",
+   "Fruit ripe (month)": "成熟（月）",
+   "Margin": "叶缘",
+   "Fruit drop (month)": "落果（月）",
+   "Umbel": "伞形花序",
+   "Spike": "穗状",
+   "Catkin": "葇荑",
+   "Fruit shape": "果形",
+   "Fruit set (month)": "坐果（月）",
+   "Sphere": "球形",
+   "Flower shape": "花形",
+   "Pear": "梨形",
+   "Fruit count": "果实数量",
+   "Fruit size": "果实大小",
+   "Leaf colour 2": "叶色 2",
+   "Ripe colour": "成熟色",
+   "Autumn colour 2": "秋色 2",
+   "Serrated": "锯齿",
+   "Flower size": "花朵大小",
+   "Unripe colour": "未熟色",
+   "Default fruit density (%)": "默认果密度（%）",
+   "Single": "单瓣",
+   "Drupe": "核果"
   },
   "zh-TW": {
    "Vegetation": "植被",
@@ -687,7 +3788,222 @@
    "Tree pit shape": "樹穴形狀",
    "Tree pit size": "樹穴尺寸",
    "Pit recess": "樹穴下沉",
-   "Pit finish": "樹穴飾面"
+   "Pit finish": "樹穴飾面",
+   "Mulch": "覆蓋物",
+   "Leaf density": "葉密度",
+   "Lanes": "車道",
+   "Thuja": "側柏",
+   "Stall width": "車位寬度",
+   "Aisle": "通道",
+   "Layered": "層狀",
+   "Wild hedgerow": "野生樹籬",
+   "Beech": "山毛櫸",
+   "Right only": "僅右側",
+   "Oleander": "夾竹桃",
+   "Plane": "懸鈴木",
+   "Myrtle": "香桃木",
+   "Mature height": "成熟高度",
+   "Clump": "叢生",
+   "Fruit": "果實",
+   "Laurel": "月桂",
+   "Base Offset": "底部偏移",
+   "Fastigiate": "窄冠形",
+   "Grate": "樹篦",
+   "Rounded": "圓形",
+   "Lamps": "路燈",
+   "Start elevation": "起點標高",
+   "Pine": "松樹",
+   "Acceleration / deceleration lanes": "加速/減速車道",
+   "Paving (slabs)": "鋪面（板材）",
+   "Leaf shape": "葉形",
+   "Stall depth": "車位深度",
+   "Rosette": "蓮座形",
+   "Winter": "冬",
+   "Rotation": "旋轉",
+   "Flat at level": "水平於標高",
+   "Privet": "女貞",
+   "Gravel": "礫石",
+   "Evergreen": "常綠",
+   "Compound pinnate": "羽狀複葉",
+   "Instance": "實例",
+   "Porphyry setts": "斑岩方石",
+   "Worn / dry patches": "磨損/乾枯斑塊",
+   "Dimensions": "尺寸標註",
+   "Sloped start → end": "起點→終點坡度",
+   "Trunk + rosette": "樹幹加蓮座",
+   "Asphalt": "瀝青",
+   "End elevation": "終點標高",
+   "Pinnate palm": "羽狀棕櫚",
+   "Cordate": "心形",
+   "Palmate": "掌狀",
+   "Clumping fan palm": "叢生扇葉棕櫚",
+   "Flowering from (month)": "花期起始（月）",
+   "Kerb": "路緣",
+   "Grey": "灰色",
+   "Clover / weeds (%)": "三葉草/雜草（%）",
+   "Bark": "樹皮",
+   "Pinnate frond": "羽狀葉",
+   "Spring": "春",
+   "Main road lanes": "主路車道數",
+   "Deciduous": "落葉",
+   "Decking": "木平台",
+   "Colour tint": "色調",
+   "Hawthorn": "山楂",
+   "Conical": "圓錐形",
+   "Green": "綠色",
+   "Species (look)": "樹種（外觀）",
+   "Box": "黃楊",
+   "Photinia": "石楠",
+   "Finish face: left": "面層面：左",
+   "Orbicular": "圓形葉",
+   "Manual": "手動",
+   "Rosemary": "迷迭香",
+   "Blade width factor": "葉片寬度係數",
+   "Wind response": "風響應",
+   "Dry tip / worn colour": "乾尖/磨損顏色",
+   "Light pole": "燈桿",
+   "Autumn colour": "秋色",
+   "Square": "方形",
+   "Height": "高度",
+   "Auto from date": "依日期自動",
+   "Upright canes": "直立莖",
+   "Centerline": "中心線",
+   "Palm": "棕櫚",
+   "Spreading": "開展形",
+   "Cherry": "櫻桃",
+   "Leaf colour": "葉色",
+   "Width": "寬度",
+   "Blade height": "草高",
+   "Planting": "種植",
+   "Edging": "鑲邊",
+   "Weeping": "垂枝形",
+   "Yew": "紅豆杉",
+   "Grass": "草",
+   "Succulent": "多肉",
+   "Default blade height": "預設草高",
+   "Lavender": "薰衣草",
+   "Left only": "僅左側",
+   "Concrete": "混凝土",
+   "Ovate": "卵形",
+   "Stone slabs": "石板",
+   "Clipped": "修剪",
+   "Leaf habit": "葉習性",
+   "Flowering to (month)": "花期結束（月）",
+   "Location Line": "定位線",
+   "Central left-turn lane": "中央左轉車道",
+   "Form": "形態",
+   "Density (blades/m²)": "密度（株/m²）",
+   "Stalls": "車位",
+   "Leylandii": "萊蘭柏",
+   "Flat": "平頂",
+   "Seed": "種子",
+   "Season": "季節",
+   "Default density (blades/m²)": "預設密度（株/m²）",
+   "Layout": "配置",
+   "Broad": "闊葉",
+   "Paving (setts)": "鋪面（方石）",
+   "Lobed": "裂葉",
+   "Alternating": "交錯",
+   "Elevation": "標高",
+   "Umbrella": "傘形",
+   "Pittosporum": "海桐",
+   "Raised kerb 15 cm": "高路緣 15 cm",
+   "Mature crown spread": "成熟冠幅",
+   "Cork": "軟木",
+   "Clipped hedge": "修剪綠籬",
+   "Wide-blade species share": "寬葉草種比例",
+   "Tree row species": "行道樹樹種",
+   "Construction": "構造",
+   "Variation": "變化",
+   "Summer": "夏",
+   "Channelized islands": "渠化島",
+   "Top Offset": "頂部偏移",
+   "Season mode": "季節模式",
+   "Colour": "顏色",
+   "Angle (°)": "角度（°）",
+   "Bamboo": "竹",
+   "Low mound": "低矮墊狀",
+   "Firethorn": "火棘",
+   "Broad-leaf herb": "闊葉草本",
+   "Autumn": "秋",
+   "Species": "樹種",
+   "Needle": "針葉",
+   "Brown": "棕色",
+   "Grass pavers": "植草磚",
+   "Symmetric": "對稱",
+   "Sidewalk paving": "人行道鋪面",
+   "Linear": "線形",
+   "None": "無",
+   "Stall length": "車位長度",
+   "White": "白色",
+   "Scale": "鱗葉",
+   "Parking": "停車",
+   "Follow terrain": "隨地形",
+   "Cloud": "雲朵形",
+   "Canopy radius": "冠幅半徑",
+   "Generation": "生成",
+   "Stall length along road": "沿路車位長度",
+   "Climbing": "攀援",
+   "Finish face: right": "面層面：右",
+   "Pedestrian crossings": "行人穿越道",
+   "Joining road lanes": "支路車道數",
+   "Holly": "冬青",
+   "Flower colour": "花色",
+   "Lanceolate": "披針形",
+   "Leaves": "葉片",
+   "Escallonia": "鼠刺",
+   "Paving": "鋪面",
+   "Roundabout": "圓環",
+   "Top shape": "頂部形狀",
+   "Soil": "土壤",
+   "Constraints": "約束",
+   "Habit": "樹形",
+   "Fan": "扇形",
+   "Dome": "穹頂形",
+   "Round": "圓形",
+   "Wildflowers (%)": "野花（%）",
+   "Columnar": "柱形",
+   "Tree spacing": "樹木間距",
+   "Fan palm": "扇葉棕櫚",
+   "Kind": "種類",
+   "Flowers": "花",
+   "Informal": "自然形",
+   "Fruit density (%)": "果密度（%）",
+   "Leaf size": "葉片大小",
+   "Bell": "鐘形",
+   "Double": "重瓣",
+   "Flower density (%)": "花密度（%）",
+   "Smooth": "全緣",
+   "Leaflets (compound)": "小葉（複葉）",
+   "Fruit colour": "果色",
+   "Oblate": "扁圓",
+   "Marking colour": "標線顏色",
+   "Ovoid": "卵圓",
+   "Cup": "杯形",
+   "Default flower density (%)": "預設花密度（%）",
+   "Nut": "堅果",
+   "Fruit ripe (month)": "成熟（月）",
+   "Margin": "葉緣",
+   "Fruit drop (month)": "落果（月）",
+   "Umbel": "傘形花序",
+   "Spike": "穗狀",
+   "Catkin": "葇荑",
+   "Fruit shape": "果形",
+   "Fruit set (month)": "坐果（月）",
+   "Sphere": "球形",
+   "Flower shape": "花形",
+   "Pear": "梨形",
+   "Fruit count": "果實數量",
+   "Fruit size": "果實大小",
+   "Leaf colour 2": "葉色 2",
+   "Ripe colour": "成熟色",
+   "Autumn colour 2": "秋色 2",
+   "Serrated": "鋸齒",
+   "Flower size": "花朵大小",
+   "Unripe colour": "未熟色",
+   "Default fruit density (%)": "預設果密度（%）",
+   "Single": "單瓣",
+   "Drupe": "核果"
   },
   "ja": {
    "Vegetation": "植生",
@@ -726,7 +4042,222 @@
    "Tree pit shape": "植樹桝の形状",
    "Tree pit size": "植樹桝のサイズ",
    "Pit recess": "植樹桝の掘り下げ",
-   "Pit finish": "植樹桝の仕上げ"
+   "Pit finish": "植樹桝の仕上げ",
+   "Mulch": "マルチング",
+   "Leaf density": "葉の密度",
+   "Lanes": "車線",
+   "Thuja": "ニオイヒバ",
+   "Stall width": "区画幅",
+   "Aisle": "通路",
+   "Layered": "層状",
+   "Wild hedgerow": "自然生垣",
+   "Beech": "ブナ",
+   "Right only": "右のみ",
+   "Oleander": "キョウチクトウ",
+   "Plane": "プラタナス",
+   "Myrtle": "ギンバイカ",
+   "Mature height": "成木高",
+   "Clump": "株立ち",
+   "Fruit": "果実",
+   "Laurel": "月桂樹",
+   "Base Offset": "下部オフセット",
+   "Fastigiate": "狭円錐形",
+   "Grate": "グレーチング",
+   "Rounded": "球形",
+   "Lamps": "街灯",
+   "Start elevation": "始点高さ",
+   "Pine": "松",
+   "Acceleration / deceleration lanes": "加速／減速車線",
+   "Paving (slabs)": "舗装（板石）",
+   "Leaf shape": "葉形",
+   "Stall depth": "区画奥行",
+   "Rosette": "ロゼット",
+   "Winter": "冬",
+   "Rotation": "回転",
+   "Flat at level": "高さで水平",
+   "Privet": "イボタノキ",
+   "Gravel": "砂利",
+   "Evergreen": "常緑",
+   "Compound pinnate": "羽状複葉",
+   "Instance": "インスタンス",
+   "Porphyry setts": "斑岩ピンコロ",
+   "Worn / dry patches": "擦り切れ／乾燥部",
+   "Dimensions": "寸法",
+   "Sloped start → end": "始点→終点の勾配",
+   "Trunk + rosette": "幹とロゼット",
+   "Asphalt": "アスファルト",
+   "End elevation": "終点高さ",
+   "Pinnate palm": "羽状ヤシ",
+   "Cordate": "心形",
+   "Palmate": "掌状",
+   "Clumping fan palm": "株立ち扇状ヤシ",
+   "Flowering from (month)": "開花開始（月）",
+   "Kerb": "縁石",
+   "Grey": "灰色",
+   "Clover / weeds (%)": "クローバー／雑草（%）",
+   "Bark": "樹皮",
+   "Pinnate frond": "羽状葉",
+   "Spring": "春",
+   "Main road lanes": "主道路の車線",
+   "Deciduous": "落葉",
+   "Decking": "ウッドデッキ",
+   "Colour tint": "色合い",
+   "Hawthorn": "サンザシ",
+   "Conical": "円錐形",
+   "Green": "緑",
+   "Species (look)": "樹種（外観）",
+   "Box": "ツゲ",
+   "Photinia": "カナメモチ",
+   "Finish face: left": "仕上げ面: 左",
+   "Orbicular": "円形葉",
+   "Manual": "手動",
+   "Rosemary": "ローズマリー",
+   "Blade width factor": "葉幅係数",
+   "Wind response": "風の反応",
+   "Dry tip / worn colour": "枯れ先／摩耗色",
+   "Light pole": "照明柱",
+   "Autumn colour": "紅葉色",
+   "Square": "正方形",
+   "Height": "高さ",
+   "Auto from date": "日付から自動",
+   "Upright canes": "直立茎",
+   "Centerline": "中心線",
+   "Palm": "ヤシ",
+   "Spreading": "開張形",
+   "Cherry": "桜",
+   "Leaf colour": "葉色",
+   "Width": "幅",
+   "Blade height": "草丈",
+   "Planting": "植栽",
+   "Edging": "見切り",
+   "Weeping": "枝垂れ",
+   "Yew": "イチイ",
+   "Grass": "芝",
+   "Succulent": "多肉",
+   "Default blade height": "既定の草丈",
+   "Lavender": "ラベンダー",
+   "Left only": "左のみ",
+   "Concrete": "コンクリート",
+   "Ovate": "卵形",
+   "Stone slabs": "石板",
+   "Clipped": "刈込み",
+   "Leaf habit": "葉性",
+   "Flowering to (month)": "開花終了（月）",
+   "Location Line": "配置基準線",
+   "Central left-turn lane": "中央右左折車線",
+   "Form": "樹形",
+   "Density (blades/m²)": "密度（本/m²）",
+   "Stalls": "区画数",
+   "Leylandii": "レイランドヒノキ",
+   "Flat": "平ら",
+   "Seed": "シード",
+   "Season": "季節",
+   "Default density (blades/m²)": "既定の密度（本/m²）",
+   "Layout": "配置",
+   "Broad": "広葉",
+   "Paving (setts)": "舗装（ピンコロ）",
+   "Lobed": "裂片葉",
+   "Alternating": "交互",
+   "Elevation": "高さ",
+   "Umbrella": "傘形",
+   "Pittosporum": "トベラ",
+   "Raised kerb 15 cm": "立縁石 15 cm",
+   "Mature crown spread": "成木樹冠径",
+   "Cork": "コルク",
+   "Clipped hedge": "刈込生垣",
+   "Wide-blade species share": "広葉種の割合",
+   "Tree row species": "並木の樹種",
+   "Construction": "構造",
+   "Variation": "ばらつき",
+   "Summer": "夏",
+   "Channelized islands": "導流島",
+   "Top Offset": "上部オフセット",
+   "Season mode": "季節モード",
+   "Colour": "色",
+   "Angle (°)": "角度（°）",
+   "Bamboo": "竹",
+   "Low mound": "低いクッション状",
+   "Firethorn": "ピラカンサ",
+   "Broad-leaf herb": "広葉草本",
+   "Autumn": "秋",
+   "Species": "樹種",
+   "Needle": "針葉",
+   "Brown": "茶色",
+   "Grass pavers": "芝生ブロック",
+   "Symmetric": "対称",
+   "Sidewalk paving": "歩道舗装",
+   "Linear": "線形",
+   "None": "なし",
+   "Stall length": "区画長",
+   "White": "白",
+   "Scale": "鱗葉",
+   "Parking": "駐車",
+   "Follow terrain": "地形に沿う",
+   "Cloud": "雲形",
+   "Canopy radius": "樹冠半径",
+   "Generation": "生成",
+   "Stall length along road": "道路沿いの区画長",
+   "Climbing": "つる性",
+   "Finish face: right": "仕上げ面: 右",
+   "Pedestrian crossings": "横断歩道",
+   "Joining road lanes": "合流道路の車線",
+   "Holly": "セイヨウヒイラギ",
+   "Flower colour": "花色",
+   "Lanceolate": "披針形",
+   "Leaves": "葉",
+   "Escallonia": "エスカロニア",
+   "Paving": "舗装",
+   "Roundabout": "ラウンドアバウト",
+   "Top shape": "天端の形",
+   "Soil": "土",
+   "Constraints": "拘束",
+   "Habit": "樹形",
+   "Fan": "扇形",
+   "Dome": "ドーム形",
+   "Round": "円形",
+   "Wildflowers (%)": "野草の花（%）",
+   "Columnar": "円柱形",
+   "Tree spacing": "樹木間隔",
+   "Fan palm": "扇状ヤシ",
+   "Kind": "種類",
+   "Flowers": "花",
+   "Informal": "自然形",
+   "Fruit density (%)": "果実の密度（%）",
+   "Leaf size": "葉の大きさ",
+   "Bell": "鐘形",
+   "Double": "八重",
+   "Flower density (%)": "花の密度（%）",
+   "Smooth": "全縁",
+   "Leaflets (compound)": "小葉（複葉）",
+   "Fruit colour": "果実の色",
+   "Oblate": "扁球",
+   "Marking colour": "区画線の色",
+   "Ovoid": "卵形果",
+   "Cup": "杯形",
+   "Default flower density (%)": "既定の花の密度（%）",
+   "Nut": "堅果",
+   "Fruit ripe (month)": "成熟（月）",
+   "Margin": "葉縁",
+   "Fruit drop (month)": "落果（月）",
+   "Umbel": "散形花序",
+   "Spike": "穂状",
+   "Catkin": "尾状花序",
+   "Fruit shape": "果実の形",
+   "Fruit set (month)": "結実（月）",
+   "Sphere": "球形",
+   "Flower shape": "花の形",
+   "Pear": "洋梨形",
+   "Fruit count": "果実の数",
+   "Fruit size": "果実の大きさ",
+   "Leaf colour 2": "葉色 2",
+   "Ripe colour": "完熟色",
+   "Autumn colour 2": "紅葉色 2",
+   "Serrated": "鋸歯",
+   "Flower size": "花の大きさ",
+   "Unripe colour": "未熟色",
+   "Default fruit density (%)": "既定の果実の密度（%）",
+   "Single": "一重",
+   "Drupe": "核果"
   },
   "ko": {
    "Vegetation": "식생",
@@ -765,7 +4296,222 @@
    "Tree pit shape": "나무 구덩이 모양",
    "Tree pit size": "나무 구덩이 크기",
    "Pit recess": "구덩이 깊이",
-   "Pit finish": "구덩이 마감"
+   "Pit finish": "구덩이 마감",
+   "Mulch": "멀칭",
+   "Leaf density": "잎 밀도",
+   "Lanes": "차로",
+   "Thuja": "측백나무",
+   "Stall width": "주차칸 폭",
+   "Aisle": "통로",
+   "Layered": "층형",
+   "Wild hedgerow": "자연 생울타리",
+   "Beech": "너도밤나무",
+   "Right only": "오른쪽만",
+   "Oleander": "협죽도",
+   "Plane": "플라타너스",
+   "Myrtle": "도금양",
+   "Mature height": "성목 높이",
+   "Clump": "총생",
+   "Fruit": "열매",
+   "Laurel": "월계수",
+   "Base Offset": "베이스 간격띄우기",
+   "Fastigiate": "좁은 직립형",
+   "Grate": "그레이팅",
+   "Rounded": "원형",
+   "Lamps": "가로등",
+   "Start elevation": "시작 표고",
+   "Pine": "소나무",
+   "Acceleration / deceleration lanes": "가속/감속 차로",
+   "Paving (slabs)": "포장(판석)",
+   "Leaf shape": "잎 모양",
+   "Stall depth": "주차칸 깊이",
+   "Rosette": "로제트",
+   "Winter": "겨울",
+   "Rotation": "회전",
+   "Flat at level": "레벨에서 평탄",
+   "Privet": "쥐똥나무",
+   "Gravel": "자갈",
+   "Evergreen": "상록",
+   "Compound pinnate": "우상복엽",
+   "Instance": "인스턴스",
+   "Porphyry setts": "반암 포석",
+   "Worn / dry patches": "마모/건조 부분",
+   "Dimensions": "치수",
+   "Sloped start → end": "시작→끝 경사",
+   "Trunk + rosette": "줄기와 로제트",
+   "Asphalt": "아스팔트",
+   "End elevation": "끝 표고",
+   "Pinnate palm": "우상 야자",
+   "Cordate": "심장형",
+   "Palmate": "장상",
+   "Clumping fan palm": "총생 부채 야자",
+   "Flowering from (month)": "개화 시작(월)",
+   "Kerb": "연석",
+   "Grey": "회색",
+   "Clover / weeds (%)": "클로버/잡초(%)",
+   "Bark": "수피",
+   "Pinnate frond": "우상 잎",
+   "Spring": "봄",
+   "Main road lanes": "주도로 차로",
+   "Deciduous": "낙엽",
+   "Decking": "데크",
+   "Colour tint": "색조",
+   "Hawthorn": "산사나무",
+   "Conical": "원추형",
+   "Green": "녹색",
+   "Species (look)": "수종(외관)",
+   "Box": "회양목",
+   "Photinia": "홍가시나무",
+   "Finish face: left": "마감면: 왼쪽",
+   "Orbicular": "원형잎",
+   "Manual": "수동",
+   "Rosemary": "로즈마리",
+   "Blade width factor": "잎 폭 계수",
+   "Wind response": "바람 반응",
+   "Dry tip / worn colour": "마른 끝/마모 색",
+   "Light pole": "조명 기둥",
+   "Autumn colour": "단풍 색",
+   "Square": "정사각형",
+   "Height": "높이",
+   "Auto from date": "날짜에서 자동",
+   "Upright canes": "직립 줄기",
+   "Centerline": "중심선",
+   "Palm": "야자",
+   "Spreading": "퍼짐형",
+   "Cherry": "벚나무",
+   "Leaf colour": "잎 색",
+   "Width": "폭",
+   "Blade height": "잎 높이",
+   "Planting": "식재",
+   "Edging": "경계석",
+   "Weeping": "수양형",
+   "Yew": "주목",
+   "Grass": "잔디",
+   "Succulent": "다육",
+   "Default blade height": "기본 잎 높이",
+   "Lavender": "라벤더",
+   "Left only": "왼쪽만",
+   "Concrete": "콘크리트",
+   "Ovate": "난형",
+   "Stone slabs": "석판",
+   "Clipped": "전정",
+   "Leaf habit": "잎 성질",
+   "Flowering to (month)": "개화 종료(월)",
+   "Location Line": "위치선",
+   "Central left-turn lane": "중앙 좌회전 차로",
+   "Form": "형태",
+   "Density (blades/m²)": "밀도(잎/m²)",
+   "Stalls": "주차칸",
+   "Leylandii": "레일랜드 측백",
+   "Flat": "평평",
+   "Seed": "시드",
+   "Season": "계절",
+   "Default density (blades/m²)": "기본 밀도(잎/m²)",
+   "Layout": "배치",
+   "Broad": "넓은잎",
+   "Paving (setts)": "포장(포석)",
+   "Lobed": "열편형",
+   "Alternating": "교대",
+   "Elevation": "표고",
+   "Umbrella": "우산형",
+   "Pittosporum": "돈나무",
+   "Raised kerb 15 cm": "높은 연석 15 cm",
+   "Mature crown spread": "성목 수관폭",
+   "Cork": "코르크",
+   "Clipped hedge": "전정 생울타리",
+   "Wide-blade species share": "넓은잎 종 비율",
+   "Tree row species": "가로수 수종",
+   "Construction": "구성",
+   "Variation": "변화",
+   "Summer": "여름",
+   "Channelized islands": "도류화 교통섬",
+   "Top Offset": "상단 간격띄우기",
+   "Season mode": "계절 모드",
+   "Colour": "색상",
+   "Angle (°)": "각도(°)",
+   "Bamboo": "대나무",
+   "Low mound": "낮은 쿠션형",
+   "Firethorn": "피라칸타",
+   "Broad-leaf herb": "넓은잎 초본",
+   "Autumn": "가을",
+   "Species": "수종",
+   "Needle": "침엽",
+   "Brown": "갈색",
+   "Grass pavers": "잔디 블록",
+   "Symmetric": "대칭",
+   "Sidewalk paving": "보도 포장",
+   "Linear": "선형",
+   "None": "없음",
+   "Stall length": "주차칸 길이",
+   "White": "흰색",
+   "Scale": "인엽",
+   "Parking": "주차",
+   "Follow terrain": "지형 따름",
+   "Cloud": "구름형",
+   "Canopy radius": "수관 반경",
+   "Generation": "생성",
+   "Stall length along road": "도로 방향 주차칸 길이",
+   "Climbing": "덩굴성",
+   "Finish face: right": "마감면: 오른쪽",
+   "Pedestrian crossings": "횡단보도",
+   "Joining road lanes": "합류도로 차로",
+   "Holly": "호랑가시나무",
+   "Flower colour": "꽃 색",
+   "Lanceolate": "피침형",
+   "Leaves": "잎",
+   "Escallonia": "에스칼로니아",
+   "Paving": "포장",
+   "Roundabout": "회전교차로",
+   "Top shape": "상단 모양",
+   "Soil": "흙",
+   "Constraints": "구속조건",
+   "Habit": "수형",
+   "Fan": "부채형",
+   "Dome": "돔형",
+   "Round": "원형",
+   "Wildflowers (%)": "들꽃(%)",
+   "Columnar": "원주형",
+   "Tree spacing": "수목 간격",
+   "Fan palm": "부채 야자",
+   "Kind": "종류",
+   "Flowers": "꽃",
+   "Informal": "자연형",
+   "Fruit density (%)": "열매 밀도(%)",
+   "Leaf size": "잎 크기",
+   "Bell": "종 모양",
+   "Double": "겹꽃",
+   "Flower density (%)": "꽃 밀도(%)",
+   "Smooth": "매끈함",
+   "Leaflets (compound)": "소엽(복엽)",
+   "Fruit colour": "열매 색",
+   "Oblate": "편구형",
+   "Marking colour": "노면표시 색",
+   "Ovoid": "난형과",
+   "Cup": "컵 모양",
+   "Default flower density (%)": "기본 꽃 밀도(%)",
+   "Nut": "견과",
+   "Fruit ripe (month)": "성숙(월)",
+   "Margin": "잎 가장자리",
+   "Fruit drop (month)": "낙과(월)",
+   "Umbel": "산형",
+   "Spike": "수상",
+   "Catkin": "꼬리꽃차례",
+   "Fruit shape": "열매 모양",
+   "Fruit set (month)": "착과(월)",
+   "Sphere": "구형",
+   "Flower shape": "꽃 모양",
+   "Pear": "배 모양",
+   "Fruit count": "열매 수",
+   "Fruit size": "열매 크기",
+   "Leaf colour 2": "잎 색 2",
+   "Ripe colour": "익은 색",
+   "Autumn colour 2": "단풍 색 2",
+   "Serrated": "톱니",
+   "Flower size": "꽃 크기",
+   "Unripe colour": "덜 익은 색",
+   "Default fruit density (%)": "기본 열매 밀도(%)",
+   "Single": "홑꽃",
+   "Drupe": "핵과"
   },
   "ru": {
    "Vegetation": "Растительность",
@@ -804,7 +4550,222 @@
    "Tree pit shape": "Форма лунки",
    "Tree pit size": "Размер лунки",
    "Pit recess": "Заглубление лунки",
-   "Pit finish": "Покрытие лунки"
+   "Pit finish": "Покрытие лунки",
+   "Mulch": "Мульча",
+   "Leaf density": "Густота листвы",
+   "Lanes": "Полосы",
+   "Thuja": "Туя",
+   "Stall width": "Ширина места",
+   "Aisle": "Проезд",
+   "Layered": "Ярусный",
+   "Wild hedgerow": "Живая изгородь дикая",
+   "Beech": "Бук",
+   "Right only": "Только справа",
+   "Oleander": "Олеандр",
+   "Plane": "Платановая",
+   "Myrtle": "Мирт",
+   "Mature height": "Высота взрослого растения",
+   "Clump": "Куртина",
+   "Fruit": "Плоды",
+   "Laurel": "Лавр",
+   "Base Offset": "Смещение снизу",
+   "Fastigiate": "Пирамидальный",
+   "Grate": "Решётка",
+   "Rounded": "Округлый",
+   "Lamps": "Фонари",
+   "Start elevation": "Начальная отметка",
+   "Pine": "Сосновая",
+   "Acceleration / deceleration lanes": "Полосы разгона / торможения",
+   "Paving (slabs)": "Покрытие (плиты)",
+   "Leaf shape": "Форма листа",
+   "Stall depth": "Глубина места",
+   "Rosette": "Розетка",
+   "Winter": "Зима",
+   "Rotation": "Поворот",
+   "Flat at level": "Горизонтально на отметке",
+   "Privet": "Бирючина",
+   "Gravel": "Гравий",
+   "Evergreen": "Вечнозелёный",
+   "Compound pinnate": "Сложноперистый",
+   "Instance": "Экземпляр",
+   "Porphyry setts": "Порфировая брусчатка",
+   "Worn / dry patches": "Вытоптанные / сухие участки",
+   "Dimensions": "Размеры",
+   "Sloped start → end": "Уклон начало → конец",
+   "Trunk + rosette": "Ствол с розеткой",
+   "Asphalt": "Асфальт",
+   "End elevation": "Конечная отметка",
+   "Pinnate palm": "Перистая пальма",
+   "Cordate": "Сердцевидный",
+   "Palmate": "Пальчатый",
+   "Clumping fan palm": "Кустовая веерная пальма",
+   "Flowering from (month)": "Цветение с (месяц)",
+   "Kerb": "Бордюр",
+   "Grey": "Серая",
+   "Clover / weeds (%)": "Клевер / сорняки (%)",
+   "Bark": "Кора",
+   "Pinnate frond": "Перистая вайя",
+   "Spring": "Весна",
+   "Main road lanes": "Полосы главной дороги",
+   "Deciduous": "Листопадный",
+   "Decking": "Деревянный настил",
+   "Colour tint": "Оттенок",
+   "Hawthorn": "Боярышник",
+   "Conical": "Конический",
+   "Green": "Зелёная",
+   "Species (look)": "Вид (облик)",
+   "Box": "Самшит",
+   "Photinia": "Фотиния",
+   "Finish face: left": "Чистовая поверхность: слева",
+   "Orbicular": "Округлый лист",
+   "Manual": "Вручную",
+   "Rosemary": "Розмарин",
+   "Blade width factor": "Коэффициент ширины травинки",
+   "Wind response": "Реакция на ветер",
+   "Dry tip / worn colour": "Цвет сухих кончиков / износа",
+   "Light pole": "Опора освещения",
+   "Autumn colour": "Осенний цвет",
+   "Square": "Квадратная",
+   "Height": "Высота",
+   "Auto from date": "Авто по дате",
+   "Upright canes": "Прямые побеги",
+   "Centerline": "Осевая линия",
+   "Palm": "Пальмовая",
+   "Spreading": "Раскидистый",
+   "Cherry": "Вишнёвая",
+   "Leaf colour": "Цвет листьев",
+   "Width": "Ширина",
+   "Blade height": "Высота травинки",
+   "Planting": "Посадка",
+   "Edging": "Окантовка",
+   "Weeping": "Плакучий",
+   "Yew": "Тис",
+   "Grass": "Трава",
+   "Succulent": "Суккулентный",
+   "Default blade height": "Высота травинки по умолчанию",
+   "Lavender": "Лаванда",
+   "Left only": "Только слева",
+   "Concrete": "Бетон",
+   "Ovate": "Яйцевидный",
+   "Stone slabs": "Каменные плиты",
+   "Clipped": "Стриженая",
+   "Leaf habit": "Листопадность",
+   "Flowering to (month)": "Цветение по (месяц)",
+   "Location Line": "Линия привязки",
+   "Central left-turn lane": "Центральная полоса левого поворота",
+   "Form": "Форма",
+   "Density (blades/m²)": "Плотность (травинок/м²)",
+   "Stalls": "Места",
+   "Leylandii": "Кипарисовик Лейланда",
+   "Flat": "Плоский",
+   "Seed": "Начальное число",
+   "Season": "Сезон",
+   "Default density (blades/m²)": "Плотность по умолчанию (травинок/м²)",
+   "Layout": "Компоновка",
+   "Broad": "Широкий",
+   "Paving (setts)": "Покрытие (брусчатка)",
+   "Lobed": "Лопастный",
+   "Alternating": "Поочерёдно",
+   "Elevation": "Отметка",
+   "Umbrella": "Зонтичный",
+   "Pittosporum": "Питтоспорум",
+   "Raised kerb 15 cm": "Высокий бордюр 15 см",
+   "Mature crown spread": "Диаметр кроны",
+   "Cork": "Пробковая",
+   "Clipped hedge": "Стриженая изгородь",
+   "Wide-blade species share": "Доля широколистных видов",
+   "Tree row species": "Вид аллейных деревьев",
+   "Construction": "Конструкция",
+   "Variation": "Вариация",
+   "Summer": "Лето",
+   "Channelized islands": "Направляющие островки",
+   "Top Offset": "Смещение сверху",
+   "Season mode": "Режим сезона",
+   "Colour": "Цвет",
+   "Angle (°)": "Угол (°)",
+   "Bamboo": "Бамбук",
+   "Low mound": "Низкая подушка",
+   "Firethorn": "Пираканта",
+   "Broad-leaf herb": "Широколистная трава",
+   "Autumn": "Осень",
+   "Species": "Вид",
+   "Needle": "Хвоя",
+   "Brown": "Коричневая",
+   "Grass pavers": "Газонная решётка",
+   "Symmetric": "Симметрично",
+   "Sidewalk paving": "Покрытие тротуара",
+   "Linear": "Линейный",
+   "None": "Нет",
+   "Stall length": "Длина места",
+   "White": "Белая",
+   "Scale": "Чешуя",
+   "Parking": "Парковка",
+   "Follow terrain": "По рельефу",
+   "Cloud": "Облачный",
+   "Canopy radius": "Радиус кроны",
+   "Generation": "Генерация",
+   "Stall length along road": "Длина места вдоль дороги",
+   "Climbing": "Вьющийся",
+   "Finish face: right": "Чистовая поверхность: справа",
+   "Pedestrian crossings": "Пешеходные переходы",
+   "Joining road lanes": "Полосы примыкающей дороги",
+   "Holly": "Падуб",
+   "Flower colour": "Цвет цветков",
+   "Lanceolate": "Ланцетный",
+   "Leaves": "Листья",
+   "Escallonia": "Эскаллония",
+   "Paving": "Покрытие",
+   "Roundabout": "Кольцевая развязка",
+   "Top shape": "Форма верха",
+   "Soil": "Грунт",
+   "Constraints": "Зависимости",
+   "Habit": "Габитус",
+   "Fan": "Веерный",
+   "Dome": "Куполообразный",
+   "Round": "Круглая",
+   "Wildflowers (%)": "Полевые цветы (%)",
+   "Columnar": "Колоновидный",
+   "Tree spacing": "Шаг деревьев",
+   "Fan palm": "Веерная пальма",
+   "Kind": "Вид элемента",
+   "Flowers": "Цветы",
+   "Informal": "Свободный",
+   "Fruit density (%)": "Плотность плодов (%)",
+   "Leaf size": "Размер листа",
+   "Bell": "Колокольчик",
+   "Double": "Махровый",
+   "Flower density (%)": "Плотность цветков (%)",
+   "Smooth": "Цельный",
+   "Leaflets (compound)": "Листочки (сложный)",
+   "Fruit colour": "Цвет плодов",
+   "Oblate": "Сплюснутый",
+   "Marking colour": "Цвет разметки",
+   "Ovoid": "Яйцевидный плод",
+   "Cup": "Чаша",
+   "Default flower density (%)": "Плотность цветков по умолчанию (%)",
+   "Nut": "Орех",
+   "Fruit ripe (month)": "Созревание (месяц)",
+   "Margin": "Край листа",
+   "Fruit drop (month)": "Опадание (месяц)",
+   "Umbel": "Зонтик",
+   "Spike": "Колос",
+   "Catkin": "Серёжка",
+   "Fruit shape": "Форма плода",
+   "Fruit set (month)": "Завязь (месяц)",
+   "Sphere": "Шар",
+   "Flower shape": "Форма цветка",
+   "Pear": "Грушевидный",
+   "Fruit count": "Число плодов",
+   "Fruit size": "Размер плода",
+   "Leaf colour 2": "Цвет листьев 2",
+   "Ripe colour": "Цвет зрелых",
+   "Autumn colour 2": "Осенний цвет 2",
+   "Serrated": "Пильчатый",
+   "Flower size": "Размер цветка",
+   "Unripe colour": "Цвет незрелых",
+   "Default fruit density (%)": "Плотность плодов по умолчанию (%)",
+   "Single": "Простой",
+   "Drupe": "Костянка"
   },
   "cs": {
    "Vegetation": "Vegetace",
@@ -843,7 +4804,511 @@
    "Tree pit shape": "Tvar stromové mísy",
    "Tree pit size": "Velikost stromové mísy",
    "Pit recess": "Snížení mísy",
-   "Pit finish": "Povrch mísy"
+   "Pit finish": "Povrch mísy",
+   "Mulch": "Mulč",
+   "Leaf density": "Hustota olistění",
+   "Lanes": "Jízdní pruhy",
+   "Thuja": "Zerav",
+   "Stall width": "Šířka stání",
+   "Aisle": "Ulička",
+   "Layered": "Patrovitý",
+   "Wild hedgerow": "Volný živý plot",
+   "Beech": "Buk",
+   "Right only": "Pouze vpravo",
+   "Oleander": "Oleandr",
+   "Plane": "Platanová",
+   "Myrtle": "Myrta",
+   "Mature height": "Výška v dospělosti",
+   "Clump": "Trs",
+   "Fruit": "Plody",
+   "Laurel": "Vavřín",
+   "Base Offset": "Odsazení základny",
+   "Fastigiate": "Štíhlý vzpřímený",
+   "Grate": "Mříž",
+   "Rounded": "Zaoblený",
+   "Lamps": "Lampy",
+   "Start elevation": "Počáteční výška",
+   "Pine": "Borová",
+   "Acceleration / deceleration lanes": "Připojovací / odbočovací pruhy",
+   "Paving (slabs)": "Dlažba (desky)",
+   "Leaf shape": "Tvar listu",
+   "Stall depth": "Hloubka stání",
+   "Rosette": "Růžice",
+   "Winter": "Zima",
+   "Rotation": "Otočení",
+   "Flat at level": "Vodorovně ve výšce",
+   "Privet": "Ptačí zob",
+   "Gravel": "Štěrk",
+   "Evergreen": "Stálezelený",
+   "Compound pinnate": "Zpeřený složený",
+   "Instance": "Instance",
+   "Porphyry setts": "Porfyrové kostky",
+   "Worn / dry patches": "Vyšlapaná / suchá místa",
+   "Dimensions": "Kóty",
+   "Sloped start → end": "Spád začátek → konec",
+   "Trunk + rosette": "Kmen s růžicí",
+   "Asphalt": "Asfalt",
+   "End elevation": "Koncová výška",
+   "Pinnate palm": "Zpeřená palma",
+   "Cordate": "Srdčitý",
+   "Palmate": "Dlanitý",
+   "Clumping fan palm": "Trsnatá vějířovitá palma",
+   "Flowering from (month)": "Kvetení od (měsíc)",
+   "Kerb": "Obrubník",
+   "Grey": "Šedá",
+   "Clover / weeds (%)": "Jetel / plevel (%)",
+   "Bark": "Kůra",
+   "Pinnate frond": "Zpeřený list",
+   "Spring": "Jaro",
+   "Main road lanes": "Pruhy hlavní silnice",
+   "Deciduous": "Opadavý",
+   "Decking": "Dřevěná prkna",
+   "Colour tint": "Odstín",
+   "Hawthorn": "Hloh",
+   "Conical": "Kuželovitý",
+   "Green": "Zelená",
+   "Species (look)": "Druh (vzhled)",
+   "Box": "Zimostráz",
+   "Photinia": "Blýskalka",
+   "Finish face: left": "Líc: vlevo",
+   "Orbicular": "Okrouhlý",
+   "Manual": "Ručně",
+   "Rosemary": "Rozmarýn",
+   "Blade width factor": "Součinitel šířky stébla",
+   "Wind response": "Reakce na vítr",
+   "Dry tip / worn colour": "Barva suchých špiček / opotřebení",
+   "Light pole": "Osvětlovací stožár",
+   "Autumn colour": "Podzimní barva",
+   "Square": "Čtvercový",
+   "Height": "Výška",
+   "Auto from date": "Automaticky podle data",
+   "Upright canes": "Vzpřímené výhony",
+   "Centerline": "Osa",
+   "Palm": "Palmová",
+   "Spreading": "Rozložitý",
+   "Cherry": "Třešňová",
+   "Leaf colour": "Barva listů",
+   "Width": "Šířka",
+   "Blade height": "Výška stébla",
+   "Planting": "Výsadba",
+   "Edging": "Lem",
+   "Weeping": "Převislý",
+   "Yew": "Tis",
+   "Grass": "Tráva",
+   "Succulent": "Sukulentní",
+   "Default blade height": "Výchozí výška stébla",
+   "Lavender": "Levandule",
+   "Left only": "Pouze vlevo",
+   "Concrete": "Beton",
+   "Ovate": "Vejčitý",
+   "Stone slabs": "Kamenné desky",
+   "Clipped": "Stříhaný",
+   "Leaf habit": "Olistění",
+   "Flowering to (month)": "Kvetení do (měsíc)",
+   "Location Line": "Umisťovací čára",
+   "Central left-turn lane": "Středový odbočovací pruh vlevo",
+   "Form": "Tvar",
+   "Density (blades/m²)": "Hustota (stébel/m²)",
+   "Stalls": "Stání",
+   "Leylandii": "Cypřišek Leylandův",
+   "Flat": "Plochý",
+   "Seed": "Semínko",
+   "Season": "Roční období",
+   "Default density (blades/m²)": "Výchozí hustota (stébel/m²)",
+   "Layout": "Uspořádání",
+   "Broad": "Široký",
+   "Paving (setts)": "Dlažba (kostky)",
+   "Lobed": "Laločnatý",
+   "Alternating": "Střídavě",
+   "Elevation": "Výška",
+   "Umbrella": "Deštníkovitý",
+   "Pittosporum": "Lepnice",
+   "Raised kerb 15 cm": "Zvýšený obrubník 15 cm",
+   "Mature crown spread": "Průměr koruny",
+   "Cork": "Korková",
+   "Clipped hedge": "Stříhaný živý plot",
+   "Wide-blade species share": "Podíl širokolistých druhů",
+   "Tree row species": "Druh stromořadí",
+   "Construction": "Konstrukce",
+   "Variation": "Variace",
+   "Summer": "Léto",
+   "Channelized islands": "Usměrňovací ostrůvky",
+   "Top Offset": "Odsazení horní",
+   "Season mode": "Režim ročního období",
+   "Colour": "Barva",
+   "Angle (°)": "Úhel (°)",
+   "Bamboo": "Bambus",
+   "Low mound": "Nízký polštář",
+   "Firethorn": "Hlohyně",
+   "Broad-leaf herb": "Širokolistá bylina",
+   "Autumn": "Podzim",
+   "Species": "Druh",
+   "Needle": "Jehlice",
+   "Brown": "Hnědá",
+   "Grass pavers": "Zatravňovací dlažba",
+   "Symmetric": "Symetricky",
+   "Sidewalk paving": "Dlažba chodníku",
+   "Linear": "Čárkovitý",
+   "None": "Žádný",
+   "Stall length": "Délka stání",
+   "White": "Bílá",
+   "Scale": "Šupina",
+   "Parking": "Parkování",
+   "Follow terrain": "Sleduje terén",
+   "Cloud": "Oblakovitý",
+   "Canopy radius": "Poloměr koruny",
+   "Generation": "Generování",
+   "Stall length along road": "Délka stání podél silnice",
+   "Climbing": "Popínavý",
+   "Finish face: right": "Líc: vpravo",
+   "Pedestrian crossings": "Přechody pro chodce",
+   "Joining road lanes": "Pruhy připojené silnice",
+   "Holly": "Cesmína",
+   "Flower colour": "Barva květů",
+   "Lanceolate": "Kopinatý",
+   "Leaves": "Listy",
+   "Escallonia": "Eskalonie",
+   "Paving": "Dlažba",
+   "Roundabout": "Kruhový objezd",
+   "Top shape": "Tvar vrcholu",
+   "Soil": "Zemina",
+   "Constraints": "Vazby",
+   "Habit": "Habitus",
+   "Fan": "Vějířovitý",
+   "Dome": "Kopulovitý",
+   "Round": "Kruhový",
+   "Wildflowers (%)": "Luční květiny (%)",
+   "Columnar": "Sloupovitý",
+   "Tree spacing": "Rozteč stromů",
+   "Fan palm": "Vějířovitá palma",
+   "Kind": "Druh",
+   "Flowers": "Květy",
+   "Informal": "Volný",
+   "Fruit density (%)": "Hustota plodů (%)",
+   "Leaf size": "Velikost listu",
+   "Bell": "Zvonek",
+   "Double": "Plný",
+   "Flower density (%)": "Hustota květů (%)",
+   "Smooth": "Celokrajný",
+   "Leaflets (compound)": "Lístky (složený)",
+   "Fruit colour": "Barva plodů",
+   "Oblate": "Zploštělý",
+   "Marking colour": "Barva značení",
+   "Ovoid": "Vejčitý plod",
+   "Cup": "Miska",
+   "Default flower density (%)": "Výchozí hustota květů (%)",
+   "Nut": "Ořech",
+   "Fruit ripe (month)": "Zrání (měsíc)",
+   "Margin": "Okraj",
+   "Fruit drop (month)": "Opad (měsíc)",
+   "Umbel": "Okolík",
+   "Spike": "Klas",
+   "Catkin": "Jehněda",
+   "Fruit shape": "Tvar plodu",
+   "Fruit set (month)": "Násada plodů (měsíc)",
+   "Sphere": "Koule",
+   "Flower shape": "Tvar květu",
+   "Pear": "Hruškovitý",
+   "Fruit count": "Počet plodů",
+   "Fruit size": "Velikost plodu",
+   "Leaf colour 2": "Barva listů 2",
+   "Ripe colour": "Barva zralých",
+   "Autumn colour 2": "Podzimní barva 2",
+   "Serrated": "Pilovitý",
+   "Flower size": "Velikost květu",
+   "Unripe colour": "Barva nezralých",
+   "Default fruit density (%)": "Výchozí hustota plodů (%)",
+   "Single": "Jednoduchý",
+   "Drupe": "Peckovice"
+  }
+ },
+ "instance": {
+  "plant": {
+   "height": {
+    "label": "Height",
+    "group": "Dimensions",
+    "default_from": "height",
+    "unit": "m"
+   },
+   "radius": {
+    "label": "Canopy radius",
+    "group": "Dimensions",
+    "default_from": "crown",
+    "factor": 0.5,
+    "unit": "m"
+   },
+   "rotation": {
+    "label": "Rotation",
+    "group": "Dimensions",
+    "unit": "deg",
+    "default": 0.0
+   },
+   "variation": {
+    "label": "Variation",
+    "group": "Generation",
+    "default": 0.5
+   },
+   "seed": {
+    "label": "Seed",
+    "group": "Generation",
+    "default": 1.0
+   },
+   "season_mode": {
+    "label": "Season mode",
+    "group": "Season",
+    "choices": [
+     [
+      "Auto from date",
+      "Auto from date"
+     ],
+     [
+      "Manual",
+      "Manual"
+     ]
+    ],
+    "default": "Auto from date"
+   },
+   "season": {
+    "label": "Season",
+    "group": "Season",
+    "choices": [
+     [
+      "Spring",
+      "Spring"
+     ],
+     [
+      "Summer",
+      "Summer"
+     ],
+     [
+      "Autumn",
+      "Autumn"
+     ],
+     [
+      "Winter",
+      "Winter"
+     ]
+    ],
+    "default": "Summer"
+   },
+   "wind": {
+    "label": "Wind response",
+    "group": "Wind",
+    "default": 1.0
+   },
+   "flower_density": {
+    "label": "Flower density (%)",
+    "group": "Generation",
+    "default_from": "flower_density"
+   },
+   "fruit_density": {
+    "label": "Fruit density (%)",
+    "group": "Generation",
+    "default_from": "fruit_density"
+   }
+  },
+  "lawn": {
+   "density": {
+    "label": "Density (blades/m²)",
+    "group": "Instance",
+    "default_from": "density"
+   },
+   "height": {
+    "label": "Blade height",
+    "group": "Instance",
+    "default_from": "blade_height",
+    "unit": "m"
+   },
+   "worn": {
+    "label": "Worn / dry patches",
+    "group": "Instance",
+    "default": 0.0
+   }
+  },
+  "hedge": {
+   "location": {
+    "label": "Location Line",
+    "group": "Constraints",
+    "choices": [
+     [
+      "Centerline",
+      "Centerline"
+     ],
+     [
+      "Finish face: left",
+      "Finish face: left"
+     ],
+     [
+      "Finish face: right",
+      "Finish face: right"
+     ]
+    ],
+    "default": "Centerline"
+   },
+   "width": {
+    "label": "Width",
+    "group": "Dimensions",
+    "default_from": "width",
+    "unit": "m"
+   },
+   "base_offset": {
+    "label": "Base Offset",
+    "group": "Constraints",
+    "default": 0.0,
+    "unit": "m"
+   },
+   "top_offset": {
+    "label": "Top Offset",
+    "group": "Constraints",
+    "default": 0.0,
+    "unit": "m"
+   },
+   "seed": {
+    "label": "Seed",
+    "group": "Generation",
+    "default": 11.0
+   }
+  },
+  "road": {
+   "location": {
+    "label": "Location Line",
+    "group": "Constraints",
+    "choices": [
+     [
+      "Centerline",
+      "Centerline"
+     ],
+     [
+      "Finish face: left",
+      "Finish face: left"
+     ],
+     [
+      "Finish face: right",
+      "Finish face: right"
+     ]
+    ],
+    "default": "Centerline"
+   },
+   "grade": {
+    "label": "Grading",
+    "group": "Constraints",
+    "choices": [
+     [
+      "Follow terrain",
+      "Follow terrain"
+     ],
+     [
+      "Flat at level",
+      "Flat at level"
+     ],
+     [
+      "Sloped start → end",
+      "Sloped start → end"
+     ]
+    ],
+    "default": "Follow terrain"
+   },
+   "start_elevation": {
+    "label": "Start elevation",
+    "group": "Constraints",
+    "default": 0.0,
+    "unit": "m"
+   },
+   "end_elevation": {
+    "label": "End elevation",
+    "group": "Constraints",
+    "default": 0.0,
+    "unit": "m"
+   }
+  },
+  "junction": {
+   "lanes_major": {
+    "label": "Main road lanes",
+    "group": "Lanes",
+    "default": 1.0
+   },
+   "lanes_minor": {
+    "label": "Joining road lanes",
+    "group": "Lanes",
+    "default": 1.0
+   },
+   "roundabout": {
+    "label": "Roundabout",
+    "group": "Layout",
+    "default": false
+   },
+   "islands": {
+    "label": "Channelized islands",
+    "group": "Layout",
+    "default": false
+   },
+   "left_turn": {
+    "label": "Central left-turn lane",
+    "group": "Layout",
+    "default": false
+   },
+   "exit_entry": {
+    "label": "Acceleration / deceleration lanes",
+    "group": "Layout",
+    "default": false
+   },
+   "crossings": {
+    "label": "Pedestrian crossings",
+    "group": "Layout",
+    "default": true
+   }
+  },
+  "path": {
+   "location": {
+    "label": "Location Line",
+    "group": "Constraints",
+    "choices": [
+     [
+      "Centerline",
+      "Centerline"
+     ],
+     [
+      "Finish face: left",
+      "Finish face: left"
+     ],
+     [
+      "Finish face: right",
+      "Finish face: right"
+     ]
+    ],
+    "default": "Centerline"
+   },
+   "grade": {
+    "label": "Grading",
+    "group": "Constraints",
+    "choices": [
+     [
+      "Follow terrain",
+      "Follow terrain"
+     ],
+     [
+      "Flat at level",
+      "Flat at level"
+     ],
+     [
+      "Sloped start → end",
+      "Sloped start → end"
+     ]
+    ],
+    "default": "Follow terrain"
+   },
+   "start_elevation": {
+    "label": "Start elevation",
+    "group": "Constraints",
+    "default": 0.0,
+    "unit": "m"
+   },
+   "end_elevation": {
+    "label": "End elevation",
+    "group": "Constraints",
+    "default": 0.0,
+    "unit": "m"
+   }
   }
  }
 }

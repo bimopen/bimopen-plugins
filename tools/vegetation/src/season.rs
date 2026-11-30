@@ -47,6 +47,33 @@ pub fn fruit(s: &Species, m: u8) -> FruitState {
     else { FruitState::None }
 }
 
+/// Seasonal state of the vegetation on a day of year at a latitude (seasonState).
+#[derive(Debug, Clone)]
+pub struct SeasonState { pub leaf: f64, pub autumn: f64, pub young: f64, pub name: &'static str, pub d: f64, pub amp: f64, pub month: u8 }
+
+pub fn season_state(lat: f64, doy: f64) -> SeasonState {
+    let d = if lat < 0.0 { (doy + 182.0) % 365.0 } else { doy };
+    let amp = ((lat.abs() - 12.0) / 22.0).clamp(0.0, 1.0);
+    let (mut leaf, mut autumn, mut young) =
+        if d < 75.0 || d > 335.0 { (0.0, 1.0, 0.0) }
+        else if d < 135.0 { ((d - 75.0) / 60.0, 0.0, 1.0 - (d - 75.0) / 60.0) }
+        else if d < 255.0 { (1.0, 0.0, 0.0) }
+        else { (1.0 - ((d - 292.0) / 43.0).max(0.0), ((d - 255.0) / 60.0).min(1.0), 0.0) };
+    leaf = 1.0 - (1.0 - leaf) * amp;
+    autumn *= amp;
+    young *= amp;
+    let name = if d < 75.0 || d > 335.0 { "winter" } else if d < 160.0 { "spring" } else if d < 255.0 { "summer" } else { "autumn" };
+    let month = (((d - 1.0) / 30.42).floor() as i64 + 1).min(12) as u8;
+    SeasonState { leaf, autumn, young, name: if amp < 0.2 { "tropical" } else { name }, d, amp, month }
+}
+
+/// Day of the year, 1 = 1 January.
+pub fn day_of_year(y: i32, m: u8, d: u8) -> f64 {
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let cum = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    (cum[(m.clamp(1, 12) - 1) as usize] + d as i32 + if leap && m > 2 { 1 } else { 0 }) as f64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

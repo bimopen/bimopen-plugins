@@ -14,21 +14,24 @@ pub fn section(kind: &str, ty: &serde_json::Value) -> Vec<Band> {
         "hedge" => { let w = f("width", 0.6) * 0.7; vec![Band { a: -w / 2.0, b: w / 2.0, h: f("height", 1.5) * 0.9, mat: "hedge" }] }
         // Carriageway | verge | kerb | sidewalk, on both sides.
         // Carriageway | verge | parking bay | kerb | sidewalk, on both sides.
-        "road" => {
-            let (w, v, k, s) = (f("width", 6.0) / 2.0, f("verge", 1.0), f("kerb", 0.15), f("sidewalk", 1.5));
+        // A path: the same bands, only those with a width.
+        "road" | "path" => {
+            let road = kind == "road";
+            let (w, v, k, s) = if road { (f("width", 6.0) / 2.0, f("verge", 1.0), f("kerb", 0.15), f("sidewalk", 1.5)) } else { (f("width", 1.2) / 2.0, f("verge", 0.0), f("kerb", 0.0), f("sidewalk", 0.0)) };
             let bay = f("parking_bay", 0.0);
-            let mut out = vec![Band { a: -w, b: w, h: 0.02, mat: "asphalt" }];
+            // «Kerb»: raised 15 cm over the sidewalk, a low edging, or none (the sidewalk runs on).
+            let (kh, kmat) = match ty["kerb_type"].as_str() { Some("None") => (0.15, "sidewalk"), Some("Edging") => (0.06, "kerb"), _ => (0.18, "kerb") };
+            let mut out = vec![if road { Band { a: -w, b: w, h: 0.02, mat: "asphalt" } } else { Band { a: -w, b: w, h: 0.03, mat: "gravel" } }];
             for sg in [-1.0, 1.0] {
                 let span = |a: f64, b: f64| if sg > 0.0 { (a, b) } else { (-b, -a) };
-                let (a, b) = span(w, w + v); out.push(Band { a, b, h: 0.05, mat: "verge" });
+                if road || v > 0.0 { let (a, b) = span(w, w + v); out.push(Band { a, b, h: 0.05, mat: "verge" }); }
                 if bay > 0.0 { let (a, b) = span(w + v, w + v + bay); out.push(Band { a, b, h: 0.02, mat: "bay" }); }
                 let w = w + bay;
-                let (a, b) = span(w + v, w + v + k); out.push(Band { a, b, h: 0.18, mat: "kerb" });
-                let (a, b) = span(w + v + k, w + v + k + s); out.push(Band { a, b, h: 0.15, mat: "sidewalk" });
+                if road || k > 0.0 { let (a, b) = span(w + v, w + v + k); out.push(Band { a, b, h: kh, mat: kmat }); }
+                if road || s > 0.0 { let (a, b) = span(w + v + k, w + v + k + s); out.push(Band { a, b, h: 0.15, mat: "sidewalk" }); }
             }
             out
         }
-        "path" => { let w = f("width", 1.2) / 2.0; vec![Band { a: -w, b: w, h: 0.03, mat: "gravel" }] }
         "parking" => { let d = f("depth", 5.0); vec![Band { a: 0.0, b: d, h: 0.02, mat: "asphalt" }] }
         _ => vec![],
     }
@@ -231,11 +234,22 @@ pub fn plan(kind: &str, ty: &serde_json::Value, line: &[(f64, f64)]) -> Vec<(Vec
     let mut offs: Vec<f64> = section(kind, ty).iter().flat_map(|b| [b.a, b.b]).collect();
     offs.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
     let mut out: Vec<_> = offs.iter().map(|&o| (offset(line, o), false)).collect();
-    if kind == "parking" {
+    if kind == "parking" { out.extend(stall_lines(ty, line).into_iter().map(|l| (l, false))); }
+    out
+}
+
+/// A roadside parking strip's stall lines.
+pub fn stall_lines(ty: &serde_json::Value, line: &[(f64, f64)]) -> Vec<Vec<(f64, f64)>> {
+    let mut out = vec![];
+    {
         let (w, d) = (ty["stall"].as_f64().unwrap_or(2.5), ty["depth"].as_f64().unwrap_or(5.0));
-        for (p, n) in every(line, w) {
-            let (ox, oy) = (p.0 - n.1 * w / 2.0, p.1 + n.0 * w / 2.0);
-            out.push((vec![(ox, oy), (ox + n.0 * d, oy + n.1 * d)], false));
+        // «Angle»: 0 square to the road, else the stall lines lean by it, spaced w / sin.
+        let a = ty["angle"].as_f64().unwrap_or(0.0).clamp(0.0, 89.0).to_radians();
+        let (step, lean) = if a > 0.0 { (w / a.sin(), d / a.tan()) } else { (w, 0.0) };
+        for (p, n) in every(line, step) {
+            let t = (n.1, -n.0);
+            let (ox, oy) = (p.0 - n.1 * step / 2.0, p.1 + n.0 * step / 2.0);
+            out.push(vec![(ox, oy), (ox + n.0 * d + t.0 * lean, oy + n.1 * d + t.1 * lean)]);
         }
     }
     out
@@ -254,7 +268,13 @@ fn offset(line: &[(f64, f64)], o: f64) -> Vec<(f64, f64)> {
 }
 
 /// Stall lines across a parking area's bounding box, clipped to stall centres inside it.
-pub fn area_stalls(poly: &[(f64, f64)], w: f64, d: f64) -> Vec<Vec<(f64, f64)>> {
+pub fn area_stalls(poly: &[(f64, f64)], w: f64, d: f64) -> Vec<Vec<(f64, f64)>> { area_stalls_aisle(poly, w, d, 6.0, 90.0) }
+
+/// Stall lines in rows `aisle` apart, leaning at `angle` degrees to the row (90 square).
+pub fn area_stalls_aisle(poly: &[(f64, f64)], w: f64, d: f64, aisle: f64, angle: f64) -> Vec<Vec<(f64, f64)>> {
+    let a = angle.clamp(15.0, 90.0).to_radians();
+    let (w, d) = ((w / a.sin()).max(0.5), d.max(0.5));
+    let lean = d / a.tan();
     let (x0, x1) = poly.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
     let (y0, y1) = poly.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p.1), a.1.max(p.1)));
     let mut out = vec![];
@@ -262,10 +282,10 @@ pub fn area_stalls(poly: &[(f64, f64)], w: f64, d: f64) -> Vec<Vec<(f64, f64)>> 
     while y + d <= y1 + 1e-9 {
         let mut x = x0;
         while x + w <= x1 + 1e-9 {
-            if crate::lawn::inside((x + w / 2.0, y + d / 2.0), poly) { out.push(vec![(x, y), (x, y + d)]); }
+            if crate::lawn::inside((x + w / 2.0, y + d / 2.0), poly) { out.push(vec![(x, y), (x + lean, y + d)]); }
             x += w;
         }
-        y += d + 6.0;
+        y += d + aisle.max(0.0);
     }
     out
 }
