@@ -469,12 +469,16 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                 } else if let Some(sp) = &tree {
                     let mut sp = sp.clone();
                     (sp.height, sp.crown) = (Some(8.0), Some(4.0));
-                    let (trunk, crown) = crate::shape::plant_meshes(&sp, lod);
-                    if !out.meshes.iter().any(|m| m.key == "street-tree/trunk") {
+                    // In the project's season, as the garden's plants.
+                    let parts = crate::tree::plant_parts(&sp, lod, 1, ss);
+                    let (trunk, crown) = (parts.bark, parts.leaves);
+                    // (Its meshes by the season's day: the host keeps a mesh by its key.)
+                    let st = format!("street-tree@{}", ss.d as i32);
+                    if !out.meshes.iter().any(|m| m.key == format!("{st}/trunk")) {
                         leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf));
                         out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
-                        out.meshes.push(mesh("street-tree/trunk".into(), trunk, "bark"));
-                        leaf_meshes(&mut out, "street-tree/crown", crown);
+                        out.meshes.push(mesh(format!("{st}/trunk"), trunk, "bark"));
+                        leaf_meshes(&mut out, &format!("{st}/crown"), crown);
                     }
                     // The tree stands on the pit's soil: the sidewalk's top less the recess.
                     let mut tp = t.clone();
@@ -504,14 +508,14 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                         out.meshes.push(mesh(kk.clone(), k, "pit-kerb"));
                         // Root flare blended into the trunk, standing on the soil.
                         let rt = (8.0f64 * 0.018).max(0.02);
-                        out.meshes.push(mesh("street-tree/flare".into(), crate::shape::root_flare(rt, (rt * 3.5).max(0.15), 11, lod), "bark"));
+                        out.meshes.push(mesh(format!("{st}/flare"), crate::shape::root_flare(rt, (rt * 3.5).max(0.15), 11, lod), "bark"));
                     }
                     if fin == "Grate" { tp[11] = t[11] - 0.005; } else { tp[11] = soil[11] + 0.004; }
                     out.instances.push(Instance { mesh: pk.clone(), transform: tp, tint: (1.0, 1.0, 1.0) });
                     out.instances.push(Instance { mesh: kk, transform: t.clone(), tint: (1.0, 1.0, 1.0) });
-                    out.instances.push(Instance { mesh: "street-tree/flare".into(), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
-                    out.instances.push(Instance { mesh: "street-tree/trunk".into(), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
-                    for k in out.meshes.iter().filter(|m| m.key.starts_with("street-tree/crown")).map(|m| m.key.clone()).collect::<Vec<_>>() {
+                    out.instances.push(Instance { mesh: format!("{st}/flare"), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
+                    out.instances.push(Instance { mesh: format!("{st}/trunk"), transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
+                    for k in out.meshes.iter().filter(|m| m.key.starts_with(&format!("{st}/crown"))).map(|m| m.key.clone()).collect::<Vec<_>>() {
                         out.instances.push(Instance { mesh: k, transform: soil.clone(), tint: (1.0, 1.0, 1.0) });
                     }
                 }

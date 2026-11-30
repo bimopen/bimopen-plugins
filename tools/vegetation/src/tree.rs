@@ -1145,6 +1145,7 @@ pub fn js_shape(leaf: &str) -> &'static str {
 }
 
 /// Representative camera distance of each LOD level.
+/// (The 3D views size and thin the cards by their own distance from the eye.)
 pub const LOD_DIST: [f64; 3] = [0.0, 10.0, 100.0];
 
 /// Bark and leaf meshes of a species (metres, Z up, origin at the plant's ground point). LOD 0 finest .. 2 coarse.
