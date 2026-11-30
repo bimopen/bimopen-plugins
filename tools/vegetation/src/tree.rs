@@ -368,7 +368,9 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, Mesh) {
     // budget: leaves fill what the bark leaves; fewer cards grow to keep coverage
     let budget = [60_000usize, 15_000, 3_000][lod as usize];
     let bark_tris = b.bark.idx.len() / 3;
-    let per = if lod == 2 { 2 } else { 4 };
+    // Leaves per card (each an ovate outline of 4 triangles), crossed cards at fine LOD.
+    let nl: usize = match lod { 0 => 5, 1 => 3, _ => 1 };
+    let per = nl * 4 * if lod == 2 { 1 } else { 2 };
     let room = budget.saturating_sub(bark_tris).max(budget / 5);
     let mut cards = std::mem::take(&mut b.cards);
     let want = if lod == 2 { (room / per).min(48) } else { room / per };
@@ -387,21 +389,31 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, Mesh) {
                 let d = norm([a.cos() * tilt.cos(), a.sin() * tilt.cos(), tilt.sin() + 0.2]);
                 let s1 = norm(cross(d, [0.0, 0.0, 1.0]));
                 let s2 = norm(cross(d, s1));
-                (d, if per == 4 { vec![s1, s2] } else { vec![s1] })
+                (d, if lod < 2 { vec![s1, s2] } else { vec![s1] })
             }
         };
         let wid = if c.wid > 0.0 { c.wid } else { c.len * ratio.max(0.6) };
         for side in axes {
             let n = norm(cross(u, side));
-            let base = leaves.sway.len() as u32;
-            for (su, sv) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
-                let q = add(add(c.p, mul(u, sv * c.len)), mul(side, su * wid));
-                leaves.pos.extend(q.map(|x| x as f32));
-                leaves.nrm.extend(n.map(|x| x as f32));
-                leaves.uv.extend([(su + 0.5) as f32, (sv + 0.5) as f32]);
-                leaves.sway.push(1.0);
+            // A sprig: `nl` ovate leaves spread over the card, each tip outward.
+            for k in 0..nl {
+                let (cu, cv, sc) = if nl == 1 { (0.0, 0.0, 1.0) } else {
+                    let a = k as f64 / nl as f64 * TAU + rng.f() * 0.6;
+                    (0.28 * a.cos(), 0.28 * a.sin(), 0.55)
+                };
+                let ang = if nl == 1 { 0.0 } else { (cv).atan2(cu) - std::f64::consts::FRAC_PI_2 };
+                let (ca, sa) = (ang.cos(), ang.sin());
+                let base = leaves.sway.len() as u32;
+                for (su, sv) in [(0.0, -0.5), (0.32, -0.2), (0.3, 0.2), (0.0, 0.5), (-0.3, 0.2), (-0.32, -0.2)] {
+                    let (ru, rv) = (su * ca - sv * sa, su * sa + sv * ca);
+                    let q = add(add(c.p, mul(u, (cv + rv * sc) * c.len)), mul(side, (cu + ru * sc * wid / c.len.max(1e-6)) * c.len));
+                    leaves.pos.extend(q.map(|x| x as f32));
+                    leaves.nrm.extend(n.map(|x| x as f32));
+                    leaves.uv.extend([(su + 0.5) as f32, (sv + 0.5) as f32]);
+                    leaves.sway.push(1.0);
+                }
+                leaves.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3, base, base + 3, base + 4, base, base + 4, base + 5]);
             }
-            leaves.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
         }
     }
     // fit to the species height and crown, base on the ground
