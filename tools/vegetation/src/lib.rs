@@ -42,7 +42,8 @@ impl Guest for Site {
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
             out.meshes.push(mesh(format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
-            let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z];
+            // The lawn's ground 15 mm over the terrain, as the mockup lifts it.
+            let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z + 0.015];
             out.instances.push(Instance { mesh: format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), transform: id.to_vec(), tint: (1.0, 1.0, 1.0) });
             let tp: Vec<Point2> = crate::lawn::tufts(&poly, lod).into_iter().map(|(x, y)| Point2 { x, y }).collect();
             let tz = bimopen::plugin::host::terrain_heights(&tp);
