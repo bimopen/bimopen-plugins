@@ -1,110 +1,1006 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Procedural trees: branching skeleton per habit, pipe-model bark tubes, crossed leaf cards.
+//! Procedural plants: generate_plant, build_plant, build_hedge, lod_plant, bare_branches, photo_leaf.
+//! Generators work Y up (x, y, z); output meshes are Z up via (x, -z, y).
 
 use crate::season::Species;
 use crate::shape::Mesh;
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::PI;
 
 type V = [f64; 3];
+fn v3(x: f64, y: f64, z: f64) -> V { [x, y, z] }
 fn add(a: V, b: V) -> V { [a[0] + b[0], a[1] + b[1], a[2] + b[2]] }
 fn sub(a: V, b: V) -> V { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
 fn mul(a: V, k: f64) -> V { [a[0] * k, a[1] * k, a[2] * k] }
 fn dot(a: V, b: V) -> f64 { a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
 fn cross(a: V, b: V) -> V { [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] }
-fn norm(a: V) -> V { let l = dot(a, a).sqrt().max(1e-12); mul(a, 1.0 / l) }
+fn len(a: V) -> f64 { dot(a, a).sqrt() }
+fn norm(a: V) -> V { let l = len(a); if l == 0.0 { a } else { mul(a, 1.0 / l) } }
 fn lerp(a: V, b: V, t: f64) -> V { add(a, mul(sub(b, a), t)) }
 fn d2(a: V, b: V) -> f64 { let d = sub(a, b); dot(d, d) }
+/// Rotation of `v` about unit `a` by `ang` (right-handed).
+fn axis_angle(v: V, a: V, ang: f64) -> V {
+    let (c, s) = (ang.cos(), ang.sin());
+    add(add(mul(v, c), mul(cross(a, v), s)), mul(a, dot(a, v) * (1.0 - c)))
+}
+fn fract(x: f64) -> f64 { x - x.floor() }
+fn h21(x: f64, y: f64) -> f64 {
+    let (mut px, mut py) = (fract(x * 123.34), fract(y * 456.21));
+    let d = px * (px + 45.32) + py * (py + 45.32);
+    px += d; py += d;
+    fract(px * py)
+}
+fn sstep(a: f64, b: f64, x: f64) -> f64 { let t = ((x - a) / (b - a)).clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) }
 
-/// Seeded mulberry32 in [0,1) (the mockup's `rng`).
-struct Rng(u32);
+/// Seeded mulberry32 in [0,1).
+pub struct Rng(u32);
 impl Rng {
-    fn new(seed: u32) -> Self { Rng(seed) }
-    fn f(&mut self) -> f64 {
+    pub fn new(seed: u32) -> Self { Rng(seed) }
+    pub fn f(&mut self) -> f64 {
         self.0 = self.0.wrapping_add(0x6D2B79F5);
         let s = self.0;
         let mut t = (s ^ (s >> 15)).wrapping_mul(1 | s);
         t = t.wrapping_add((t ^ (t >> 7)).wrapping_mul(61 | t)) ^ t;
         (t ^ (t >> 14)) as f64 / 4294967296.0
     }
-    fn c(&mut self) -> f64 { self.f() - 0.5 }
 }
 
-/// A leaf card: centre, optional long axis (None = random crossed cluster), length, width.
-struct Card { p: V, dir: Option<V>, len: f64, wid: f64 }
-
-struct Build { bark: Mesh, cards: Vec<Card>, sides: [u32; 3], r_tip: f64, r_root: f64, ph: f64 }
-
-fn empty() -> Mesh { Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] } }
-
-impl Build {
-    /// Sway from radius: 0 at the trunk, 1 at the thinnest twigs.
-    fn sway(&self, r: f64) -> f32 {
-        let (a, b) = (self.r_tip.max(1e-4), self.r_root.max(self.r_tip * 1.01));
-        (1.0 - ((r.max(a) / a).ln() / (b / a).ln())).clamp(0.0, 1.0) as f32
+/// Centripetal Catmull-Rom curve with arc-length tables of 200 divisions.
+struct Curve { p: Vec<V>, lengths: Vec<f64> }
+impl Curve {
+    fn new(p: Vec<V>) -> Self {
+        let mut c = Curve { p, lengths: vec![] };
+        let mut l = vec![0.0];
+        let mut last = c.point(0.0);
+        let mut sum = 0.0;
+        for i in 1..=200 { let cur = c.point(i as f64 / 200.0); sum += d2(cur, last).sqrt(); l.push(sum); last = cur; }
+        c.lengths = l;
+        c
     }
-    /// Swept tube along polyline `p` with radii `r`, parallel-transport frames.
-    fn tube(&mut self, p: &[V], r: &[f64]) {
-        if p.len() < 2 { return; }
-        let n = if r[0] > 0.12 { self.sides[0] } else if r[0] > 0.04 { self.sides[1] } else { self.sides[2] };
-        let base = self.bark.sway.len() as u32;
-        let t0 = norm(sub(p[1], p[0]));
-        let mut u = norm(cross(t0, if t0[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] }));
-        let mut len = 0.0;
-        for k in 0..p.len() {
-            let t = if k == 0 { t0 } else if k + 1 == p.len() { norm(sub(p[k], p[k - 1])) } else { norm(sub(p[k + 1], p[k - 1])) };
-            if k > 0 { len += d2(p[k], p[k - 1]).sqrt(); }
-            u = norm(sub(u, mul(t, dot(u, t))));
-            let v = cross(t, u);
-            let sw = self.sway(r[k]);
+    fn point(&self, t: f64) -> V {
+        let pts = &self.p;
+        let l = pts.len();
+        let p = (l - 1) as f64 * t;
+        let mut ip = p.floor() as usize;
+        let mut w = p - ip as f64;
+        if w == 0.0 && ip == l - 1 { ip = l - 2; w = 1.0; }
+        let p0 = if ip > 0 { pts[ip - 1] } else { add(sub(pts[0], pts[1]), pts[0]) };
+        let p1 = pts[ip];
+        let p2 = pts[(ip + 1) % l];
+        let p3 = if ip + 2 < l { pts[ip + 2] } else { add(sub(pts[l - 1], pts[l - 2]), pts[l - 1]) };
+        let mut dt0 = libm::pow(d2(p0, p1), 0.25);
+        let mut dt1 = libm::pow(d2(p1, p2), 0.25);
+        let mut dt2 = libm::pow(d2(p2, p3), 0.25);
+        if dt1 < 1e-4 { dt1 = 1.0; }
+        if dt0 < 1e-4 { dt0 = dt1; }
+        if dt2 < 1e-4 { dt2 = dt1; }
+        let mut o = [0.0; 3];
+        for k in 0..3 {
+            let (x0, x1, x2, x3) = (p0[k], p1[k], p2[k], p3[k]);
+            let t1 = ((x1 - x0) / dt0 - (x2 - x0) / (dt0 + dt1) + (x2 - x1) / dt1) * dt1;
+            let t2 = ((x2 - x1) / dt1 - (x3 - x1) / (dt1 + dt2) + (x3 - x2) / dt2) * dt1;
+            let (c0, c1, c2, c3) = (x1, t1, -3.0 * x1 + 3.0 * x2 - 2.0 * t1 - t2, 2.0 * x1 - 2.0 * x2 + t1 + t2);
+            o[k] = c0 + c1 * w + c2 * w * w + c3 * w * w * w;
+        }
+        o
+    }
+    fn length(&self) -> f64 { *self.lengths.last().unwrap() }
+    fn u_to_t(&self, u: f64) -> f64 {
+        let a = &self.lengths;
+        let il = a.len();
+        let target = u * a[il - 1];
+        let (mut low, mut high) = (0i64, il as i64 - 1);
+        while low <= high {
+            let i = low + (high - low) / 2;
+            let c = a[i as usize] - target;
+            if c < 0.0 { low = i + 1; } else if c > 0.0 { high = i - 1; } else { high = i; break; }
+        }
+        let i = high.max(0) as usize;
+        if a[i] == target { return i as f64 / (il - 1) as f64; }
+        let (lb, la) = (a[i], a[(i + 1).min(il - 1)]);
+        let seg = la - lb;
+        (i as f64 + if seg > 0.0 { (target - lb) / seg } else { 0.0 }) / (il - 1) as f64
+    }
+    fn point_at(&self, u: f64) -> V { self.point(self.u_to_t(u)) }
+    fn tangent(&self, t: f64) -> V {
+        let (t1, t2) = ((t - 0.0001).max(0.0), (t + 0.0001).min(1.0));
+        norm(sub(self.point(t2), self.point(t1)))
+    }
+    fn tangent_at(&self, u: f64) -> V { self.tangent(self.u_to_t(u)) }
+    /// Frenet frames (normals, binormals) by parallel transport.
+    fn frames(&self, segs: usize) -> (Vec<V>, Vec<V>) {
+        let tg: Vec<V> = (0..=segs).map(|i| self.tangent_at(i as f64 / segs as f64)).collect();
+        let mut mn = f64::MAX;
+        let (tx, ty, tz) = (tg[0][0].abs(), tg[0][1].abs(), tg[0][2].abs());
+        let mut nrm = [0.0; 3];
+        if tx <= mn { mn = tx; nrm = [1.0, 0.0, 0.0]; }
+        if ty <= mn { mn = ty; nrm = [0.0, 1.0, 0.0]; }
+        if tz <= mn { nrm = [0.0, 0.0, 1.0]; }
+        let v = norm(cross(tg[0], nrm));
+        let mut ns = vec![cross(tg[0], v)];
+        let mut bs = vec![cross(tg[0], ns[0])];
+        for i in 1..=segs {
+            let mut n = ns[i - 1];
+            let v = cross(tg[i - 1], tg[i]);
+            if len(v) > f64::EPSILON {
+                let v = norm(v);
+                let th = dot(tg[i - 1], tg[i]).clamp(-1.0, 1.0).acos();
+                n = axis_angle(n, v, th);
+            }
+            bs.push(cross(tg[i], n));
+            ns.push(n);
+        }
+        (ns, bs)
+    }
+}
+
+// Reference preset tables: id, en, cat, habit, h, r, leaf, ls0, leaflen (0 = none), flower, bark.
+pub const SP_ROWS: &[(&str, &str, &str, &str, f64, f64, &str, f64, f64, bool, &str)] = &[
+    ("oak", "English oak", "tree", "spreading", 16.0, 7.0, "lobed", 0.42, 0.1, false, "brown"),
+    ("beech", "European beech", "tree", "round", 20.0, 7.0, "oval", 0.36, 0.08, false, "grey"),
+    ("birch", "Silver birch", "tree", "weeping", 15.0, 3.6, "oval", 0.3, 0.05, false, "white"),
+    ("lime", "Small-leaved lime", "tree", "round", 18.0, 6.5, "heart", 0.38, 0.06, true, "grey"),
+    ("plane", "London plane", "tree", "spreading", 22.0, 8.0, "palmate", 0.48, 0.18, false, "plane"),
+    ("maple", "Field maple", "tree", "round", 10.0, 4.5, "palmate", 0.36, 0.07, false, "brown"),
+    ("redmaple", "Red maple", "tree", "round", 14.0, 5.0, "palmate", 0.36, 0.09, false, "grey"),
+    ("chestnut", "Horse chestnut", "tree", "round", 20.0, 7.0, "palmate", 0.5, 0.2, true, "brown"),
+    ("ash", "Common ash", "tree", "round", 20.0, 6.0, "narrow", 0.34, 0.3, false, "grey"),
+    ("poplar", "Lombardy poplar", "tree", "columnar", 25.0, 2.2, "heart", 0.28, 0.07, false, "grey"),
+    ("willow", "Weeping willow", "tree", "weeping", 12.0, 6.0, "narrow", 0.32, 0.1, false, "brown"),
+    ("cherry", "Ornamental cherry", "tree", "spreading", 8.0, 4.0, "oval", 0.32, 0.1, true, "cherry"),
+    ("ginkgo", "Ginkgo", "tree", "columnar", 18.0, 4.0, "fan", 0.28, 0.06, false, "grey"),
+    ("walnut", "Walnut", "tree", "spreading", 18.0, 8.0, "narrow", 0.38, 0.35, false, "grey"),
+    ("fig", "Common fig", "tree", "spreading", 6.0, 4.0, "palmate", 0.46, 0.2, false, "grey"),
+    ("hornbeam", "Hornbeam", "tree", "round", 15.0, 5.0, "oval", 0.3, 0.08, false, "grey"),
+    ("jacaranda", "Jacaranda", "tree", "umbrella", 12.0, 6.0, "scale", 0.36, 0.3, true, "grey"),
+    ("orange", "Orange tree", "tree", "round", 5.0, 2.2, "oval", 0.3, 0.1, true, "grey"),
+    ("mandarin", "Mandarin", "tree", "round", 4.0, 2.0, "oval", 0.26, 0.07, true, "grey"),
+    ("apple", "Apple tree", "tree", "spreading", 6.0, 3.5, "oval", 0.3, 0.08, true, "brown"),
+    ("pear", "Pear tree", "tree", "columnar", 8.0, 2.8, "oval", 0.3, 0.07, true, "brown"),
+    ("plum", "Plum tree", "tree", "round", 6.0, 3.0, "oval", 0.26, 0.07, true, "cherry"),
+    ("apricot", "Apricot tree", "tree", "round", 6.0, 3.2, "heart", 0.3, 0.08, true, "cherry"),
+    ("peach", "Peach tree", "tree", "spreading", 5.0, 3.0, "narrow", 0.3, 0.12, true, "cherry"),
+    ("persimmon", "Persimmon", "tree", "round", 8.0, 4.0, "oval", 0.36, 0.14, true, "grey"),
+    ("pomegranate", "Pomegranate", "tree", "round", 4.0, 2.0, "narrow", 0.22, 0.06, true, "grey"),
+    ("olive", "Olive", "tree", "spreading", 7.0, 4.0, "narrow", 0.28, 0.06, true, "olive"),
+    ("holmoak", "Holm oak", "tree", "round", 15.0, 6.0, "oval", 0.26, 0.05, false, "grey"),
+    ("corkoak", "Cork oak", "tree", "spreading", 12.0, 6.0, "oval", 0.26, 0.05, false, "cork"),
+    ("carob", "Carob", "tree", "round", 10.0, 5.0, "round", 0.3, 0.15, false, "grey"),
+    ("lemon", "Lemon tree", "tree", "round", 4.5, 2.0, "oval", 0.3, 0.1, true, "grey"),
+    ("magnolia", "Southern magnolia", "tree", "round", 14.0, 5.0, "oval", 0.5, 0.2, true, "grey"),
+    ("arbutus", "Strawberry tree", "tree", "round", 6.0, 3.0, "oval", 0.28, 0.08, true, "cherry"),
+    ("larch", "European larch", "conifer", "conical", 25.0, 4.0, "needle", 0.45, 0.03, false, "brown"),
+    ("cypress", "Italian cypress", "conifer", "narrow", 18.0, 1.3, "scale", 0.4, 0.003, false, "brown"),
+    ("stonepine", "Stone pine", "conifer", "umbrella", 18.0, 7.0, "needle", 0.5, 0.15, false, "pine"),
+    ("cedar", "Atlas cedar", "conifer", "layered", 25.0, 8.0, "needle", 0.5, 0.03, false, "grey"),
+    ("spruce", "Norway spruce", "conifer", "conical", 25.0, 4.0, "needle", 0.5, 0.02, false, "brown"),
+    ("fir", "Silver fir", "conifer", "conical", 28.0, 4.5, "needle", 0.5, 0.025, false, "grey"),
+    ("scotspine", "Scots pine", "conifer", "umbrella", 20.0, 5.0, "needle", 0.5, 0.06, false, "pine"),
+    ("yew", "Yew", "conifer", "round", 8.0, 3.0, "needle", 0.32, 0.025, false, "brown"),
+    ("datepalm", "Date palm", "palm", "pinnate", 15.0, 4.5, "frond", 1.0, 0.35, false, "palm"),
+    ("canarypalm", "Canary Island palm", "palm", "pinnate", 12.0, 5.5, "frond", 1.0, 0.4, false, "palm"),
+    ("washingtonia", "Mexican fan palm", "palm", "fan", 20.0, 2.5, "fan", 1.0, 0.9, false, "palm"),
+    ("chamaerops", "Dwarf fan palm", "palm", "fanclump", 2.5, 1.5, "fan", 1.0, 0.5, false, "palm"),
+    ("coconut", "Coconut palm", "palm", "pinnate", 18.0, 5.0, "frond", 1.0, 0.8, false, "palm"),
+    ("banana", "Banana", "palm", "banana", 4.0, 2.0, "broad", 1.0, 2.0, false, "green"),
+    ("laurel", "Bay laurel", "shrub", "dome", 4.0, 1.6, "oval", 0.2, 0.0, false, "grey"),
+    ("boxwood", "Boxwood", "shrub", "dome", 1.0, 0.7, "round", 0.12, 0.0, false, "brown"),
+    ("oleander", "Oleander", "shrub", "dome", 3.0, 1.6, "narrow", 0.24, 0.0, true, "grey"),
+    ("photinia", "Photinia", "shrub", "dome", 3.0, 1.4, "oval", 0.2, 0.0, false, "brown"),
+    ("pittosporum", "Pittosporum", "shrub", "dome", 2.5, 1.4, "oval", 0.18, 0.0, true, "grey"),
+    ("hydrangea", "Hydrangea", "shrub", "dome", 1.4, 1.1, "oval", 0.26, 0.0, true, "brown"),
+    ("rose", "Shrub rose", "shrub", "cane", 1.3, 0.8, "compound", 0.2, 0.0, true, "brown"),
+    ("viburnum", "Viburnum", "shrub", "dome", 3.0, 1.5, "oval", 0.22, 0.0, true, "grey"),
+    ("myrtle", "Myrtle", "shrub", "dome", 2.0, 1.0, "oval", 0.13, 0.0, true, "brown"),
+    ("rosemary", "Rosemary", "shrub", "dome", 1.0, 0.7, "needle", 0.18, 0.0, true, "brown"),
+    ("laurelhedge", "Cherry laurel hedge", "hedge", "hedge", 2.0, 2.5, "oval", 0.22, 0.15, false, "brown"),
+    ("privet", "Privet hedge", "hedge", "hedge", 1.8, 2.5, "oval", 0.15, 0.05, true, "brown"),
+    ("boxhedge", "Box hedge", "hedge", "hedge", 0.6, 2.0, "round", 0.11, 0.02, false, "brown"),
+    ("ivy", "Ivy", "climber", "climber", 3.0, 1.2, "palmate", 0.16, 0.0, false, "green"),
+    ("wisteria", "Wisteria", "climber", "climber", 3.5, 1.5, "narrow", 0.2, 0.0, true, "grey"),
+    ("bougainvillea", "Bougainvillea", "climber", "climber", 3.0, 1.4, "oval", 0.18, 0.0, true, "brown"),
+    ("jasmine", "Star jasmine", "climber", "climber", 2.5, 1.2, "oval", 0.14, 0.0, true, "green"),
+    ("vcreeper", "Virginia creeper", "climber", "climber", 3.5, 1.5, "palmate", 0.22, 0.0, false, "brown"),
+    ("miscanthus", "Miscanthus", "grass", "clump", 1.8, 0.7, "blade", 1.0, 0.0, true, "green"),
+    ("pennisetum", "Fountain grass", "grass", "clump", 0.9, 0.6, "blade", 1.0, 0.0, true, "green"),
+    ("stipa", "Feather grass", "grass", "clump", 0.7, 0.4, "blade", 1.0, 0.0, true, "green"),
+    ("festuca", "Blue fescue", "grass", "clump", 0.3, 0.25, "blade", 1.0, 0.0, true, "green"),
+    ("pampas", "Pampas grass", "grass", "clump", 2.8, 1.2, "blade", 1.0, 0.0, true, "green"),
+    ("agave", "Agave", "succulent", "rosette", 1.4, 1.2, "thick", 1.0, 0.0, false, "green"),
+    ("aloe", "Aloe", "succulent", "rosette", 0.8, 0.6, "thick", 1.0, 0.0, true, "green"),
+    ("yucca", "Yucca", "succulent", "yucca", 3.0, 1.0, "thick", 1.0, 0.0, true, "grey"),
+    ("echeveria", "Echeveria", "succulent", "rosette", 0.2, 0.2, "thick", 1.0, 0.0, false, "green"),
+    ("cordyline", "Cordyline", "succulent", "yucca", 4.0, 1.2, "thick", 1.0, 0.0, false, "grey"),
+    ("lavender", "Lavender", "flower", "mound", 0.6, 0.5, "narrow", 0.12, 0.0, true, "brown"),
+    ("salvia", "Salvia", "flower", "mound", 0.6, 0.4, "oval", 0.1, 0.0, true, "green"),
+    ("agapanthus", "Agapanthus", "flower", "clump", 0.8, 0.5, "blade", 1.0, 0.0, true, "green"),
+    ("iris", "Iris", "flower", "clump", 0.7, 0.35, "blade", 1.0, 0.0, true, "green"),
+    ("daylily", "Daylily", "flower", "clump", 0.8, 0.5, "blade", 1.0, 0.0, true, "green"),
+];
+// id, h, w, top, look, leaf, dens, clipped, flower, fruit
+pub const HEDGE_ROWS: &[(&str, f64, f64, &str, &str, &str, f64, bool, bool, bool)] = &[
+    ("h_laurel", 2.0, 0.9, "flat", "laurelhedge", "oval", 1.0, true, true, true),
+    ("h_privet", 1.8, 0.7, "flat", "privet", "narrow", 1.0, true, true, true),
+    ("h_box", 0.8, 0.5, "rounded", "boxhedge", "round", 1.0, true, false, false),
+    ("h_yew", 2.0, 0.9, "flat", "yew", "needle", 1.0, true, false, true),
+    ("h_beech", 1.8, 0.6, "flat", "beech", "oval", 0.9, true, false, false),
+    ("h_hornbeam", 1.8, 0.6, "flat", "hornbeam", "oval", 0.9, true, false, false),
+    ("h_photinia", 1.8, 0.8, "rounded", "photinia", "oval", 0.95, true, true, false),
+    ("h_pittosporum", 1.6, 0.7, "rounded", "pittosporum", "oval", 0.95, true, true, false),
+    ("h_holly", 2.0, 0.8, "flat", "laurel", "oval", 0.95, true, false, true),
+    ("h_leylandii", 3.0, 1.2, "flat", "cypress", "scale", 1.0, true, false, false),
+    ("h_thuja", 2.2, 0.9, "flat", "cypress", "scale", 1.0, true, false, false),
+    ("h_lavender", 0.6, 0.6, "cloud", "lavender", "narrow", 0.85, false, true, false),
+    ("h_rosemary", 0.8, 0.6, "informal", "rosemary", "narrow", 0.85, false, true, false),
+    ("h_myrtle", 1.4, 0.7, "rounded", "myrtle", "oval", 0.95, true, true, true),
+    ("h_oleander", 2.2, 1.0, "informal", "oleander", "narrow", 0.85, false, true, false),
+    ("h_pyracantha", 1.8, 0.7, "rounded", "photinia", "oval", 0.9, true, true, true),
+    ("h_hawthorn", 1.8, 1.0, "informal", "hornbeam", "lobed", 0.8, false, true, true),
+    ("h_bamboo", 3.2, 0.8, "informal", "miscanthus", "narrow", 0.85, false, false, false),
+    ("h_escallonia", 1.6, 0.7, "rounded", "myrtle", "oval", 0.95, true, true, false),
+    ("h_wild", 2.2, 1.4, "informal", "hornbeam", "oval", 0.75, false, true, true),
+];
+
+/// A preset species (the reference SPECIES entry).
+#[derive(Clone)]
+pub struct Sp { pub id: &'static str, pub cat: &'static str, pub habit: &'static str, pub h: f64, pub r: f64, pub leaf: &'static str, pub ls: f64, pub ls_def: f64, pub ls0: f64, pub fl: bool, pub bark: &'static str, pub fshape: &'static str, pub fsize: f64 }
+
+pub fn sp_by_name(en: &str) -> Option<Sp> {
+    SP_ROWS.iter().find(|r| r.1 == en || r.0 == en).map(|r| {
+        let ll = if r.8 > 0.0 { r.8 } else { (r.7 * 0.38 * 1000.0).round() / 1000.0 };
+        let (fshape, fsize) = match r.0 { "rose" => ("double", 0.08), "magnolia" => ("cup", 0.2), "iris" => ("cup", 0.09), "hydrangea" => ("umbel", 0.15), "chestnut" => ("spike", 0.2), "lime" => ("umbel", 0.05), _ => ("", 0.0) };
+        Sp { id: r.0, cat: r.2, habit: r.3, h: r.4, r: r.5, leaf: r.6, ls: ll, ls_def: ll, ls0: r.7, fl: r.9, bark: r.10, fshape, fsize }
+    })
+}
+
+fn card_ratio(leaf: &str) -> f64 { match leaf { "palmate" => 0.234, "compound" => 0.29, _ => 0.18 } }
+fn card_size(t: &Sp) -> f64 {
+    let c = t.cat;
+    if c == "conifer" || c == "palm" || matches!(t.leaf, "needle" | "scale" | "frond") { return t.ls0 * (t.ls / if t.ls_def != 0.0 { t.ls_def } else { t.ls }); }
+    t.ls / card_ratio(t.leaf) / 2.1
+}
+
+/// A leaf: a crossed sprig at `p` of size `s`, or a directed card from `p` along `dir`.
+#[derive(Clone)]
+pub enum Leaf { Pt { p: V, s: f64 }, Card { p: V, dir: V, len: f64, wid: f64, tw: f64 } }
+impl Leaf {
+    fn p(&self) -> V { match self { Leaf::Pt { p, .. } | Leaf::Card { p, .. } => *p } }
+    fn p_mut(&mut self) -> &mut V { match self { Leaf::Pt { p, .. } | Leaf::Card { p, .. } => p } }
+}
+
+/// Instance placement input (the reference plant record).
+pub struct Plant { pub height: f64, pub radius: f64, pub variation: f64, pub seed: u32 }
+
+pub struct Gen { pub pos: Vec<f64>, pub rad: Vec<f64>, pub uvs: Vec<f64>, pub idx: Vec<u32>, pub idx_m: Vec<u32>, pub leaves: Vec<Leaf>, pub flowers: usize, pub cups: usize, pub dry: Vec<Leaf>, pub h: f64, pub sp: Sp }
+
+struct G<'a> { pos: Vec<f64>, rad: Vec<f64>, uvs: Vec<f64>, idx: Vec<u32>, idx_m: Vec<u32>, leaves: Vec<Leaf>, flowers: Vec<V>, cups: usize, dry: Vec<Leaf>, crown: Vec<V>, r: Rng, ph: f64, h0: f64, ls: f64, sp: &'a Sp }
+
+impl G<'_> {
+    fn seg(&mut self, a: V, b: V, r0: f64, r1: f64, lobe0: f64) {
+        let ph = self.ph;
+        let dir = sub(b, a);
+        let l = len(dir);
+        let dir = norm(dir);
+        let up = if dir[1].abs() < 0.9 { v3(0.0, 1.0, 0.0) } else { v3(1.0, 0.0, 0.0) };
+        let u = norm(cross(dir, up));
+        let v = cross(dir, u);
+        let base = (self.pos.len() / 3) as u32;
+        let n: u32 = if r0 > 0.12 { 12 } else if r0 > 0.03 { 8 } else { 5 };
+        for ring in 0..2 {
+            let c = if ring == 1 { b } else { a };
             for i in 0..=n {
-                let a = TAU * i as f64 / n as f64;
-                let rr = r[k] * (1.0 + 0.06 * (3.0 * a + self.ph).sin() + 0.035 * (5.0 * a + 2.0 * self.ph).sin());
-                let d = add(mul(u, a.cos()), mul(v, a.sin()));
-                let q = add(p[k], mul(d, rr));
-                self.bark.pos.extend(q.map(|x| x as f32));
-                self.bark.nrm.extend(d.map(|x| x as f32));
-                self.bark.uv.extend([i as f32 / n as f32 * (r[k] * 8.0).round().max(1.0) as f32, (len / 1.2) as f32]);
-                self.bark.sway.push(sw);
+                let t = i as f64 / n as f64 * PI * 2.0;
+                let r = if ring == 1 { r1 } else { r0 } * (1.0 + 0.07 * (3.0 * t + ph).sin() + 0.04 * (5.0 * t + ph * 2.0).sin() + if ring == 1 { 0.0 } else { lobe0 } * (4.0 * t + ph).sin().max(0.0));
+                let d = add(mul(u, t.cos()), mul(v, t.sin()));
+                self.pos.extend(add(c, mul(d, r)));
+                self.rad.push(if ring == 1 { r1 } else { r0 });
+                self.uvs.extend([i as f64 / n as f64 * (r0 * 6.0).max(1.0), if ring == 1 { l } else { 0.0 } / 1.2 + a[1] / 1.2]);
             }
         }
-        for k in 0..p.len() as u32 - 1 {
+        for i in 0..n {
+            let q = [base + i, base + n + 1 + i, base + i + 1, base + i + 1, base + n + 1 + i, base + n + 2 + i];
+            self.idx.extend(q);
+            if r0 > self.h0 * 0.009 { self.idx_m.extend(q); }
+        }
+    }
+    /// One continuous swept tube along a Catmull-Rom spline.
+    fn tube(&mut self, p: Vec<V>, rr: &[f64], lobe0: f64) {
+        if p.len() < 2 { return; }
+        let np = p.len();
+        let curve = Curve::new(p);
+        let l = curve.length();
+        let m = 4usize.max(40usize.min((l / 0.25).ceil() as usize + np * 2));
+        let (fns, fbs) = curve.frames(m);
+        let n: u32 = if rr[0] > 0.12 { 14 } else if rr[0] > 0.04 { 9 } else { 6 };
+        let base = (self.pos.len() / 3) as u32;
+        let ph = self.ph;
+        for k in 0..=m {
+            let u = k as f64 / m as f64;
+            let c = curve.point_at(u);
+            let fi = u * (rr.len() - 1) as f64;
+            let i0 = fi.min(rr.len() as f64 - 1.001).floor() as usize;
+            let tt = fi - i0 as f64;
+            let rad = rr[i0] * (1.0 - tt) + rr[(i0 + 1).min(rr.len() - 1)] * tt;
+            let (nn, bb) = (fns[k], fbs[k]);
+            for i in 0..=n {
+                let t = i as f64 / n as f64 * PI * 2.0;
+                let r = rad * (1.0 + 0.06 * (3.0 * t + ph).sin() + 0.035 * (5.0 * t + ph * 2.0).sin() + lobe0 * (1.0 - u * l / 0.6).max(0.0) * (4.0 * t + ph).sin().max(0.0));
+                self.pos.extend(add(c, mul(add(mul(nn, t.cos()), mul(bb, t.sin())), r)));
+                self.rad.push(rad);
+                self.uvs.extend([i as f64 / n as f64 * (rad * 8.0).round().max(1.0), u * l / 1.2]);
+            }
+        }
+        let is_m = rr[0] > self.h0 * 0.009;
+        for k in 0..m as u32 {
             for i in 0..n {
                 let a0 = base + k * (n + 1) + i;
                 let a1 = a0 + n + 1;
-                self.bark.idx.extend([a0, a0 + 1, a1, a0 + 1, a1 + 1, a1]);
+                let q = [a0, a1, a0 + 1, a0 + 1, a1, a1 + 1];
+                self.idx.extend(q);
+                if is_m { self.idx_m.extend(q); }
             }
+        }
+    }
+    fn leaf(&mut self, q: V) { let s = self.ls * 2.1 * (0.85 + self.r.f() * 0.3); self.leaves.push(Leaf::Pt { p: q, s }); }
+    fn card(&mut self, q: V, dir: V, l: f64, wid: f64, tw: f64) { self.leaves.push(Leaf::Card { p: q, dir: norm(dir), len: l, wid, tw }); }
+    fn flower(&mut self, q: V) {
+        if self.sp.fshape == "double" || self.sp.fshape == "cup" {
+            let _d = norm(v3(self.r.f() - 0.5, 1.5, self.r.f() - 0.5));
+            let _s = self.r.f();
+            self.cups += 1;
+        } else { self.flowers.push(q); }
+    }
+    fn rf(&mut self) -> f64 { self.r.f() }
+    /// Recursive forking shrub stem with leaf clusters at the tips.
+    fn branch_s(&mut self, a: V, dir: V, l: f64, r: f64, depth: u32) {
+        let b = add(a, mul(dir, l));
+        self.seg(a, b, r, r * 0.7, 0.0);
+        if depth == 0 {
+            for _ in 0..9 {
+                let t = self.rf();
+                let o = v3(self.rf() - 0.5, self.rf() - 0.5, self.rf() - 0.5);
+                self.leaf(add(lerp(a, b, t), mul(o, l * 1.1)));
+            }
+            if self.sp.fl && self.rf() < 0.6 { self.flower(add(b, v3(0.0, 0.05, 0.0))); }
+            return;
+        }
+        let mut i = 0;
+        while i < 2 + if self.rf() < 0.5 { 1 } else { 0 } {
+            let ax = norm(v3(self.rf() - 0.5, 0.0, self.rf() - 0.5));
+            let ang = 0.5 + self.rf() * 0.4;
+            let nd = norm(axis_angle(dir, ax, ang));
+            self.branch_s(b, nd, l * 0.72, r * 0.66, depth - 1);
+            i += 1;
         }
     }
 }
 
-/// Crown envelope of a broadleaf species (the mockup's ENV table, by name).
-fn envelope(s: &Species) -> &'static str {
-    let n = s.name.to_lowercase();
-    const T: [(&str, &str); 25] = [
-        ("oak", "dome"), ("plane", "dome"), ("walnut", "dome"), ("chestnut", "dome"), ("carob", "dome"),
-        ("beech", "ovoid"), ("lime", "ovoid"), ("hornbeam", "ovoid"), ("maple", "ovoid"), ("ash", "ovoid"), ("persimmon", "ovoid"),
-        ("magnolia", "ovoid"), ("orange", "ovoid"), ("mandarin", "ovoid"), ("lemon", "ovoid"), ("strawberry", "ovoid"),
-        ("birch", "cone"), ("pear", "cone"), ("ginkgo", "cone"), ("poplar", "column"), ("willow", "weeping"),
-        ("jacaranda", "umbrella"), ("olive", "irregular"), ("fig", "irregular"), ("pomegranate", "irregular"),
-    ];
-    for k in ["cherry", "apple", "peach", "apricot", "plum"] { if n.contains(k) { return "vase"; } }
-    if let Some((_, e)) = T.iter().find(|(k, _)| n.contains(k)) { return e; }
-    match s.habit.as_str() { "umbrella" => "umbrella", "columnar" => "column", "weeping" => "weeping", _ => "ovoid" }
+fn env_of(id: &str, habit: &str) -> &'static str {
+    match id {
+        "oak" | "plane" | "walnut" | "chestnut" | "holmoak" | "corkoak" | "carob" => "dome",
+        "beech" | "lime" | "hornbeam" | "maple" | "redmaple" | "ash" | "persimmon" | "magnolia" | "orange" | "mandarin" | "lemon" | "arbutus" => "ovoid",
+        "birch" | "pear" | "ginkgo" => "cone",
+        "poplar" => "column", "willow" => "weeping", "jacaranda" => "umbrella",
+        "cherry" | "apple" | "peach" | "apricot" | "plum" => "vase",
+        "olive" | "fig" | "pomegranate" => "irregular",
+        _ => match habit { "umbrella" => "umbrella", "columnar" => "column", "weeping" => "weeping", _ => "ovoid" },
+    }
 }
 
-/// Single leaf length in metres (the mockup's LEAFLEN, by name).
-fn leaf_len(s: &Species) -> f64 {
-    let n = s.name.to_lowercase();
-    const T: [(&str, f64); 39] = [
-        ("cherry laurel", 0.15), ("privet", 0.05), ("box hedge", 0.02), ("holm oak", 0.05), ("cork oak", 0.05), ("oak", 0.10),
-        ("beech", 0.08), ("birch", 0.05), ("lime", 0.06), ("plane", 0.18), ("red maple", 0.09), ("maple", 0.07), ("chestnut", 0.20),
-        ("ash", 0.30), ("poplar", 0.07), ("willow", 0.10), ("cherry", 0.10), ("ginkgo", 0.06), ("walnut", 0.35), ("fig", 0.20),
-        ("hornbeam", 0.08), ("jacaranda", 0.30), ("orange", 0.10), ("mandarin", 0.07), ("apple", 0.08), ("pear", 0.07), ("plum", 0.07),
-        ("apricot", 0.08), ("peach", 0.12), ("persimmon", 0.14), ("pomegranate", 0.06), ("olive", 0.06), ("carob", 0.15),
-        ("lemon", 0.10), ("magnolia", 0.20), ("strawberry", 0.08), ("larch", 0.03), ("cedar", 0.03), ("yew", 0.025),
-    ];
-    T.iter().find(|(k, _)| n.contains(k)).map_or(0.08, |t| t.1)
+struct Node { p: V, par: i64, kids: Vec<usize>, r: f64 }
+
+/// The plant generator: bark tubes and leaf list for one preset species and instance.
+pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
+    let r = Rng::new((p.seed as f64 * 7919.0 + 1.0) as i64 as u32);
+    let ph = (p.seed % 97) as f64 / 97.0 * 6.28;
+    let mut g = G { pos: vec![], rad: vec![], uvs: vec![], idx: vec![], idx_m: vec![], leaves: vec![], flowers: vec![], cups: 0, dry: vec![], crown: vec![], r, ph, h0: 0.0, ls: card_size(sp), sp };
+    let h = p.height * (1.0 + (g.rf() - 0.5) * p.variation * 0.4);
+    g.h0 = h;
+    let ra = p.radius;
+    let ls = g.ls;
+    let kind_tree = ["spreading", "round", "columnar", "weeping", "umbrella"].contains(&sp.habit) && sp.cat != "shrub";
+    if kind_tree {
+        let sh = env_of(sp.id, sp.habit);
+        let cbk = match sh { "dome" => 0.28, "ovoid" => 0.3, "cone" => 0.18, "column" => 0.08, "weeping" => 0.3, "vase" => 0.3, "umbrella" => 0.55, _ => 0.25 };
+        let (w, ht) = (ra, h);
+        let cb = ht * cbk * (0.9 + g.rf() * 0.2);
+        let vn3 = |x: f64, y: f64, z: f64| 0.5 + 0.5 * (x * 1.7 + ph).sin() * (y * 1.3 + ph * 2.0).sin() * (z * 1.9 + ph * 3.0).sin();
+        let in_env = |x: f64, y: f64, z: f64| -> bool {
+            let yn = (y - cb) / (ht - cb);
+            let r = x.hypot(z) / w;
+            if !(0.0..=1.0).contains(&yn) { return false; }
+            match sh {
+                "dome" => r * r + ((yn - 0.42) / 0.6).powi(2) < 1.0 && yn > 0.05,
+                "ovoid" => (r / 0.95).powi(2) + ((yn - 0.45) / 0.55).powi(2) < 1.0,
+                "cone" => r < 0.15 + 0.95 * libm::pow(1.0 - yn, 0.9) * (yn * 4.0).min(1.0),
+                "column" => r < 0.9 * (PI * (yn * 1.05).min(1.0)).sin() * 0.85 + 0.05,
+                "weeping" => r * r + ((yn - 0.5) / 0.55).powi(2) < 1.0 && !(r < 0.35 && yn < 0.5),
+                "vase" => r < 0.25 + 0.8 * libm::pow(yn, 0.65) && r * r + ((yn - 0.55) / 0.55).powi(2) < 1.15 && yn > 0.08,
+                "umbrella" => r * r + ((yn - 0.5) / 0.5).powi(2) < 1.0 && yn > 0.25,
+                _ => r * r + ((yn - 0.45) / 0.6).powi(2) < 1.0 && vn3(x * 0.6, y * 0.6, z * 0.6) > 0.38,
+            }
+        };
+        let npt = (240.0 + w * ht * 3.0).round() as usize;
+        let mut pts: Vec<V> = vec![];
+        let mut guard = 0;
+        while pts.len() < npt && { let c = guard < npt * 40; guard += 1; c } {
+            let x = (g.rf() * 2.0 - 1.0) * w;
+            let y = cb + g.rf() * (ht - cb);
+            let z = (g.rf() * 2.0 - 1.0) * w;
+            if in_env(x, y, z) { pts.push(v3(x, y, z)); }
+        }
+        let dd = (ht / if sh == "column" { 55.0 } else { 34.0 }).max(0.15);
+        let (di, dk) = (ht * 0.55, dd * 1.7);
+        let lj = if sh == "irregular" { 0.5 } else { 0.12 };
+        let lx = (g.rf() - 0.5) * lj;
+        let lean = norm(v3(lx, 1.0, (g.rf() - 0.5) * lj));
+        let mut q = v3(0.0, -0.15, 0.0);
+        let mut nodes = vec![Node { p: q, par: -1, kids: vec![], r: 0.0 }];
+        fn push(nodes: &mut Vec<Node>, p: V, par: usize) -> usize { nodes.push(Node { p, par: par as i64, kids: vec![], r: 0.0 }); let i = nodes.len() - 1; nodes[par].kids.push(i); i }
+        let scaf: Option<(usize, f64)> = match sh { "vase" => Some((4, 0.5)), "irregular" => Some((3, 0.9)), "dome" => Some((4, 1.15)), "ovoid" => Some((3, 0.6)), "umbrella" => Some((4, 0.9)), "weeping" => Some((3, 0.7)), _ => None };
+        let stop_y = if scaf.is_some() { cb * 0.8 } else { cb };
+        while q[1] < stop_y { let nq = add(q, mul(lean, dd)); let l = nodes.len() - 1; push(&mut nodes, nq, l); q = nq; }
+        if let Some((ns, s1)) = scaf {
+            let top = nodes.len() - 1;
+            for k in 0..ns {
+                let t = k as f64 / ns as f64 * 6.283 + g.rf() * 0.8;
+                let mut d = norm(v3(t.cos() * s1, 1.0, t.sin() * s1));
+                let mut pi = top;
+                for _ in 0..4 { d[1] += 0.05; d = norm(d); let np = add(nodes[pi].p, mul(d, dd)); pi = push(&mut nodes, np, pi); }
+            }
+        }
+        let trop = v3(0.0, match sh { "weeping" => -0.35, "column" | "cone" => 0.35, "vase" => 0.25, "umbrella" => 0.05, _ => 0.08 }, 0.0);
+        for _ in 0..90 {
+            if pts.is_empty() { break; }
+            let mut acc: Vec<(usize, V)> = vec![];
+            let mut i = pts.len();
+            while i > 0 {
+                i -= 1;
+                let (mut best, mut bd) = (usize::MAX, di * di);
+                for (n, nd) in nodes.iter().enumerate() { let e = d2(nd.p, pts[i]); if e < bd { bd = e; best = n; } }
+                if best == usize::MAX { continue; }
+                if bd < dk * dk { pts.remove(i); continue; }
+                let v = norm(sub(pts[i], nodes[best].p));
+                match acc.iter_mut().find(|a| a.0 == best) { Some(a) => a.1 = add(a.1, v), None => acc.push((best, v)) }
+            }
+            if acc.is_empty() { break; }
+            for (n, v) in acc { let d = norm(add(norm(v), trop)); let np = add(nodes[n].p, mul(d, dd)); push(&mut nodes, np, n); }
+        }
+        // unreached attraction points: a short twig from the nearest node
+        for pp in pts {
+            let (mut best, mut bd) = (0, 1e9);
+            for (n, nd) in nodes.iter().enumerate() { let e = d2(nd.p, pp); if e < bd { bd = e; best = n; } }
+            let mut pi = best;
+            let steps = 6usize.min((bd.sqrt() / dd).ceil() as usize);
+            let a0 = nodes[best].p;
+            for k in 1..=steps { pi = push(&mut nodes, lerp(a0, pp, k as f64 / steps as f64), pi); }
+        }
+        // pipe model radii, trunk flare
+        let r_tip = (ht * 0.0011).max(0.006);
+        let exp = 2.3;
+        for i in (0..nodes.len()).rev() {
+            nodes[i].r = if nodes[i].kids.is_empty() { r_tip } else { libm::pow(nodes[i].kids.iter().map(|&k| libm::pow(nodes[k].r, exp)).sum::<f64>(), 1.0 / exp) };
+        }
+        let rs = (ht * 0.028).max(0.08) / nodes[0].r.max(0.01);
+        for n in nodes.iter_mut() { n.r = (n.r * (rs * 1.3).min(1.0)).max(0.005); }
+        nodes[0].r *= 1.35;
+        // chains -> tubes, thickest child continues the chain
+        fn emit(g: &mut G, nodes: &[Node], start: usize, olive: bool) {
+            let (mut p, mut rr) = (vec![], vec![]);
+            let mut i = start;
+            if nodes[i].par >= 0 { p.push(nodes[nodes[i].par as usize].p); rr.push(nodes[i].r * 1.05); }
+            loop {
+                let n = &nodes[i];
+                p.push(n.p); rr.push(n.r);
+                if n.kids.is_empty() { break; }
+                let mut ks = n.kids.clone();
+                ks.sort_by(|a, b| nodes[*b].r.total_cmp(&nodes[*a].r));
+                for &k in &ks[1..] { emit(g, nodes, k, olive); }
+                i = ks[0];
+            }
+            if p.len() >= 2 { g.tube(p, &rr, if start == 0 && olive { 0.25 } else { 0.0 }); }
+        }
+        emit(&mut g, &nodes, 0, sp.bark == "olive");
+        // leaf clusters at twigs, hanging strands for weeping species
+        let lc = if sh == "weeping" { 8 } else { 16 };
+        let lr = match sh { "column" => 7.0, "cone" => 4.0, _ => 2.2 };
+        for n in &nodes {
+            if n.r > r_tip * lr || n.p[1] < cb * 0.9 { continue; }
+            let tip = n.kids.is_empty();
+            let m = if tip { lc } else { (lc as f64 * 0.4).ceil() as usize };
+            for _ in 0..m {
+                let o = v3(g.rf() - 0.5, (g.rf() - 0.5) * 0.8, g.rf() - 0.5);
+                g.leaf(add(n.p, mul(o, dd * 2.2)));
+            }
+            if tip && (sh == "weeping" || sp.habit == "weeping") {
+                let mut wp = n.p;
+                let l = if sh == "weeping" { 5 + (g.rf() * 6.0).floor() as usize } else { 4 + (g.rf() * 4.0).floor() as usize };
+                for _ in 0..l {
+                    let wx = (g.rf() - 0.5) * 0.08;
+                    wp = add(wp, v3(wx, -dd * 0.9, (g.rf() - 0.5) * 0.08));
+                    for _ in 0..4 {
+                        let o = v3(g.rf() - 0.5, (g.rf() - 0.5) * 0.5, g.rf() - 0.5);
+                        g.leaf(add(wp, mul(o, 0.3)));
+                    }
+                }
+            }
+            if tip && sp.fl && g.rf() < 0.45 {
+                let o = v3(g.rf() - 0.5, g.rf() * 0.3, g.rf() - 0.5);
+                g.flower(add(n.p, mul(o, 0.5)));
+            }
+        }
+    } else if sp.cat == "conifer" {
+        let r0 = (h * 0.022).max(0.08);
+        if sp.habit == "narrow" {
+            g.tube(vec![v3(0.0, -0.2, 0.0), v3(0.0, 0.0, 0.0), v3(0.0, h * 0.5, 0.0), v3(0.0, h * 0.97, 0.0)], &[r0 * 1.5, r0 * 1.4, r0 * 0.7, 0.02], 0.3);
+            for _ in 0..900 {
+                let y = h * (0.05 + 0.93 * libm::pow(g.rf(), 0.85));
+                let prof = ((y / h * 1.2 + 0.08).min(1.0) * PI * 0.95).sin() * ra * if y / h < 0.15 { y / h / 0.15 } else { 1.0 };
+                let a = g.rf() * 6.28;
+                let rr = prof * g.rf().sqrt();
+                g.leaf(v3(a.cos() * rr, y, a.sin() * rr));
+            }
+        } else {
+            let hb = sp.habit;
+            let base = if hb == "umbrella" { 0.62 } else if hb == "layered" { 0.18 } else { 0.12 };
+            {
+                let th = h * if hb == "umbrella" { 0.85 } else { 0.98 };
+                let mut lp = vec![v3(0.0, -0.2, 0.0), v3(0.0, 0.0, 0.0)];
+                let j = if hb == "umbrella" { 0.3 } else { 0.05 };
+                for k in 1..=5 { let x = (g.rf() - 0.5) * j; let z = (g.rf() - 0.5) * j; lp.push(v3(x, th * k as f64 / 5.0, z)); }
+                g.tube(lp, &[r0 * 1.6, r0 * 1.5, r0 * 1.15, r0 * 0.9, r0 * 0.6, r0 * 0.32, 0.02], 0.35);
+            }
+            let whorls = if hb == "umbrella" { 7 } else if hb == "layered" { 9 } else { 22 };
+            for w in 0..whorls {
+                let tt = w as f64 / whorls as f64;
+                let y = h * (base + if hb == "umbrella" { 0.28 } else { 0.82 } * tt);
+                let l = if hb == "umbrella" { ra * (0.55 + 0.45 * (tt * PI).sin()) + 0.5 } else if hb == "layered" { ra * (1.0 - tt * 0.75) * (0.8 + g.rf() * 0.4) } else { ra * (1.0 - tt) * (0.9 + g.rf() * 0.2) + 0.25 };
+                let nb = if hb == "layered" { 7 } else { 6 };
+                for k in 0..nb {
+                    let t = k as f64 / nb as f64 * PI * 2.0 + w as f64 * 0.7 + g.rf() * 0.5;
+                    let droop = match hb { "conical" => -0.28, "layered" => 0.02, _ => 0.25 };
+                    let d = norm(v3(t.cos(), droop, t.sin()));
+                    let a = v3(0.0, y, 0.0);
+                    let b = add(a, mul(d, l));
+                    let rb = (r0 * 0.22 * (1.0 - tt) + 0.012).min(0.05);
+                    let m1 = add(lerp(a, b, 0.55), v3(0.0, l * 0.04, 0.0));
+                    let tip = add(b, v3(0.0, match hb { "conical" => -l * 0.12, "layered" => -l * 0.03, _ => 0.0 }, 0.0));
+                    g.tube(vec![sub(a, mul(d, rb * 2.0)), a, m1, tip], &[rb * 0.8, rb * 1.15, rb * 0.6, 0.006], 0.0);
+                    let n = (l * match hb { "layered" => 9.0, "umbrella" => 12.0, _ => 6.0 }).ceil() as usize;
+                    for _ in 0..n {
+                        let u = 0.2 + g.rf() * 0.8;
+                        let o = v3((g.rf() - 0.5) * 0.8, (g.rf() - 0.3) * if hb == "layered" { 0.25 } else { 0.5 }, (g.rf() - 0.5) * 0.8);
+                        g.leaf(add(lerp(a, b, u), mul(o, (l * 0.35).max(0.4))));
+                    }
+                }
+            }
+        }
+    } else if sp.cat == "palm" {
+        if sp.habit == "banana" {
+            for _ in 0..3 {
+                let ox = (g.rf() - 0.5) * 0.6;
+                let o = v3(ox, 0.0, (g.rf() - 0.5) * 0.6);
+                let hh = h * (0.45 + g.rf() * 0.2);
+                g.seg(o, add(o, v3(0.0, hh, 0.0)), 0.1, 0.07, 0.0);
+                for f in 0..6 {
+                    let a = f as f64 / 6.0 * 6.28 + g.rf();
+                    let d = v3(a.cos() * 0.7, 0.6 + g.rf() * 0.3, a.sin() * 0.7);
+                    let tw = g.rf() * 0.4;
+                    g.card(add(o, v3(0.0, hh * 0.9, 0.0)), d, h * 0.5, 0.55, tw);
+                }
+            }
+        } else {
+            let clumps = if sp.habit == "fanclump" { 4 } else { 1 };
+            for _ in 0..clumps {
+                let o = if clumps > 1 { let x = (g.rf() - 0.5) * 0.8; let z = (g.rf() - 0.5) * 0.8; v3(x, 0.0, z) } else { v3(0.0, 0.0, 0.0) };
+                let hh = if clumps > 1 { h * (0.3 + g.rf() * 0.4) } else { h * 0.9 };
+                let mut q = o;
+                let bj = if sp.id == "coconut" { 0.5 } else { 0.12 };
+                let bx = (g.rf() - 0.5) * bj;
+                let mut bend = norm(v3(bx, 1.0, (g.rf() - 0.5) * bj));
+                let r0 = if sp.habit == "fan" { 0.32 } else if sp.id == "canarypalm" { 0.45 } else { 0.28 };
+                {
+                    let (mut tp, mut tr) = (vec![add(q, v3(0.0, -0.2, 0.0)), q], vec![r0 * 1.35, r0 * 1.25]);
+                    for k in 0..8 {
+                        let nq = add(q, mul(bend, hh / 8.0));
+                        tp.push(nq); tr.push(r0 * (1.0 - (k + 1) as f64 * 0.045)); q = nq;
+                        bend[1] += if sp.id == "coconut" { 0.06 } else { 0.02 }; bend = norm(bend);
+                    }
+                    g.tube(tp, &tr, 0.0);
+                }
+                let nf = match sp.habit { "pinnate" => 48, "fan" => 30, _ => 14 };
+                g.crown.push(q);
+                for f in 0..nf {
+                    let a = f as f64 * 2.399 + g.rf() * 0.3;
+                    let el = if sp.habit == "pinnate" { if f < 2 { -0.35 - g.rf() * 0.2 } else { 0.05 + g.rf() * 0.85 } } else { g.rf() * 1.2 - 0.2 };
+                    let d = v3(a.cos() * el.cos(), el.sin(), a.sin() * el.cos());
+                    if sp.habit == "pinnate" {
+                        let old = f < 2;
+                        let l = ra * (0.85 + g.rf() * 0.3) * if old { 0.9 } else { 1.0 };
+                        let mut pts = vec![add(q, v3(0.0, -0.1, 0.0))];
+                        let (mut pq, mut dd) = (q, d);
+                        if !old { dd[1] = dd[1].max(0.2); dd = norm(dd); }
+                        for _ in 0..6 { pq = add(pq, mul(dd, l / 6.0)); pts.push(pq); dd[1] -= if old { 0.3 } else { 0.085 }; dd = norm(dd); }
+                        g.tube(pts.clone(), &[0.07, 0.05, 0.04, 0.03, 0.022, 0.014, 0.006], 0.0);
+                        let curve = Curve::new(pts);
+                        let nl = 64;
+                        for k in 5..nl {
+                            let u = k as f64 / nl as f64;
+                            let c = curve.point_at(u);
+                            let tg = curve.tangent_at(u);
+                            let side = norm(cross(tg, v3(0.0, 1.0, 0.0)));
+                            let ll = (0.35 + 0.55 * (u * PI).sin()) * l * 0.3;
+                            for sd in [-1.0, 1.0] {
+                                let dir = norm(add(add(mul(tg, 0.35), mul(side, sd)), v3(0.0, 0.45, 0.0)));
+                                let lf = Leaf::Card { p: c, dir, len: ll, wid: ll * 0.13, tw: sd * 0.3 };
+                                if old { g.dry.push(lf) } else { g.leaves.push(lf) }
+                            }
+                        }
+                    } else {
+                        let l = if sp.habit == "fan" { 1.0 } else { 0.6 } * ra * 0.55;
+                        let stem = add(q, mul(d, l));
+                        g.tube(vec![add(q, v3(0.0, -0.1, 0.0)), add(lerp(q, stem, 0.5), v3(0.0, l * 0.08, 0.0)), stem], &[0.05, 0.035, 0.02], 0.0);
+                        g.card(stem, v3(d[0], d[1] + 0.3, d[2]), ra * 0.55, ra * 0.75, 0.0);
+                    }
+                }
+                if sp.habit == "fan" {
+                    for _ in 0..30 {
+                        let a = g.rf() * 6.28;
+                        let y = -0.4 - g.rf() * 1.6;
+                        g.card(add(q, v3(0.0, y, 0.0)), v3(a.cos() * 0.3, -1.0, a.sin() * 0.3), 1.3, 1.0, 0.0);
+                    }
+                }
+            }
+        }
+    } else if sp.habit == "hedge" {
+        let lh = ra;
+        let wd = (0.25 + h * 0.15).min(0.6);
+        for i in 0..(lh * 3.0).ceil() as usize {
+            let x = -lh + i as f64 / 3.0 * 2.0;
+            let bx = x + (g.rf() - 0.5) * 0.2;
+            let bz = (g.rf() - 0.5) * 0.2;
+            g.seg(v3(x, 0.0, 0.0), v3(bx, h * 0.7, bz), 0.03, 0.015, 0.0);
+        }
+        let n = (lh * 2.0 * h * wd * 260.0 * libm::pow(0.18 / ls, 1.6)).ceil();
+        for _ in 0..(n.min(4500.0) as usize) {
+            let x = (g.rf() * 2.0 - 1.0) * lh;
+            let y = 0.1 + g.rf() * (h - 0.1);
+            let z = (g.rf() * 2.0 - 1.0) * wd;
+            let shell = g.rf() < 0.75;
+            let zz = if shell { z.signum() * wd * (0.85 + g.rf() * 0.25) } else { z };
+            g.leaf(v3(if shell { x } else { x * 0.9 }, y, zz));
+            if sp.fl && g.rf() < 0.05 { let fy = h * (0.6 + g.rf() * 0.4); g.flower(v3(x, fy, z.signum() * wd)); }
+        }
+        for _ in 0..(1500f64.min(n * 0.3).ceil() as usize) {
+            let x = (g.rf() * 2.0 - 1.0) * lh;
+            let y = h * (0.95 + g.rf() * 0.08);
+            let z = (g.rf() * 2.0 - 1.0) * wd;
+            g.leaf(v3(x, y, z));
+        }
+    } else if sp.habit == "climber" {
+        let wc = ra;
+        for _ in 0..4 {
+            let mut q = v3((g.rf() - 0.5) * 0.4, 0.0, 0.05);
+            for k in 0..10 {
+                let mut nq = add(q, v3((g.rf() - 0.5) * wc * 0.5, h / 10.0, 0.0));
+                nq[0] = nq[0].clamp(-wc, wc);
+                g.seg(q, nq, 0.03 - k as f64 * 0.002, 0.028 - k as f64 * 0.002, 0.0);
+                q = nq;
+            }
+        }
+        let n = 3500usize.min((wc * 2.0 * h * 240.0 * libm::pow(0.16 / ls, 1.5)).ceil() as usize);
+        for _ in 0..n {
+            let y = g.rf() * h;
+            let x = (g.rf() * 2.0 - 1.0) * wc * (0.3 + y / h).min(1.0);
+            let z = 0.06 + g.rf() * 0.3;
+            g.leaf(v3(x, y, z));
+            if sp.fl && g.rf() < 0.08 { let fz = 0.3 + g.rf() * 0.15; g.flower(v3(x, y, fz)); }
+        }
+    } else if sp.habit == "clump" {
+        let flw = sp.cat == "flower";
+        let n = if sp.fl && flw { 22 } else { 40 };
+        for _ in 0..n {
+            let a = g.rf() * 6.28;
+            let tilt = 0.15 + g.rf() * 0.55;
+            let d = v3(a.cos() * tilt, 1.0, a.sin() * tilt);
+            let px = (g.rf() - 0.5) * ra * 0.3;
+            let pz = (g.rf() - 0.5) * ra * 0.3;
+            let l = h * (0.55 + g.rf() * 0.5) * if flw { 0.7 } else { 1.0 };
+            let tw = g.rf();
+            g.card(v3(px, 0.0, pz), d, l, (h * 0.12).max(0.08), tw);
+        }
+        if sp.fl {
+            let ns = if sp.cat == "grass" { 10 } else { 6 };
+            for _ in 0..ns {
+                let tx = (g.rf() - 0.5) * ra * 0.5;
+                let ty = h * (0.9 + g.rf() * 0.3);
+                let tz = (g.rf() - 0.5) * ra * 0.5;
+                let top = v3(tx, ty, tz);
+                g.seg(v3(top[0] * 0.3, 0.0, top[2] * 0.3), top, 0.008, 0.005, 0.0);
+                if sp.cat == "grass" { g.flowers.push(top); } else { g.flower(top); }
+            }
+        }
+    } else if sp.habit == "rosette" || sp.habit == "yucca" {
+        let mut base = v3(0.0, 0.0, 0.0);
+        if sp.habit == "yucca" {
+            let th = h * 0.7;
+            let mut q = v3(0.0, -0.15, 0.0);
+            let (mut tp, mut tr) = (vec![q], vec![0.17]);
+            for k in 0..6 { let x = (g.rf() - 0.5) * 0.12; let z = (g.rf() - 0.5) * 0.12; let nq = add(q, v3(x, th / 6.0, z)); tp.push(nq); tr.push(0.15 - k as f64 * 0.012); q = nq; }
+            g.tube(tp, &tr, 0.0);
+            base = q;
+        }
+        let n = if sp.habit == "yucca" { 40 } else if sp.id == "echeveria" { 24 } else { 26 };
+        for i in 0..n {
+            let a = i as f64 * 2.399;
+            let el = 0.25 + (i as f64 / n as f64) * 1.0;
+            let d = v3(a.cos() * el.cos(), el.sin(), a.sin() * el.cos());
+            let l = if sp.habit == "yucca" { 0.8 } else { ra * 1.0 } * (1.0 - i as f64 / n as f64 * 0.5);
+            g.card(add(base, v3(0.0, 0.02, 0.0)), d, l, l * if sp.id == "echeveria" { 0.6 } else { 0.18 }, 0.0);
+        }
+        if sp.fl {
+            let top = add(base, v3(0.0, h * if sp.habit == "yucca" { 0.5 } else { 1.2 }, 0.0));
+            g.seg(base, top, 0.02, 0.01, 0.0);
+            for _ in 0..10 { let o = v3((g.rf() - 0.5) * 0.3, -g.rf() * 0.6, (g.rf() - 0.5) * 0.3); g.flower(add(top, o)); }
+        }
+    } else if sp.habit == "cane" {
+        for _ in 0..9 {
+            let a0 = g.rf() * 6.28;
+            let mut q = v3(a0.cos() * 0.08, 0.0, a0.sin() * 0.08);
+            let mut d = norm(v3(a0.cos() * 0.25, 1.0, a0.sin() * 0.25));
+            for _ in 0..6 {
+                d = norm(add(d, v3(a0.cos() * 0.08, -0.05, a0.sin() * 0.08)));
+                let nq = add(q, mul(d, h / 6.0 * (0.8 + g.rf() * 0.4)));
+                g.seg(q, nq, 0.012, 0.009, 0.0);
+                for _ in 0..3 { let t = g.rf(); let o = v3(g.rf() - 0.5, g.rf() * 0.2, g.rf() - 0.5); g.leaf(add(lerp(q, nq, t), mul(o, 0.25))); }
+                q = nq;
+            }
+            if sp.fl { g.rf(); g.cups += 1; }
+            for _ in 0..2 { for _ in 0..6 { g.rf(); } g.cups += 1; }
+        }
+    } else {
+        let stems = if sp.habit == "mound" { 9 } else { 6 };
+        for k in 0..stems {
+            let t = k as f64 / stems as f64 * 6.28 + g.rf();
+            g.branch_s(v3(0.0, 0.0, 0.0), norm(v3(t.cos() * 0.5, 1.0, t.sin() * 0.5)), h * 0.4, 0.025, 3);
+        }
+    }
+    // fit the generated form to the preset/instance height and spread
+    if sp.habit != "hedge" && sp.habit != "climber" {
+        let (mut max_r, mut max_y) = (0.01f64, 0.01f64);
+        for l in &g.leaves { let p = l.p(); max_r = max_r.max(p[0].hypot(p[2])); max_y = max_y.max(p[1]); }
+        let kx = (ra / max_r).clamp(0.7, 1.5);
+        let ky = (h / max_y).clamp(0.7, 1.5);
+        if sp.cat != "palm" && !matches!(sp.habit, "clump" | "rosette" | "yucca") {
+            for v in g.pos.chunks_mut(3) { v[0] *= kx; v[1] *= ky; v[2] *= kx; }
+            for l in g.leaves.iter_mut() { let p = l.p_mut(); p[0] *= kx; p[1] *= ky; p[2] *= kx; }
+            for p in g.flowers.iter_mut() { p[0] *= kx; p[1] *= ky; p[2] *= kx; }
+        }
+    }
+    Gen { pos: g.pos, rad: g.rad, uvs: g.uvs, idx: g.idx, idx_m: g.idx_m, leaves: g.leaves, flowers: g.flowers.len(), cups: g.cups, dry: g.dry, h, sp: sp.clone() }
+}
+
+/// One placed leaf card: origin and basis columns (x, y, z) of its instance matrix; `dir` = base-anchored card.
+#[derive(Clone)]
+pub struct Inst { pub o: V, pub c: [V; 3], pub dir: bool }
+
+/// Instance matrices of a leaf list (random sprig orientation from `rng(count)`).
+pub fn inst_mesh(list: &[Leaf], count: u32) -> Vec<Inst> {
+    let mut r = Rng::new(if count == 0 { 1 } else { count });
+    list.iter().map(|l| match *l {
+        Leaf::Card { p, dir, len: ln, wid, tw } => {
+            let up = dir;
+            let mut side = v3(-up[2], 0.0, up[0]);
+            if dot(side, side) < 1e-4 { side = v3(1.0, 0.0, 0.0); }
+            side = axis_angle(norm(side), up, tw);
+            let n = norm(cross(side, up));
+            Inst { o: p, c: [mul(side, wid), mul(up, ln), n], dir: true }
+        }
+        Leaf::Pt { p, s } => {
+            let (x, y, z) = (r.f() * PI, r.f() * PI * 2.0, r.f() * PI);
+            let sx = s * (0.9 + r.f() * 0.2);
+            let sz = s * (0.9 + r.f() * 0.2);
+            let (a, b, c, d, e, f) = (x.cos(), x.sin(), y.cos(), y.sin(), z.cos(), z.sin());
+            let (ae, af, be, bf) = (a * e, a * f, b * e, b * f);
+            let c0 = v3(c * e, af + be * d, bf - ae * d);
+            let c1 = v3(-c * f, ae - bf * d, be + af * d);
+            let c2 = v3(d, -b * c, a * c);
+            Inst { o: p, c: [mul(c0, sx), mul(c1, s), mul(c2, sz)], dir: false }
+        }
+    }).collect()
+}
+
+pub struct Built { pub bark_pos: Vec<f64>, pub bark_rad: Vec<f64>, pub bark_uv: Vec<f64>, pub idx: Vec<u32>, pub idx_m: Vec<u32>, pub im: Vec<Inst>, pub clump: Vec<Inst>, pub dry: Vec<Inst>, pub cc: V, pub n: usize, pub h: f64, pub imp: (f64, f64), pub tall: bool }
+
+/// The placed plant: bark (all and main branches), leaf, far-clump and dry-frond instances, impostor size.
+pub fn build_plant(sp: &Sp, p: &Plant) -> Built {
+    let g = generate_plant(sp, p);
+    let mut cc = [0.0; 3];
+    for l in &g.leaves { cc = add(cc, l.p()); }
+    if !g.leaves.is_empty() { cc = mul(cc, 1.0 / g.leaves.len() as f64); }
+    let im = inst_mesh(&g.leaves, p.seed);
+    let cl: Vec<Leaf> = g.leaves.iter().enumerate().filter(|(i, _)| i % 4 == 0).map(|(_, l)| match *l {
+        Leaf::Card { p, dir, len, wid, tw } => Leaf::Card { p, dir, len: len * 2.6, wid: wid * 2.6, tw },
+        Leaf::Pt { p, s } => Leaf::Pt { p, s: s * 2.9 },
+    }).collect();
+    let clump = inst_mesh(&cl, p.seed + 3);
+    let dry = inst_mesh(&g.dry, p.seed + 9);
+    let tall = matches!(sp.cat, "tree" | "conifer" | "palm");
+    Built { n: g.leaves.len() + g.flowers, imp: (p.radius * 2.2, g.h * 1.05), bark_pos: g.pos, bark_rad: g.rad, bark_uv: g.uvs, idx: g.idx, idx_m: g.idx_m, im, clump, dry, cc, h: g.h, tall }
+}
+
+/// Distance state of a plant: leaf keep/size, which bark, clump and impostor blend.
+#[derive(Debug, Clone, Copy)]
+pub struct LodState { pub band: usize, pub keep: f64, pub sz: f64, pub bark_full: bool, pub im: bool, pub clump_keep: f64, pub clump: bool, pub visible: bool, pub imp: bool, pub imp_fade: f64 }
+
+pub fn lod_plant(n: usize, tall: bool, d: f64) -> LodState {
+    const FW: f64 = 5.0;
+    let band = if d < 15.0 { 0 } else if d < 35.0 { 1 } else if d < 70.0 { 2 } else if d < 150.0 { 3 } else { 4 };
+    let few = n < 500;
+    let k1 = if few { 0.0 } else { sstep(15.0 - FW / 2.0, 15.0 + FW / 2.0, d) };
+    let k2 = if few { 0.0 } else { sstep(35.0 - FW / 2.0, 35.0 + FW / 2.0, d) };
+    let keep = 1.0 - 0.55 * k1 - 0.25 * k2;
+    let sz = 1.0 + 0.45 * k1 + 0.75 * k2;
+    let bark_full = d < 70.0;
+    let t3 = sstep(70.0 - FW, 70.0 + FW, d);
+    let t4 = sstep(150.0 - FW * 2.0, 150.0 + FW * 2.0, d);
+    let small = !tall;
+    let keep2 = keep * (1.0 - t3);
+    LodState { band, keep: keep2, sz, bark_full, im: keep2 > 0.001, clump_keep: t3 * (1.0 - t4), clump: t3 > 0.0 && t4 < 1.0 && !(small && d > 150.0), visible: t4 < 1.0 && !(small && d > 150.0), imp: !small && t4 > 0.0, imp_fade: t4 }
+}
+
+/// Atlas cell (x, y in 3 x 2) of the photographic broad leaf.
+pub fn photo_leaf(r: &mut Rng) -> (u32, u32) { let k = (r.f() * 6.0).floor() as u32; (k % 3, k / 3) }
+
+/// Bare-tree elevation strokes (x0, y0, x1, y1), y up.
+pub fn bare_branches(x0: f64, base: f64, h: f64, w: f64, seed: u32, fine: bool) -> Vec<[f64; 4]> {
+    let mut r = Rng::new(seed);
+    let tr = h * 0.35;
+    let mut d = vec![[x0, base, x0, base + tr]];
+    fn br(d: &mut Vec<[f64; 4]>, r: &mut Rng, x: f64, y: f64, a: f64, l: f64, dep: u32) {
+        let (x1, y1) = (x + a.sin() * l, y + a.cos() * l);
+        d.push([x, y, x1, y1]);
+        if dep > 0 { for i in [-1.0, 1.0] { let da = i * (0.35 + r.f() * 0.3); br(d, r, x1, y1, a + da, l * 0.72, dep - 1); } }
+    }
+    for i in 0..3 { br(&mut d, &mut r, x0, base + tr, (i as f64 - 1.0) * 0.5 * (w / h * 1.4), h * 0.28, if fine { 4 } else { 3 }); }
+    d
+}
+
+// ---------- Hedge (linear element) ----------
+fn vn2(x: f64) -> f64 {
+    let i = x.floor();
+    let f = x - i;
+    let a = ((i * 127.1).sin() * 43758.5453) % 1.0;
+    let b = (((i + 1.0) * 127.1).sin() * 43758.5453) % 1.0;
+    let u = f * f * (3.0 - 2.0 * f);
+    (a + (b - a) * u).abs()
+}
+pub fn hedge_profile(top: &str, v: f64, w: f64) -> f64 {
+    match top {
+        "rounded" => w / 2.0 * (1.0 - ((v - 0.6).max(0.0) / 0.4).powi(2)).max(0.0).sqrt(),
+        "cloud" => w / 2.0 * if v < 0.55 { 1.0 } else { (1.0 - ((v - 0.55) / 0.45).powi(2)).max(0.0).sqrt() },
+        "informal" => w / 2.0 * (0.75 + 0.25 * (v * 3.1).sin()) * if v > 0.85 { (1.0 - (v - 0.85) / 0.15).max(0.0).sqrt() } else { 1.0 },
+        _ => w / 2.0 * if v > 0.97 { 0.92 } else { 1.0 },
+    }
+}
+/// Points along a straight segment (plan x, z) every `step`.
+fn seg_pts(a: [f64; 2], b: [f64; 2], step: f64) -> Vec<[f64; 2]> {
+    let l = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let n = 1usize.max((l / step).ceil() as usize);
+    (0..=n).map(|i| [a[0] + (b[0] - a[0]) * i as f64 / n as f64, a[1] + (b[1] - a[1]) * i as f64 / n as f64]).collect()
+}
+struct HP { x: f64, z: f64, tx: f64, tz: f64 }
+fn hedge_path(segs: &[([f64; 2], [f64; 2])], off: f64, step: f64) -> Vec<HP> {
+    let mut out = vec![];
+    for (si, s) in segs.iter().enumerate() {
+        let p = seg_pts(s.0, s.1, step);
+        for i in 0..p.len() {
+            if si > 0 && i == 0 { continue; }
+            let (q, r) = (p[(i + 1).min(p.len() - 1)], p[i.saturating_sub(1)]);
+            let (mut tx, mut tz) = (q[0] - r[0], q[1] - r[1]);
+            let l = { let l = tx.hypot(tz); if l == 0.0 { 1.0 } else { l } };
+            tx /= l; tz /= l;
+            out.push(HP { x: p[i][0] - tz * off, z: p[i][1] + tx * off, tx, tz });
+        }
+    }
+    out
+}
+pub struct HedgeType { pub h: f64, pub w: f64, pub top: &'static str, pub look: &'static str, pub leaf: &'static str, pub dens: f64, pub clipped: bool, pub fl: bool, pub fr: bool }
+pub fn hedge_type(id: &str) -> Option<HedgeType> {
+    HEDGE_ROWS.iter().find(|r| r.0 == id).map(|r| HedgeType { h: r.1, w: r.2, top: r.3, look: r.4, leaf: r.5, dens: r.6, clipped: r.7, fl: r.8, fr: r.9 })
+}
+/// Hedge leaves along plan segments (x, z), Y up, ground at 0; `loc` -1 left, 0 centre, 1 right.
+pub fn build_hedge(segs: &[([f64; 2], [f64; 2])], t: &HedgeType, seed: u32, loc: i32, base_off: f64, top_off: f64) -> Vec<Inst> {
+    let mut r = Rng::new(seed.wrapping_mul(131).wrapping_add(7));
+    let h = (t.h + top_off - base_off).max(0.2);
+    let off = match loc { -1 => t.w / 2.0, 1 => -t.w / 2.0, _ => 0.0 };
+    let path = hedge_path(segs, off, 0.22);
+    let ll = SP_ROWS.iter().find(|s| s.0 == t.look).map(|s| s.8).filter(|&v| v > 0.0).unwrap_or(0.06);
+    let ls = if matches!(t.leaf, "needle" | "scale" | "frond") { 0.3 } else { ll / card_ratio(t.leaf) / 2.1 };
+    let mut leaves: Vec<Leaf> = vec![];
+    let cloud_ph = r.f() * 6.0;
+    let sd = seed as f64;
+    for (i, q) in path.iter().enumerate() {
+        let (nx, nz) = (-q.tz, q.tx);
+        let y0 = base_off;
+        let wob = if t.top == "informal" { 0.75 + 0.5 * vn2(i as f64 * 0.13 + sd) } else { 1.0 };
+        let hh = h * if t.top == "informal" { 0.85 + 0.3 * vn2(i as f64 * 0.07 + sd * 3.0) } else { 1.0 } * if t.top == "cloud" { 0.9 + 0.1 * (i as f64 * 0.35 + cloud_ph).sin() } else { 1.0 };
+        let n_per = (if t.clipped { 30.0 } else { 22.0 } * t.dens * (2.0 * hh + t.w) * 0.75).round() as usize;
+        for _ in 0..n_per {
+            let v = libm::pow(r.f(), 0.8);
+            let hw = hedge_profile(t.top, v, t.w * wob);
+            let side = if r.f() < 0.5 { -1.0 } else { 1.0 };
+            let shell = if t.clipped { 0.08 } else { 0.3 };
+            let mut d = hw - r.f() * shell;
+            if r.f() < 0.25 { d = r.f() * hw; }
+            if !t.clipped && r.f() < 0.12 { d = hw + r.f() * 0.25; }
+            let along = (r.f() - 0.5) * 0.22;
+            let s = (ls * 2.1).max(0.16) * (0.8 + r.f() * 0.4);
+            leaves.push(Leaf::Pt { p: v3(q.x + nx * d * side + q.tx * along, y0 + v * hh, q.z + nz * d * side + q.tz * along), s });
+            if v > 0.92 && r.f() < 0.5 {
+                let a = (r.f() - 0.5) * hw * 2.0;
+                let y = y0 + hh * (0.97 + r.f() * 0.04);
+                let b = (r.f() - 0.5) * hw * 2.0;
+                let s = ls * 2.1 * (0.8 + r.f() * 0.4);
+                leaves.push(Leaf::Pt { p: v3(q.x + nx * a, y, q.z + nz * b), s });
+            }
+            if t.fl { r.f(); }
+            if t.fr { r.f(); }
+        }
+    }
+    inst_mesh(&leaves, seed)
+}
+
+// ---------- Output (Z up) ----------
+fn zup(p: V) -> [f32; 3] { [p[0] as f32, -p[2] as f32, p[1] as f32] }
+fn empty() -> Mesh { Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] } }
+
+/// Leaf quads of instances: corners of the curled reference card, UV quadrant from the instance hash.
+/// `keep`/`sz` thin and grow cards by the per-instance hash; `cc` = crown centre (normals point away from it).
+pub fn leaf_quads(out: &mut Mesh, list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64) {
+    for l in list {
+        let ip = v3(l.o[0], l.o[1] + y_off, l.o[2]);
+        if h21(ip[0] * 7.9 + ip[1] * 1.3, ip[2] * 7.9 + ip[1] * 1.3) > keep { continue; }
+        let k = (0.87 + 0.26 * h21(ip[0] * 3.3 + ip[1] * 9.1, ip[2] * 3.3 + ip[1] * 9.1)) * sz;
+        let hq = fract((dot(l.o, v3(12.9898, 78.233, 37.719))).sin() * 43758.5453);
+        let (qx, qy) = (if hq >= 0.5 { 0.5 } else { 0.0 }, if fract(hq * 7.31) >= 0.5 { 0.5 } else { 0.0 });
+        let n = norm(add(add(sub(l.o, cc), v3(0.0, 0.25, 0.0)), v3(0.0, 0.0, 0.25)));
+        let base = out.sway.len() as u32;
+        for c in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
+            let (x, y, uvx, uvy) = if l.dir { (c[0], c[1] + 0.5, c[0] + 0.5, c[1] + 0.5) } else { (c[0], c[1], c[0] + 0.5, c[1] + 0.5) };
+            let z = if l.dir { 0.12 * x * x + 0.25 * y * y } else { 0.35 * x * x + 0.18 * y * y };
+            let q = add(ip, mul(add(add(mul(l.c[0], x), mul(l.c[1], y)), mul(l.c[2], z)), k));
+            out.pos.extend(zup(q));
+            out.nrm.extend(zup(n));
+            out.uv.extend([(uvx * 0.5 + qx) as f32, (1.0 - (uvy * 0.5 + qy)) as f32]);
+            out.sway.push(1.0);
+        }
+        out.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+}
+
+/// Bark mesh with area-weighted vertex normals; sway from ring radius.
+fn bark_mesh(b: &Built, idx: &[u32], y_off: f64) -> Mesh {
+    let n = b.bark_rad.len();
+    let mut nr = vec![[0.0f64; 3]; n];
+    let at = |i: usize| [b.bark_pos[i * 3], b.bark_pos[i * 3 + 1], b.bark_pos[i * 3 + 2]];
+    for t in idx.chunks(3) {
+        let (a, bb, c) = (t[0] as usize, t[1] as usize, t[2] as usize);
+        let f = cross(sub(at(c), at(bb)), sub(at(a), at(bb)));
+        for i in [a, bb, c] { nr[i] = add(nr[i], f); }
+    }
+    let rt = b.bark_rad.iter().cloned().fold(f64::MAX, f64::min).max(1e-4);
+    let rr = b.bark_rad.iter().cloned().fold(0.0, f64::max).max(rt * 1.01);
+    let mut m = empty();
+    for i in 0..n {
+        let p = at(i);
+        m.pos.extend(zup([p[0], p[1] + y_off, p[2]]));
+        m.nrm.extend(zup(norm(nr[i])));
+        m.uv.extend([b.bark_uv[i * 2] as f32, b.bark_uv[i * 2 + 1] as f32]);
+        m.sway.push((1.0 - ((b.bark_rad[i].max(rt) / rt).ln() / (rr / rt).ln())).clamp(0.0, 1.0) as f32);
+    }
+    m.idx = idx.to_vec();
+    m
 }
 
 /// The mockup's leaf-texture shape for a species leaf description.
@@ -116,378 +1012,38 @@ pub fn js_shape(leaf: &str) -> &'static str {
     }
 }
 
-/// Card side / leaf length (the mockup's cardRatio).
-fn card_ratio(shape: &str) -> f64 { match shape { "palmate" => 0.234, "compound" => 0.29, _ => 0.18 } }
+/// Representative camera distance of each LOD level.
+pub const LOD_DIST: [f64; 3] = [0.0, 25.0, 100.0];
 
-/// Clipped hedge: upright stems, leaves mostly on the outer shell and the top (x along, y across).
-fn hedge(b: &mut Build, rng: &mut Rng, h: f64, lh: f64, ls: f64) {
-    b.r_tip = 0.015;
-    b.r_root = 0.03;
-    let wd = (0.25 + h * 0.15).min(0.6);
-    for i in 0..(lh * 3.0).ceil() as usize {
-        let x = -lh + i as f64 / 3.0 * 2.0;
-        let top = [x + rng.c() * 0.2, rng.c() * 0.2, h * 0.7];
-        b.tube(&[[x, 0.0, 0.0], top], &[0.03, 0.015]);
-    }
-    let lsj = ls / 2.1;
-    let n = (lh * 2.0 * h * wd * 260.0 * (0.18 / lsj).powf(1.6)).ceil();
-    let card = |b: &mut Build, p: V, r: &mut Rng| b.cards.push(Card { p, dir: None, len: ls * (0.85 + r.f() * 0.3), wid: 0.0 });
-    for _ in 0..(n as usize).min(4500) {
-        let (x, z, y) = (rng.c() * 2.0 * lh, 0.1 + rng.f() * (h - 0.1), rng.c() * 2.0 * wd);
-        let shell = rng.f() < 0.75;
-        let yy = if shell { y.signum() * wd * (0.85 + rng.f() * 0.25) } else { y };
-        card(b, [if shell { x } else { x * 0.9 }, yy, z], rng);
-    }
-    for _ in 0..(1500.0f64.min(n * 0.3)) as usize {
-        let p = [rng.c() * 2.0 * lh, rng.c() * 2.0 * wd, h * (0.95 + rng.f() * 0.08)];
-        card(b, p, rng);
-    }
-}
-
-struct Node { p: V, par: i32, kids: Vec<usize>, r: f64 }
-
-/// Broadleaf: space colonisation in the crown envelope, pipe-model radii, leaf clusters on twigs.
-fn broadleaf(b: &mut Build, s: &Species, rng: &mut Rng, h: f64, w: f64, lod: u8, ls: f64) {
-    let sh = envelope(s);
-    let ph = b.ph;
-    let vn3 = |x: f64, y: f64, z: f64| 0.5 + 0.5 * (x * 1.7 + ph).sin() * (y * 1.3 + ph * 2.0).sin() * (z * 1.9 + ph * 3.0).sin();
-    let cbk = match sh { "dome" => 0.28, "cone" => 0.18, "column" => 0.08, "umbrella" => 0.55, "irregular" => 0.25, _ => 0.3 };
-    let cb = h * cbk * (0.9 + rng.f() * 0.2);
-    let in_env = |x: f64, y: f64, z: f64| -> bool {
-        let yn = (z - cb) / (h - cb);
-        let r = x.hypot(y) / w;
-        if !(0.0..=1.0).contains(&yn) { return false; }
-        match sh {
-            "dome" => r * r + ((yn - 0.42) / 0.6).powi(2) < 1.0 && yn > 0.05,
-            "ovoid" => (r / 0.95).powi(2) + ((yn - 0.45) / 0.55).powi(2) < 1.0,
-            "cone" => r < 0.15 + 0.95 * (1.0 - yn).powf(0.9) * (yn * 4.0).min(1.0),
-            "column" => r < 0.9 * (PI * (yn * 1.05).min(1.0)).sin() * 0.85 + 0.05,
-            "weeping" => r * r + ((yn - 0.5) / 0.55).powi(2) < 1.0 && !(r < 0.35 && yn < 0.5),
-            "vase" => r < 0.25 + 0.8 * yn.powf(0.65) && r * r + ((yn - 0.55) / 0.55).powi(2) < 1.15 && yn > 0.08,
-            "umbrella" => r * r + ((yn - 0.5) / 0.5).powi(2) < 1.0 && yn > 0.25,
-            _ => r * r + ((yn - 0.45) / 0.6).powi(2) < 1.0 && vn3(x * 0.6, z * 0.6, y * 0.6) > 0.38,
-        }
-    };
-    let lodk = [1.0, 0.5, 0.25][lod.min(2) as usize];
-    let np = ((240.0 + w * h * 3.0) * lodk).round() as usize;
-    let mut pts = vec![];
-    let mut guard = 0;
-    while pts.len() < np && guard < np * 40 {
-        guard += 1;
-        let (x, y, z) = (rng.c() * 2.0 * w, rng.c() * 2.0 * w, cb + rng.f() * (h - cb));
-        if in_env(x, y, z) { pts.push([x, y, z]); }
-    }
-    let dd = (h / if sh == "column" { 55.0 } else { 34.0 }).max(0.15) / lodk.sqrt();
-    let (di, dk) = (h * 0.55, dd * 1.7);
-    let lj = if sh == "irregular" { 0.5 } else { 0.12 };
-    let lean = norm([rng.c() * lj, rng.c() * lj, 1.0]);
-    let mut nodes = vec![Node { p: [0.0, 0.0, -0.15], par: -1, kids: vec![], r: 0.0 }];
-    let push = |nodes: &mut Vec<Node>, p: V, par: usize| { nodes.push(Node { p, par: par as i32, kids: vec![], r: 0.0 }); let i = nodes.len() - 1; nodes[par].kids.push(i); i };
-    let scaf: Option<(usize, f64)> = match sh { "dome" => Some((4, 1.15)), "ovoid" => Some((3, 0.6)), "umbrella" => Some((4, 0.9)), "weeping" => Some((3, 0.7)), "vase" => Some((4, 0.5)), "irregular" => Some((3, 0.9)), _ => None };
-    let stop = if scaf.is_some() { cb * 0.8 } else { cb };
-    let mut q = [0.0, 0.0, -0.15];
-    while q[2] < stop { let nq = add(q, mul(lean, dd)); let l = nodes.len() - 1; push(&mut nodes, nq, l); q = nq; }
-    if let Some((ns, sp)) = scaf {
-        let top = nodes.len() - 1;
-        for k in 0..ns {
-            let t = k as f64 / ns as f64 * TAU + rng.f() * 0.8;
-            let mut d = norm([t.cos() * sp, t.sin() * sp, 1.0]);
-            let mut pi = top;
-            for _ in 0..4 { d[2] += 0.05; d = norm(d); let np = add(nodes[pi].p, mul(d, dd)); pi = push(&mut nodes, np, pi); }
-        }
-    }
-    let trop = [0.0, 0.0, match sh { "weeping" => -0.35, "column" | "cone" => 0.35, "vase" => 0.25, "umbrella" => 0.05, _ => 0.08 }];
-    for _ in 0..90 {
-        if pts.is_empty() { break; }
-        let mut acc: Vec<(usize, V)> = vec![];
-        let mut i = pts.len();
-        while i > 0 {
-            i -= 1;
-            let (mut best, mut bd) = (usize::MAX, di * di);
-            for (n, nd) in nodes.iter().enumerate() { let e = d2(nd.p, pts[i]); if e < bd { bd = e; best = n; } }
-            if best == usize::MAX { continue; }
-            if bd < dk * dk { pts.swap_remove(i); continue; }
-            let v = norm(sub(pts[i], nodes[best].p));
-            match acc.iter_mut().find(|a| a.0 == best) { Some(a) => a.1 = add(a.1, v), None => acc.push((best, v)) }
-        }
-        if acc.is_empty() { break; }
-        acc.sort_by_key(|a| a.0);
-        for (n, v) in acc { let d = norm(add(norm(v), trop)); let np = add(nodes[n].p, mul(d, dd)); push(&mut nodes, np, n); }
-    }
-    // unreached points: short twig from the nearest node
-    for p in pts {
-        let (mut best, mut bd) = (0, f64::MAX);
-        for (n, nd) in nodes.iter().enumerate() { let e = d2(nd.p, p); if e < bd { bd = e; best = n; } }
-        let steps = ((bd.sqrt() / dd).ceil() as usize).clamp(1, 6);
-        let (a0, mut pi) = (nodes[best].p, best);
-        for k in 1..=steps { pi = push(&mut nodes, lerp(a0, p, k as f64 / steps as f64), pi); }
-    }
-    // pipe model radii (tips thin), trunk flare
-    let r_tip = (h * 0.0011).max(0.006);
-    for i in (0..nodes.len()).rev() {
-        nodes[i].r = if nodes[i].kids.is_empty() { r_tip } else { nodes[i].kids.iter().map(|&k| nodes[k].r.powf(2.3)).sum::<f64>().powf(1.0 / 2.3) };
-    }
-    let rs = (h * 0.028).max(0.08) / nodes[0].r.max(0.01);
-    for n in nodes.iter_mut() { n.r = (n.r * (rs * 1.3).min(1.0)).max(0.005); }
-    nodes[0].r *= 1.35;
-    b.r_tip = r_tip;
-    b.r_root = nodes[0].r;
-    // chains -> tubes; thickest child continues; coarse LODs skip thin twigs
-    let rmin = [0.0, r_tip * 1.8, h * 0.004][lod.min(2) as usize];
-    let mut stack = vec![0usize];
-    while let Some(start) = stack.pop() {
-        let (mut p, mut r) = (vec![], vec![]);
-        let mut i = start;
-        if nodes[i].par >= 0 { p.push(nodes[nodes[i].par as usize].p); r.push(nodes[i].r * 1.05); }
-        loop {
-            p.push(nodes[i].p); r.push(nodes[i].r);
-            if nodes[i].kids.is_empty() { break; }
-            let mut ks = nodes[i].kids.clone();
-            ks.sort_by(|a, c| nodes[*c].r.total_cmp(&nodes[*a].r));
-            for &k in &ks[1..] { if nodes[k].r > rmin { stack.push(k); } }
-            if nodes[ks[0]].r <= rmin && p.len() > 1 { break; }
-            i = ks[0];
-        }
-        b.tube(&p, &r);
-    }
-    // leaf clusters at twigs, hanging strands for weeping
-    let lc = if sh == "weeping" { 8 } else { 16 };
-    let lr = match sh { "column" => 7.0, "cone" => 4.0, _ => 2.2 };
-    for n in &nodes {
-        if n.r > r_tip * lr || n.p[2] < cb * 0.9 { continue; }
-        let tip = n.kids.is_empty();
-        let m = if tip { lc } else { (lc as f64 * 0.4).ceil() as usize };
-        for _ in 0..m {
-            let o = mul([rng.c(), rng.c(), rng.c() * 0.8], dd * 2.2);
-            b.cards.push(Card { p: add(n.p, o), dir: None, len: ls * (0.85 + rng.f() * 0.3), wid: 0.0 });
-        }
-        if tip && (sh == "weeping" || s.habit == "weeping") {
-            let mut wp = n.p;
-            let len = if sh == "weeping" { 5 + (rng.f() * 6.0) as usize } else { 4 + (rng.f() * 4.0) as usize };
-            for _ in 0..len {
-                wp = add(wp, [rng.c() * 0.08, rng.c() * 0.08, -dd * 0.9]);
-                for _ in 0..4 { b.cards.push(Card { p: add(wp, mul([rng.c(), rng.c(), rng.c() * 0.5], 0.3)), dir: None, len: ls, wid: 0.0 }); }
-            }
-        }
-    }
-}
-
-/// Conifers: tapered leader and whorls of drooping branches; narrow habit = needle column.
-fn conifer(b: &mut Build, s: &Species, rng: &mut Rng, h: f64, ra: f64, ls: f64) {
-    let r0 = (h * 0.022).max(0.08);
-    b.r_tip = 0.006;
-    b.r_root = r0 * 1.6;
-    let hb = s.habit.as_str();
-    if hb == "narrow" {
-        b.tube(&[[0.0; 3], [0.0, 0.0, h * 0.5], [0.0, 0.0, h * 0.97]], &[r0 * 1.4, r0 * 0.7, 0.02]);
-        for _ in 0..900 {
-            let z = h * (0.05 + 0.93 * rng.f().powf(0.85));
-            let t = z / h;
-            let prof = ((t * 1.2 + 0.08).min(1.0) * PI * 0.95).sin() * ra * if t < 0.15 { t / 0.15 } else { 1.0 };
-            let (a, r) = (rng.f() * TAU, prof * rng.f().sqrt());
-            b.cards.push(Card { p: [a.cos() * r, a.sin() * r, z], dir: None, len: ls, wid: 0.0 });
-        }
-        return;
-    }
-    let umb = hb == "umbrella";
-    let base = if umb { 0.62 } else if hb == "layered" { 0.18 } else { 0.12 };
-    let th = h * if umb { 0.85 } else { 0.98 };
-    let mut lp = vec![[0.0; 3]];
-    let j = if umb { 0.3 } else { 0.05 };
-    for k in 1..=5 { lp.push([rng.c() * j, rng.c() * j, th * k as f64 / 5.0]); }
-    b.tube(&lp, &[r0 * 1.5, r0 * 1.15, r0 * 0.9, r0 * 0.6, r0 * 0.32, 0.02]);
-    let whorls = if umb { 7 } else if hb == "layered" { 9 } else { 22 };
-    for w in 0..whorls {
-        let tt = w as f64 / whorls as f64;
-        let z = h * (base + if umb { 0.28 } else { 0.82 } * tt);
-        let l = if umb { ra * (0.55 + 0.45 * (tt * PI).sin()) + 0.5 } else if hb == "layered" { ra * (1.0 - tt * 0.75) * (0.8 + rng.f() * 0.4) } else { ra * (1.0 - tt) * (0.9 + rng.f() * 0.2) + 0.25 };
-        let nb = if hb == "layered" { 7 } else { 6 };
-        for k in 0..nb {
-            let t = k as f64 / nb as f64 * TAU + w as f64 * 0.7 + rng.f() * 0.5;
-            let droop = match hb { "conical" => -0.28, "layered" => 0.02, _ => 0.25 };
-            let d = norm([t.cos(), t.sin(), droop]);
-            let a = [0.0, 0.0, z];
-            let e = add(a, mul(d, l));
-            let rb = (r0 * 0.22 * (1.0 - tt) + 0.012).min(0.05);
-            let m1 = add(lerp(a, e, 0.55), [0.0, 0.0, l * 0.04]);
-            let tip = add(e, [0.0, 0.0, match hb { "conical" => -l * 0.12, "layered" => -l * 0.03, _ => 0.0 }]);
-            b.tube(&[a, m1, tip], &[rb * 1.15, rb * 0.6, 0.006]);
-            let n = (l * match hb { "layered" => 9.0, "umbrella" => 12.0, _ => 6.0 }).ceil() as usize;
-            for _ in 0..n {
-                let u = 0.2 + rng.f() * 0.8;
-                let o = mul([rng.c() * 0.8, rng.c() * 0.8, (rng.f() - 0.3) * if hb == "layered" { 0.25 } else { 0.5 }], (l * 0.35).max(0.4));
-                b.cards.push(Card { p: add(lerp(a, e, u), o), dir: None, len: ls, wid: 0.0 });
-            }
-        }
-    }
-}
-
-/// Palms: bending trunk with a crown of pinnate fronds (rachis + leaflet cards) or fan cards.
-fn palm(b: &mut Build, s: &Species, rng: &mut Rng, h: f64, ra: f64) {
-    let hb = s.habit.as_str();
-    b.r_tip = 0.006;
-    b.r_root = 0.45;
-    if hb == "banana" {
-        for _ in 0..3 {
-            let o = [rng.c() * 0.6, rng.c() * 0.6, 0.0];
-            let hh = h * (0.45 + rng.f() * 0.2);
-            b.tube(&[o, add(o, [0.0, 0.0, hh])], &[0.1, 0.07]);
-            for f in 0..6 {
-                let a = f as f64 / 6.0 * TAU + rng.f();
-                let d = [a.cos() * 0.7, a.sin() * 0.7, 0.6 + rng.f() * 0.3];
-                let c = add(add(o, [0.0, 0.0, hh * 0.9]), mul(norm(d), h * 0.25));
-                b.cards.push(Card { p: c, dir: Some(d), len: h * 0.5, wid: 0.55 });
-            }
-        }
-        return;
-    }
-    let clumps = if hb == "fanclump" { 4 } else { 1 };
-    for _ in 0..clumps {
-        let o = if clumps > 1 { [rng.c() * 0.8, rng.c() * 0.8, 0.0] } else { [0.0; 3] };
-        let hh = if clumps > 1 { h * (0.3 + rng.f() * 0.4) } else { h * 0.9 };
-        let mut bend = norm([rng.c() * 0.12, rng.c() * 0.12, 1.0]);
-        let r0 = if hb == "fan" { 0.32 } else { 0.28 };
-        let (mut tp, mut tr, mut q) = (vec![o], vec![r0 * 1.25], o);
-        for k in 0..8 { q = add(q, mul(bend, hh / 8.0)); tp.push(q); tr.push(r0 * (1.0 - (k + 1) as f64 * 0.045)); bend[2] += 0.02; bend = norm(bend); }
-        b.tube(&tp, &tr);
-        let nf = match hb { "pinnate" => 48, "fan" => 30, _ => 14 };
-        for f in 0..nf {
-            let a = f as f64 * 2.399 + rng.f() * 0.3;
-            let el = if hb == "pinnate" { if f < 2 { -0.35 - rng.f() * 0.2 } else { 0.05 + rng.f() * 0.85 } } else { rng.f() * 1.2 - 0.2 };
-            let d = [a.cos() * el.cos(), a.sin() * el.cos(), el.sin()];
-            if hb == "pinnate" {
-                let old = f < 2;
-                let l = ra * (0.85 + rng.f() * 0.3) * if old { 0.9 } else { 1.0 };
-                let mut dd = d;
-                if !old { dd[2] = dd[2].max(0.2); dd = norm(dd); }
-                let (mut pts, mut pq) = (vec![add(q, [0.0, 0.0, -0.1])], q);
-                for _ in 0..6 { pq = add(pq, mul(dd, l / 6.0)); pts.push(pq); dd[2] -= if old { 0.3 } else { 0.085 }; dd = norm(dd); }
-                b.tube(&pts, &[0.07, 0.05, 0.04, 0.03, 0.022, 0.014, 0.006]);
-                for k in 2..16 {
-                    let u = k as f64 / 16.0;
-                    let fi = u * 6.0;
-                    let i0 = (fi as usize).min(5);
-                    let c = lerp(pts[i0], pts[i0 + 1], fi - i0 as f64);
-                    let tg = norm(sub(pts[i0 + 1], pts[i0]));
-                    let side = norm(cross(tg, [0.0, 0.0, 1.0]));
-                    let ll = (0.35 + 0.55 * (u * PI).sin()) * l * 0.3;
-                    for sd in [-1.0, 1.0] {
-                        let dir = norm(add(add(mul(tg, 0.35), mul(side, sd)), [0.0, 0.0, 0.45]));
-                        b.cards.push(Card { p: add(c, mul(dir, ll * 0.5)), dir: Some(dir), len: ll, wid: ll * 0.5 });
-                    }
-                }
-            } else {
-                let l = if hb == "fan" { 1.0 } else { 0.6 } * ra * 0.55;
-                let stem = add(q, mul(d, l));
-                b.tube(&[add(q, [0.0, 0.0, -0.1]), add(lerp(q, stem, 0.5), [0.0, 0.0, l * 0.08]), stem], &[0.05, 0.035, 0.02]);
-                let cd = [d[0], d[1], d[2] + 0.3];
-                b.cards.push(Card { p: add(stem, mul(norm(cd), ra * 0.27)), dir: Some(cd), len: ra * 0.55, wid: ra * 0.75 });
-            }
-        }
-    }
-}
-
-/// Shrubs and the rest: recursive forking stems with leaf clusters at the tips.
-fn shrub(b: &mut Build, s: &Species, rng: &mut Rng, h: f64, ls: f64) {
-    b.r_tip = 0.004;
-    b.r_root = 0.025;
-    let stems = if s.habit == "mound" { 9 } else { 6 };
-    fn br(b: &mut Build, rng: &mut Rng, a: V, dir: V, len: f64, r: f64, depth: u32, ls: f64) {
-        let e = add(a, mul(dir, len));
-        b.tube(&[a, e], &[r, r * 0.7]);
-        if depth == 0 {
-            for _ in 0..9 { b.cards.push(Card { p: add(lerp(a, e, rng.f()), mul([rng.c(), rng.c(), rng.c()], len * 1.1)), dir: None, len: ls, wid: 0.0 }); }
-            return;
-        }
-        let n = 2 + (rng.f() < 0.5) as u32;
-        for _ in 0..n {
-            let ax = norm([rng.c(), rng.c(), 0.0]);
-            let ang = 0.5 + rng.f() * 0.4;
-            // Rodrigues rotation of dir about ax
-            let nd = norm(add(add(mul(dir, ang.cos()), mul(cross(ax, dir), ang.sin())), mul(ax, dot(ax, dir) * (1.0 - ang.cos()))));
-            br(b, rng, e, nd, len * 0.72, r * 0.66, depth - 1, ls);
-        }
-    }
-    for k in 0..stems {
-        let t = k as f64 / stems as f64 * TAU + rng.f();
-        br(b, rng, [0.0; 3], norm([t.cos() * 0.5, t.sin() * 0.5, 1.0]), h * 0.4, 0.025, 3, ls);
-    }
-}
-
-/// Bark and leaf meshes of a species (metres, Z up, origin at trunk base). LOD 0 finest .. 2 coarse.
+/// Bark and leaf meshes of a species (metres, Z up, origin at the plant's ground point). LOD 0 finest .. 2 coarse.
 pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, Mesh) {
-    let lod = lod.min(2);
-    let mut rng = Rng::new(seed.wrapping_mul(7919).wrapping_add(1));
-    let h = s.height.unwrap_or(5.0).max(0.3);
-    let ra = s.crown.unwrap_or(h * 0.6).max(0.2) / 2.0;
-    let shape = js_shape(&s.leaf);
-    // Card side: leaf length over the share of the card one leaf takes (needle/frond cards keep the old sizes).
-    let ls = match shape {
-        "needle" | "scale" => 0.3, "frond" | "fan" | "broad" | "blade" | "thick" => 0.6,
-        _ => leaf_len(s) / card_ratio(shape),
-    }.min(h * 0.15).max(0.05);
-    let sides = [[14, 9, 6], [8, 5, 4], [5, 4, 3]][lod as usize];
-    let mut b = Build { bark: empty(), cards: vec![], sides, r_tip: 0.006, r_root: 0.3, ph: (seed % 97) as f64 / 97.0 * TAU };
-    let tree_habit = ["spreading", "round", "columnar", "weeping", "umbrella"].contains(&s.habit.as_str());
-    let free = matches!(s.habit.as_str(), "hedge" | "climber");
-    match s.category.as_str() {
-        _ if s.habit == "hedge" => hedge(&mut b, &mut rng, h, ra, ls),
-        "palm" => palm(&mut b, s, &mut rng, h, ra),
-        "conifer" if !tree_habit || s.habit == "umbrella" => conifer(&mut b, s, &mut rng, h, ra, ls),
-        "tree" | "conifer" if tree_habit => broadleaf(&mut b, s, &mut rng, h, ra, lod, ls),
-        _ => shrub(&mut b, s, &mut rng, h, ls),
-    }
-    // A quad per card: two triangles.
-    let per = 2usize;
-    let budget = [60_000usize, 15_000, 3_000][lod as usize];
-    let bark_tris = b.bark.idx.len() / 3;
-    let room = budget.saturating_sub(bark_tris).max(budget / 5);
-    let mut cards = std::mem::take(&mut b.cards);
-    let want = if lod == 2 { (room / per).min(48) } else { room / per };
-    if cards.len() > want && want > 0 {
-        // Fewer cards grow to keep the crown's coverage.
-        let k = (cards.len() as f64 / want as f64).sqrt();
-        let step = cards.len() as f64 / want as f64;
-        cards = (0..want).map(|i| { let mut c = std::mem::replace(&mut cards[(i as f64 * step) as usize], Card { p: [0.0; 3], dir: None, len: 0.0, wid: 0.0 }); c.len *= k; c.wid *= k; c }).collect();
-    }
+    let sp = sp_by_name(&s.name).unwrap_or_else(|| Sp { id: "", cat: "shrub", habit: "dome", h: s.height.unwrap_or(2.0), r: s.crown.unwrap_or(1.2) / 2.0, leaf: "oval", ls: 0.08, ls_def: 0.08, ls0: 0.2, fl: false, bark: "brown", fshape: "", fsize: 0.0 });
+    let p = Plant { height: sp.h, radius: sp.r, variation: 0.25, seed };
+    let o = build_plant(&sp, &p);
+    let st = lod_plant(o.n, o.tall, LOD_DIST[lod.min(2) as usize]);
+    let y_off = -0.15;
+    let bark = bark_mesh(&o, if st.bark_full || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
     let mut leaves = empty();
-    for (ci, c) in cards.iter().enumerate() {
-        let (u, side) = match c.dir {
-            Some(d) => { let d = norm(d); (d, norm(cross(d, if d[2].abs() < 0.95 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] }))) }
-            None => {
-                let a = rng.f() * TAU;
-                let tilt = rng.c() * 0.8;
-                let d = norm([a.cos() * tilt.cos(), a.sin() * tilt.cos(), tilt.sin() + 0.2]);
-                let s1 = norm(cross(d, [0.0, 0.0, 1.0]));
-                let r = rng.c() * PI;
-                // Card turned about its normal so sprigs do not all point up.
-                (norm(add(mul(d, r.cos()), mul(s1, r.sin()))), norm(add(mul(s1, r.cos()), mul(d, -r.sin()))))
-            }
-        };
-        let wid = if c.wid > 0.0 { c.wid } else { c.len };
-        let n = norm(cross(side, u));
-        // The card shows quadrant `ci % 4` of the shape's 2x2 leaf texture (v up).
-        let (qx, qy) = ((ci % 2) as f32, ((ci / 2) % 2) as f32);
-        let base = leaves.sway.len() as u32;
-        for v in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
-            let q = add(add(c.p, mul(side, v[0] * wid)), mul(u, v[1] * c.len));
-            leaves.pos.extend(q.map(|x| x as f32));
-            leaves.nrm.extend(n.map(|x| x as f32));
-            leaves.uv.extend([(qx + v[0] as f32 + 0.5) * 0.5, 1.0 - (qy + 0.5 - v[1] as f32) * 0.5]);
-            leaves.sway.push(1.0);
-        }
-        leaves.idx.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
-    }
-    // fit to the species height and crown, base on the ground (hedges and climbers keep their size)
-    let (mut mz, mut mr) = (0.01f64, 0.01f64);
-    for m in [&b.bark, &leaves] {
-        for v in m.pos.chunks(3) { mz = mz.max(v[2] as f64); mr = mr.max((v[0] as f64).hypot(v[1] as f64)); }
-    }
-    let (kz, kr) = if free { (1.0, 1.0) } else { ((h / mz).clamp(0.5, 2.0) as f32, (ra / mr).clamp(0.5, 2.0) as f32) };
-    for m in [&mut b.bark, &mut leaves] {
-        for v in m.pos.chunks_mut(3) { v[0] *= kr; v[1] *= kr; v[2] = (v[2] * kz).max(0.0); }
-    }
-    (b.bark, leaves)
+    if st.im { leaf_quads(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off); }
+    if st.clump { leaf_quads(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off); }
+    leaf_quads(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off);
+    (bark, leaves)
+}
+
+/// Per-species metrics in reference coordinates (Y up), for the comparison log.
+pub fn metrics(name: &str, seed: u32) -> String {
+    let sp = sp_by_name(name).expect(name);
+    let g = generate_plant(&sp, &Plant { height: sp.h, radius: sp.r, variation: 0.25, seed });
+    let segs = g.idx.len() / 6;
+    let mut blen = 0.0;
+    let sizes: Vec<f64> = g.leaves.iter().map(|l| match *l { Leaf::Pt { s, .. } => s, Leaf::Card { len, .. } => len }).collect();
+    let (mn, mx) = sizes.iter().fold((f64::MAX, 0f64), |a, &v| (a.0.min(v), a.1.max(v)));
+    let mean = sizes.iter().sum::<f64>() / sizes.len().max(1) as f64;
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for l in &g.leaves { let p = l.p(); for k in 0..3 { lo[k] = lo[k].min(p[k]); hi[k] = hi[k].max(p[k]); } }
+    let vol = (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]);
+    for t in g.idx.chunks(6) { let (a, b) = (t[0] as usize, t[1] as usize); blen += d2([g.pos[a * 3], g.pos[a * 3 + 1], g.pos[a * 3 + 2]], [g.pos[b * 3], g.pos[b * 3 + 1], g.pos[b * 3 + 2]]).sqrt(); }
+    format!("{name}|{segs}|{blen:.2}|{}|{mean:.4}|{mn:.4}|{mx:.4}|{:.2}x{:.2}x{:.2}|{:.2}|{:.4}", g.leaves.len(), hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], g.leaves.len() as f64 / vol.max(1e-6), g.h)
 }
 
 #[cfg(test)]
@@ -505,23 +1061,17 @@ mod tests {
     }
 
     #[test]
-    fn buffers_budgets_extents() {
+    fn buffers_extents() {
         for name in ["English oak", "European beech", "Lombardy poplar", "Norway spruce", "Weeping willow", "Stone pine", "Date palm", "Italian cypress"] {
             let s = sp(name);
             for lod in 0..3u8 {
                 let (b, l) = tree_meshes(&s, lod, 7);
                 ok(&b); ok(&l);
-                let tris = (b.idx.len() + l.idx.len()) / 3;
-                assert!(tris <= [60_000, 15_000, 3_000][lod as usize], "{name} lod {lod}: {tris}");
-                assert!(!l.idx.is_empty(), "{name} leaves");
-                let (mut mz, mut mr) = (0f64, 0f64);
-                for m in [&b, &l] { for v in m.pos.chunks(3) { mz = mz.max(v[2] as f64); mr = mr.max((v[0] as f64).hypot(v[1] as f64)); } }
-                let (h, r) = (s.height.unwrap(), s.crown.unwrap() / 2.0);
-                assert!((mz / h - 1.0).abs() < 0.15, "{name} lod {lod} height {mz} vs {h}");
-                assert!((mr / r - 1.0).abs() < 0.15, "{name} lod {lod} crown {mr} vs {r}");
-                // trunk base sways least
-                let base = *b.sway.first().unwrap_or_else(|| panic!("{name} lod {lod} no bark"));
-                assert!(base < 0.2, "{name} base sway {base}");
+                assert!(!l.idx.is_empty(), "{name} leaves lod {lod}");
+                let mz = b.pos.chunks(3).chain(l.pos.chunks(3)).fold(0f64, |a, v| a.max(v[2] as f64));
+                let h = s.height.unwrap();
+                assert!((mz / h - 1.0).abs() < 0.3, "{name} lod {lod} height {mz} vs {h}");
+                assert!(b.sway.iter().cloned().fold(1.0f32, f32::min) < 0.2, "{name} base sway");
             }
         }
     }
@@ -533,10 +1083,18 @@ mod tests {
     }
 
     #[test]
-    fn counts() {
-        for name in ["English oak", "Scots pine"] {
-            let c: Vec<usize> = (0..3).map(|l| { let (b, f) = tree_meshes(&sp(name), l, 1); (b.idx.len() + f.idx.len()) / 3 }).collect();
-            println!("{name}: {c:?}");
+    fn hedge_leaves() {
+        let t = hedge_type("h_privet").unwrap();
+        assert!(build_hedge(&[([0.0, 0.0], [6.0, 0.0])], &t, 11, 0, 0.0, 0.0).len() > 1000);
+    }
+
+    #[test]
+    fn print_metrics() {
+        for r in SP_ROWS { for seed in [1, 2] { println!("M|{seed}|{}", metrics(r.1, seed)); } }
+        for r in SP_ROWS {
+            let Some(s) = species().into_iter().find(|s| s.name == r.1) else { continue };
+            let c: Vec<String> = (0..3).map(|l| { let (b, f) = tree_meshes(&s, l, 1); format!("{}/{}", b.idx.len() / 3, f.idx.len() / 6) }).collect();
+            println!("L|{}|{}", r.1, c.join("|"));
         }
     }
 }

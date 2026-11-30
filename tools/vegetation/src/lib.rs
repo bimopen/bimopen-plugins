@@ -298,23 +298,23 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     // Hedge: leafy sprigs over its sides and top, so it reads as foliage, not a box.
     if kind == "hedge" && lod < 2 {
         let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
-        let (w, h) = (tyv["width"].as_f64().unwrap_or(0.6), tyv["height"].as_f64().unwrap_or(1.5));
-        if let Some(sp) = crate::season::species().into_iter().find(|s| s.name == "Privet hedge") {
-            let (_, leaves) = crate::tree::tree_meshes(&sp, lod, 3);
-            let lk = format!("hedge-leaves#{lod}");
-            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(&sp.leaf))), roughness: 0.7, vegetation: true });
+        let id = tyv["hedge"].as_str().unwrap_or("h_privet");
+        if let Some(mut t) = crate::tree::hedge_type(id).or_else(|| crate::tree::hedge_type("h_privet")) {
+            if let Some(w) = tyv["width"].as_f64() { t.w = w; }
+            if let Some(h) = tyv["height"].as_f64() { t.h = h; }
+            // plan (x, y) -> generator (x, z = -y)
+            let segs: Vec<([f64; 2], [f64; 2])> = line.windows(2).map(|s| ([s[0].0, -s[0].1], [s[1].0, -s[1].1])).collect();
+            let inst = crate::tree::build_hedge(&segs, &t, 11, 0, 0.0, 0.0);
+            let mut leaves = crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![] };
+            let mut cc = [0.0; 3];
+            for i in &inst { for k in 0..3 { cc[k] += i.o[k] / inst.len().max(1) as f64; } }
+            crate::tree::leaf_quads(&mut leaves, &inst, 1.0, 1.0, cc, 0.0);
+            let lk = format!("{key}/leaves{lod}");
+            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: Some(format!("leaf:{}", crate::tree::js_shape(t.leaf))), roughness: 0.7, vegetation: true });
             out.meshes.push(mesh(lk.clone(), leaves, "leaf"));
             let zs = bimopen::plugin::host::terrain_heights(pts);
             let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
-            for (i, (p, n)) in crate::linear::every(&line, 0.6).into_iter().enumerate() {
-                // The privet hedge block (length = crown, depth 2*wd) fitted to a 0.6 m step and the section, turned along the line.
-                let (sh, lh) = (sp.height.unwrap_or(1.5), sp.crown.unwrap_or(1.0) / 2.0);
-                let wd = (0.25 + sh * 0.15).min(0.6);
-                let (ax, ay, az) = ((0.66 / (2.0 * lh)) as f32, (w / (2.0 * wd)) as f32, (h / sh) as f32);
-                let (c, s) = (n.1 as f32, -n.0 as f32);
-                let tint = if i % 2 == 0 { (0.22, 0.42, 0.17) } else { (0.26, 0.46, 0.19) };
-                out.instances.push(Instance { mesh: lk.clone(), transform: vec![c * ax, -s * ay, 0.0, p.0 as f32, s * ax, c * ay, 0.0, p.1 as f32, 0.0, 0.0, az, z0], tint });
-            }
+            out.instances.push(Instance { mesh: lk, transform: vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z0], tint: (1.0, 1.0, 1.0) });
         }
     }
     if matches!(kind, "road" | "path") && lod < 2 {
