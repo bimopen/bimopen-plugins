@@ -176,7 +176,10 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     let end_on = line.last().is_some_and(|&p| on_other(p));
     let trim = half + rr;
     for (i, b) in bands.drain(..).enumerate() {
-        out.materials.push(Material { id: b.mat.into(), base_color: color(b.mat), texture: None, roughness: 0.9, vegetation: b.mat == "hedge" });
+        // «Verge material»: Grass, Gravel or Paving.
+        let vm = tyv["verge_material"].as_str().unwrap_or("Grass");
+        let base = if b.mat == "verge" { color(match vm { "Gravel" => "gravel", "Paving" => "sidewalk", _ => "verge" }) } else { color(b.mat) };
+        out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, roughness: 0.9, vegetation: b.mat == "hedge" });
         let parts: Vec<Vec<(f64, f64)>> = if kind == "road" && crate::linear::is_side(&b) {
             let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
             crate::linear::kept(total, &js, side, half + rr, if start_on { trim } else { 0.0 }, if end_on { trim } else { 0.0 }).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect()
