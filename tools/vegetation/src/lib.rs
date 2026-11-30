@@ -8,6 +8,7 @@ pub mod shape;
 pub mod lawn;
 pub mod linear;
 pub mod junction;
+pub mod tree;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {

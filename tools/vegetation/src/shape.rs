@@ -105,6 +105,12 @@ pub fn segments(lod: u8) -> (u32, u32) { match lod { 0 => (24, 16), 1 => (12, 8)
 
 /// Trunk and crown prototypes of a species at unit scale (height and crown in metres).
 pub fn plant_meshes(s: &Species, lod: u8) -> (Mesh, Mesh) {
+    // Branching skeleton with leaf cards, as the species grows.
+    crate::tree::tree_meshes(s, lod, 1)
+}
+
+/// Lathe trunk and crown (the plain massing shape).
+pub fn lathe_meshes(s: &Species, lod: u8) -> (Mesh, Mesh) {
     let h = s.height.unwrap_or(1.0);
     let rc = s.crown.unwrap_or(1.0) / 2.0;
     let zt = h * trunk_share(s);

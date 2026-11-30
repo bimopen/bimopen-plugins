@@ -43,42 +43,50 @@
   {
    "id": "site.plant",
    "kind": "plant",
-   "label": "Plant"
+   "label": "Plant",
+   "icon": "M7 9a6 6 0 1 0 12 0a6 6 0 1 0-12 0 M13 15v8 M10 23h6 M13 13l-2-2 M13 12l3-3"
   },
   {
    "id": "site.lawn",
    "kind": "lawn",
-   "label": "Lawn"
+   "label": "Lawn",
+   "icon": "M3 20h20 M5 20c0-4 1-6 2-8 M8 20c0-3 0-5 1-7 M11 20c0-4 1-7 3-9 M14 20c0-3 0-5-1-7 M17 20c0-4 1-6 2-8 M20 20c0-3 0-4-1-6"
   },
   {
    "id": "site.hedge",
    "kind": "hedge",
-   "label": "Hedge"
+   "label": "Hedge",
+   "icon": "M3 21h20 M4 21v-8c0-3 2-5 4-5s3 1 5 1 3-1 5-1 4 2 4 5v8 M8 13v8 M13 12v9 M18 13v8"
   },
   {
    "id": "site.road",
    "kind": "road",
-   "label": "Road"
+   "label": "Road",
+   "icon": "M8 23L11 3 M18 23L15 3 M13 21v-3 M13 14v-3 M13 7V5"
   },
   {
    "id": "site.path",
    "kind": "path",
-   "label": "Path"
+   "label": "Path",
+   "icon": "M9 23L11 3 M15 23L13 3 M12 19v-1 M12 13v-1 M12 7v-1"
   },
   {
    "id": "site.parking",
    "kind": "parking",
-   "label": "Parking"
+   "label": "Roadside Parking",
+   "icon": "M4 21h18 M6 21V9h5v12 M14 21V9h5v12"
   },
   {
    "id": "site.parking-area",
    "kind": "parking-area",
-   "label": "Parking Area"
+   "label": "Parking Area",
+   "icon": "M6 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M10 18V8h4a3 3 0 0 1 0 6h-4"
   },
   {
    "id": "site.grading",
    "kind": "grading",
-   "label": "Grading"
+   "label": "Grading",
+   "icon": "M3 18l6-6 4 3 4-6 6 9z M3 21h20"
   }
  ],
  "defaults": {
@@ -124,6 +132,266 @@
   },
   "grading": {
    "elevation": 0.5
+  }
+ },
+ "schema": {
+  "road": {
+   "width": {
+    "label": "Carriageway width",
+    "group": "Carriageway",
+    "unit": "m",
+    "label_it": "Larghezza carreggiata",
+    "group_it": "Carreggiata"
+   },
+   "parking_bay": {
+    "label": "Parking bay width",
+    "group": "Carriageway",
+    "unit": "m",
+    "label_it": "Larghezza corsia di sosta",
+    "group_it": "Carreggiata"
+   },
+   "verge": {
+    "label": "Verge width",
+    "group": "Verge",
+    "unit": "m",
+    "label_it": "Larghezza banchina",
+    "group_it": "Banchina"
+   },
+   "verge_material": {
+    "label": "Verge material",
+    "group": "Verge",
+    "enum": [
+     "Grass",
+     "Gravel",
+     "Paving"
+    ],
+    "label_it": "Materiale banchina",
+    "group_it": "Banchina"
+   },
+   "kerb": {
+    "label": "Kerb width",
+    "group": "Sidewalk",
+    "unit": "m",
+    "label_it": "Larghezza cordolo",
+    "group_it": "Marciapiede"
+   },
+   "sidewalk": {
+    "label": "Sidewalk width",
+    "group": "Sidewalk",
+    "unit": "m",
+    "label_it": "Larghezza marciapiede",
+    "group_it": "Marciapiede"
+   },
+   "light_spacing": {
+    "label": "Light spacing",
+    "group": "Lighting",
+    "unit": "m",
+    "label_it": "Interasse luci",
+    "group_it": "Illuminazione"
+   },
+   "lamp_offset": {
+    "label": "Lamp offset from kerb",
+    "group": "Lighting",
+    "unit": "m",
+    "label_it": "Distanza lampioni dal cordolo",
+    "group_it": "Illuminazione"
+   },
+   "lamp_arrangement": {
+    "label": "Lamp arrangement",
+    "group": "Lighting",
+    "enum": [
+     "Symmetric",
+     "Alternating",
+     "Left only",
+     "Right only"
+    ],
+    "label_it": "Disposizione lampioni",
+    "group_it": "Illuminazione"
+   },
+   "tree_offset": {
+    "label": "Tree offset from kerb",
+    "group": "Trees",
+    "unit": "m",
+    "label_it": "Distanza alberi dal cordolo",
+    "group_it": "Alberi"
+   },
+   "tree_arrangement": {
+    "label": "Tree arrangement",
+    "group": "Trees",
+    "enum": [
+     "Symmetric",
+     "Alternating",
+     "Left only",
+     "Right only"
+    ],
+    "label_it": "Disposizione alberi",
+    "group_it": "Alberi"
+   },
+   "tree_pit": {
+    "label": "Tree pit shape",
+    "group": "Pits",
+    "enum": [
+     "Square",
+     "Round"
+    ],
+    "label_it": "Forma della formella",
+    "group_it": "Formelle"
+   },
+   "tree_pit_size": {
+    "label": "Tree pit size",
+    "group": "Pits",
+    "unit": "m",
+    "label_it": "Dimensione formella",
+    "group_it": "Formelle"
+   },
+   "pit_recess": {
+    "label": "Pit recess",
+    "group": "Pits",
+    "unit": "m",
+    "label_it": "Ribasso formella",
+    "group_it": "Formelle"
+   },
+   "pit_finish": {
+    "label": "Pit finish",
+    "group": "Pits",
+    "enum": [
+     "Soil",
+     "Mulch",
+     "Grass",
+     "Grate"
+    ],
+    "label_it": "Finitura formella",
+    "group_it": "Formelle"
+   }
+  },
+  "path": {
+   "width": {
+    "label": "Carriageway width",
+    "group": "Carriageway",
+    "unit": "m",
+    "label_it": "Larghezza carreggiata",
+    "group_it": "Carreggiata"
+   },
+   "parking_bay": {
+    "label": "Parking bay width",
+    "group": "Carriageway",
+    "unit": "m",
+    "label_it": "Larghezza corsia di sosta",
+    "group_it": "Carreggiata"
+   },
+   "verge": {
+    "label": "Verge width",
+    "group": "Verge",
+    "unit": "m",
+    "label_it": "Larghezza banchina",
+    "group_it": "Banchina"
+   },
+   "verge_material": {
+    "label": "Verge material",
+    "group": "Verge",
+    "enum": [
+     "Grass",
+     "Gravel",
+     "Paving"
+    ],
+    "label_it": "Materiale banchina",
+    "group_it": "Banchina"
+   },
+   "kerb": {
+    "label": "Kerb width",
+    "group": "Sidewalk",
+    "unit": "m",
+    "label_it": "Larghezza cordolo",
+    "group_it": "Marciapiede"
+   },
+   "sidewalk": {
+    "label": "Sidewalk width",
+    "group": "Sidewalk",
+    "unit": "m",
+    "label_it": "Larghezza marciapiede",
+    "group_it": "Marciapiede"
+   },
+   "light_spacing": {
+    "label": "Light spacing",
+    "group": "Lighting",
+    "unit": "m",
+    "label_it": "Interasse luci",
+    "group_it": "Illuminazione"
+   },
+   "lamp_offset": {
+    "label": "Lamp offset from kerb",
+    "group": "Lighting",
+    "unit": "m",
+    "label_it": "Distanza lampioni dal cordolo",
+    "group_it": "Illuminazione"
+   },
+   "lamp_arrangement": {
+    "label": "Lamp arrangement",
+    "group": "Lighting",
+    "enum": [
+     "Symmetric",
+     "Alternating",
+     "Left only",
+     "Right only"
+    ],
+    "label_it": "Disposizione lampioni",
+    "group_it": "Illuminazione"
+   },
+   "tree_offset": {
+    "label": "Tree offset from kerb",
+    "group": "Trees",
+    "unit": "m",
+    "label_it": "Distanza alberi dal cordolo",
+    "group_it": "Alberi"
+   },
+   "tree_arrangement": {
+    "label": "Tree arrangement",
+    "group": "Trees",
+    "enum": [
+     "Symmetric",
+     "Alternating",
+     "Left only",
+     "Right only"
+    ],
+    "label_it": "Disposizione alberi",
+    "group_it": "Alberi"
+   },
+   "tree_pit": {
+    "label": "Tree pit shape",
+    "group": "Pits",
+    "enum": [
+     "Square",
+     "Round"
+    ],
+    "label_it": "Forma della formella",
+    "group_it": "Formelle"
+   },
+   "tree_pit_size": {
+    "label": "Tree pit size",
+    "group": "Pits",
+    "unit": "m",
+    "label_it": "Dimensione formella",
+    "group_it": "Formelle"
+   },
+   "pit_recess": {
+    "label": "Pit recess",
+    "group": "Pits",
+    "unit": "m",
+    "label_it": "Ribasso formella",
+    "group_it": "Formelle"
+   },
+   "pit_finish": {
+    "label": "Pit finish",
+    "group": "Pits",
+    "enum": [
+     "Soil",
+     "Mulch",
+     "Grass",
+     "Grate"
+    ],
+    "label_it": "Finitura formella",
+    "group_it": "Formelle"
+   }
   }
  }
 }
