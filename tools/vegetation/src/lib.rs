@@ -294,6 +294,26 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
     }
     // Lamps and trees on the sidewalk, alternating, on both sides; each tree centred in its pit.
     // Paths place lamps and trees as roads do: spacing, arrangement, offset from the edge.
+    // Hedge: leafy sprigs over its sides and top, so it reads as foliage, not a box.
+    if kind == "hedge" && lod < 2 {
+        let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
+        let (w, h) = (tyv["width"].as_f64().unwrap_or(0.6), tyv["height"].as_f64().unwrap_or(1.5));
+        if let Some(sp) = crate::season::species().into_iter().find(|s| s.name == "Privet hedge") {
+            let (_, leaves) = crate::tree::tree_meshes(&sp, lod, 3);
+            let lk = format!("hedge-leaves#{lod}");
+            out.materials.push(Material { id: "leaf".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, roughness: 0.7, vegetation: true });
+            out.meshes.push(mesh(lk.clone(), leaves, "leaf"));
+            let zs = bimopen::plugin::host::terrain_heights(pts);
+            let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
+            for (i, (p, n)) in crate::linear::every(&line, 0.6).into_iter().enumerate() {
+                // The privet sprig cloud scaled to the hedge section, turned along the line.
+                let (sx, sz) = (w as f32 / sp.crown.unwrap_or(1.0) as f32 * 1.1, h as f32 / sp.height.unwrap_or(1.5) as f32);
+                let (c, s) = (n.1 as f32, -n.0 as f32);
+                let tint = if i % 2 == 0 { (0.22, 0.42, 0.17) } else { (0.26, 0.46, 0.19) };
+                out.instances.push(Instance { mesh: lk.clone(), transform: vec![c * sx, -s * sx, 0.0, p.0 as f32, s * sx, c * sx, 0.0, p.1 as f32, 0.0, 0.0, sz, z0], tint });
+            }
+        }
+    }
     if matches!(kind, "road" | "path") && lod < 2 {
         let (seg, _) = crate::shape::segments(lod);
         let pole = crate::shape::lathe(&|_| 0.06, 0.0, 6.0, seg.min(8), 1, false);
