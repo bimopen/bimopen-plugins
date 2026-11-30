@@ -91,7 +91,9 @@
    "tree_pit_size": 1.2,
    "verge_material": "Grass",
    "pit_recess": 0.05,
-   "pit_finish": "Mulch"
+   "pit_finish": "Mulch",
+   "lamp_arrangement": "Symmetric",
+   "tree_arrangement": "Symmetric"
   },
   "hedge": {
    "width": 0.6,

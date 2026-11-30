@@ -108,7 +108,8 @@ impl Guest for Site {
                     let (lamp_o, tree_o) = (kerb_out + tyv["lamp_offset"].as_f64().unwrap_or(0.5), kerb_out + tyv["tree_offset"].as_f64().unwrap_or(1.2));
                     let pit = crate::linear::pit(&tyv);
                     for (i, (p, n)) in crate::linear::every(&line, tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0).into_iter().enumerate() {
-                        for sg in [-1.0, 1.0] {
+                        let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
+                        for &sg in crate::linear::sides(arr, i / 2) {
                             let o = if i % 2 == 0 { lamp_o } else { tree_o };
                             let c = (p.0 + n.0 * o * sg, p.1 + n.1 * o * sg);
                             let shape: Vec<(f64, f64)> = if i % 2 == 0 { (0..12).map(|k| { let a = k as f64 / 12.0 * std::f64::consts::TAU; (c.0 + 0.15 * a.cos(), c.1 + 0.15 * a.sin()) }).collect() }
@@ -254,7 +255,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, mut 
         let pit = crate::linear::pit(&tyv);
         let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
         for (i, (p, n)) in crate::linear::every(&line, step).into_iter().enumerate() {
-            for sg in [-1.0, 1.0] {
+            let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
+            for &sg in crate::linear::sides(arr, i / 2) {
                 let o = if i % 2 == 0 { lamp_o } else { tree_o };
                 let (x, y) = (p.0 + n.0 * o * sg, p.1 + n.1 * o * sg);
                 let zz = bimopen::plugin::host::terrain_heights(&[Point2 { x, y }]).first().copied().flatten().unwrap_or(0.0) as f32;

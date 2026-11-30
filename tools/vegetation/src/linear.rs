@@ -272,6 +272,7 @@ mod tests {
         assert_eq!(bays.len(), 9);
         assert_eq!([bays[1].mat, bays[2].mat, bays[3].mat, bays[4].mat], ["verge", "bay", "kerb", "sidewalk"]);
         assert_eq!(pit(&serde_json::json!({"tree_pit": "Round"})).len(), 24);
+        assert_eq!((sides("Alternating", 0), sides("Alternating", 1), sides("Symmetric", 3).len()), (&[1.0][..], &[-1.0][..], 2));
         assert_eq!(pit(&serde_json::json!({"tree_pit_size": 1.0}))[2], (0.5, 0.5));
         // A T junction: the side road ends on the main road's axis, on its left.
         let js = junctions(&[(0.0, 0.0), (100.0, 0.0)], &[vec![(50.0, 0.0), (50.0, 40.0)]], 3.0);
@@ -290,5 +291,15 @@ mod tests {
         assert_eq!(plan("parking", &ty, &[(0.0, 0.0), (25.0, 0.0)]).len(), 2 + 10);
         let sq = [(0.0, 0.0), (25.0, 0.0), (25.0, 16.0), (0.0, 16.0)];
         assert_eq!(area_stalls(&sq, 2.5, 5.0).len(), 20);
+    }
+}
+
+/// The sides (+1 left, -1 right) a lamp or tree stands on, by its «arrangement» and its count `k` along the road.
+pub fn sides(arrangement: &str, k: usize) -> &'static [f64] {
+    match arrangement {
+        "Alternating" => if k % 2 == 0 { &[1.0] } else { &[-1.0] },
+        "Left only" => &[1.0],
+        "Right only" => &[-1.0],
+        _ => &[-1.0, 1.0],
     }
 }
