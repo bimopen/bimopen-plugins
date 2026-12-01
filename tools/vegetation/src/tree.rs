@@ -1355,7 +1355,9 @@ pub struct Look { pub leaf: f64, pub aut: f64, pub young: f64, pub g1: V, pub g2
 
 fn hexv(h: &str) -> V {
     let n = u32::from_str_radix(h.trim_start_matches('#'), 16).unwrap_or(0x56703a);
-    v3(((n >> 16) & 255) as f64 / 255.0, ((n >> 8) & 255) as f64 / 255.0, (n & 255) as f64 / 255.0)
+    // Linear, as the mockup's colours (sRGB hex converted to linear).
+    let lin = |b: u32| { let c = b as f64 / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) } };
+    v3(lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255))
 }
 fn to_hsl(c: V) -> V {
     let (mx, mn) = (c[0].max(c[1]).max(c[2]), c[0].min(c[1]).min(c[2]));
