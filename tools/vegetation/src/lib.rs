@@ -50,8 +50,8 @@ impl Guest for Site {
             let base = crate::lawn::lawn_colour(crate::season::month_north(ctx.month, ctx.latitude));
             let base = (base.0 * tint.0 / 0.3, base.1 * tint.1 / 0.55, base.2 * tint.2 / 0.2);
             // The ground under the blades: the mockup's lawn texture times the season's colour (linear).
-            // (×1.15 as the mockup's ground, ×1.8 for the mockup's brighter lighting of its lawn.)
-            let gt = [base.0, base.1, base.2].map(|c| (c.powf(2.2) * 1.15 * 1.8).min(1.0));
+            // (×1.15 as the mockup's ground; ×1.78: its lawn rendered at 15/07 14:30, mean (121,154,88), over ours, (65,90,50).)
+            let gt = [base.0, base.1, base.2].map(|c| (c.powf(2.2) * 1.15 * 1.78).min(1.0));
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
             out.meshes.push(mesh(format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
@@ -72,7 +72,7 @@ impl Guest for Site {
                 if crate::lawn::vn(p.x * 0.2, p.y * 0.2) < worn { tn = (dry.0 / 0.3, dry.1 / 0.55, dry.2 / 0.2); }
                 else if h < flowers { tn = (2.6, 2.4, 1.4); }
                 else if h < flowers + clover as f64 { tn = (tn.0 * 0.85, tn.1 * 1.1, tn.2 * 0.85); }
-                out.instances.push(Instance { mesh: format!("turf{lod}/{}", (i / 4 + i * 7) % 4), transform: vec![c * ws, -s * ws, 0.0, p.x as f32, s * ws, c * ws, 0.0, p.y as f32, 0.0, 0.0, hs, zz], tint: (tn.0 * 1.8, tn.1 * 1.8, tn.2 * 1.8) });
+                out.instances.push(Instance { mesh: format!("turf{lod}/{}", (i / 4 + i * 7) % 4), transform: vec![c * ws, -s * ws, 0.0, p.x as f32, s * ws, c * ws, 0.0, p.y as f32, 0.0, 0.0, hs, zz], tint: (tn.0 * 1.78, tn.1 * 1.78, tn.2 * 1.78) });
             }
             return out;
         }
