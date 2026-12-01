@@ -50,7 +50,8 @@ impl Guest for Site {
             let base = crate::lawn::lawn_colour(crate::season::month_north(ctx.month, ctx.latitude));
             let base = (base.0 * tint.0 / 0.3, base.1 * tint.1 / 0.55, base.2 * tint.2 / 0.2);
             // The ground under the blades: the mockup's lawn texture times the season's colour (linear).
-            let gt = [base.0, base.1, base.2].map(|c| c.powf(2.2));
+            // (×1.15, as the mockup's ground.)
+            let gt = [base.0, base.1, base.2].map(|c| c.powf(2.2) * 1.15);
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
             out.meshes.push(mesh(format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
