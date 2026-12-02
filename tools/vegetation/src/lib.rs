@@ -11,6 +11,7 @@ pub mod junction;
 pub mod tree;
 pub mod leaftex;
 pub mod detail;
+pub mod jsmath;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {

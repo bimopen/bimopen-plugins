@@ -68,9 +68,9 @@ impl Curve {
         let p1 = pts[ip];
         let p2 = pts[(ip + 1) % l];
         let p3 = if ip + 2 < l { pts[ip + 2] } else { add(sub(pts[l - 1], pts[l - 2]), pts[l - 1]) };
-        let mut dt0 = libm::pow(d2(p0, p1), 0.25);
-        let mut dt1 = libm::pow(d2(p1, p2), 0.25);
-        let mut dt2 = libm::pow(d2(p2, p3), 0.25);
+        let mut dt0 = crate::jsmath::pow(d2(p0, p1), 0.25);
+        let mut dt1 = crate::jsmath::pow(d2(p1, p2), 0.25);
+        let mut dt2 = crate::jsmath::pow(d2(p2, p3), 0.25);
         if dt1 < 1e-4 { dt1 = 1.0; }
         if dt0 < 1e-4 { dt0 = dt1; }
         if dt2 < 1e-4 { dt2 = dt1; }
@@ -420,10 +420,10 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
             match sh {
                 "dome" => r * r + ((yn - 0.42) / 0.6).powi(2) < 1.0 && yn > 0.05,
                 "ovoid" => (r / 0.95).powi(2) + ((yn - 0.45) / 0.55).powi(2) < 1.0,
-                "cone" => r < 0.15 + 0.95 * libm::pow(1.0 - yn, 0.9) * (yn * 4.0).min(1.0),
+                "cone" => r < 0.15 + 0.95 * crate::jsmath::pow(1.0 - yn, 0.9) * (yn * 4.0).min(1.0),
                 "column" => r < 0.9 * (PI * (yn * 1.05).min(1.0)).sin() * 0.85 + 0.05,
                 "weeping" => r * r + ((yn - 0.5) / 0.55).powi(2) < 1.0 && !(r < 0.35 && yn < 0.5),
-                "vase" => r < 0.25 + 0.8 * libm::pow(yn, 0.65) && r * r + ((yn - 0.55) / 0.55).powi(2) < 1.15 && yn > 0.08,
+                "vase" => r < 0.25 + 0.8 * crate::jsmath::pow(yn, 0.65) && r * r + ((yn - 0.55) / 0.55).powi(2) < 1.15 && yn > 0.08,
                 "umbrella" => r * r + ((yn - 0.5) / 0.5).powi(2) < 1.0 && yn > 0.25,
                 _ => r * r + ((yn - 0.45) / 0.6).powi(2) < 1.0 && vn3(x * 0.6, y * 0.6, z * 0.6) > 0.38,
             }
@@ -487,7 +487,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         let r_tip = (ht * 0.0011).max(0.006);
         let exp = 2.3;
         for i in (0..nodes.len()).rev() {
-            nodes[i].r = if nodes[i].kids.is_empty() { r_tip } else { libm::pow(nodes[i].kids.iter().map(|&k| libm::pow(nodes[k].r, exp)).sum::<f64>(), 1.0 / exp) };
+            nodes[i].r = if nodes[i].kids.is_empty() { r_tip } else { crate::jsmath::pow(nodes[i].kids.iter().map(|&k| crate::jsmath::pow(nodes[k].r, exp)).sum::<f64>(), 1.0 / exp) };
         }
         let rs = (ht * 0.028).max(0.08) / nodes[0].r.max(0.01);
         for n in nodes.iter_mut() { n.r = (n.r * (rs * 1.3).min(1.0)).max(0.005); }
@@ -542,7 +542,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         if sp.habit == "narrow" {
             g.tube(vec![v3(0.0, -0.2, 0.0), v3(0.0, 0.0, 0.0), v3(0.0, h * 0.5, 0.0), v3(0.0, h * 0.97, 0.0)], &[r0 * 1.5, r0 * 1.4, r0 * 0.7, 0.02], 0.3);
             for _ in 0..900 {
-                let y = h * (0.05 + 0.93 * libm::pow(g.rf(), 0.85));
+                let y = h * (0.05 + 0.93 * crate::jsmath::pow(g.rf(), 0.85));
                 let prof = ((y / h * 1.2 + 0.08).min(1.0) * PI * 0.95).sin() * ra * if y / h < 0.15 { y / h / 0.15 } else { 1.0 };
                 let a = g.rf() * 6.28;
                 let rr = prof * g.rf().sqrt();
@@ -669,7 +669,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
             let bz = (g.rf() - 0.5) * 0.2;
             g.seg(v3(x, 0.0, 0.0), v3(bx, h * 0.7, bz), 0.03, 0.015, 0.0);
         }
-        let n = (lh * 2.0 * h * wd * 260.0 * libm::pow(0.18 / ls, 1.6)).ceil();
+        let n = (lh * 2.0 * h * wd * 260.0 * crate::jsmath::pow(0.18 / ls, 1.6)).ceil();
         for _ in 0..(n.min(4500.0) as usize) {
             let x = (g.rf() * 2.0 - 1.0) * lh;
             let y = 0.1 + g.rf() * (h - 0.1);
@@ -696,7 +696,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
                 q = nq;
             }
         }
-        let n = 3500usize.min((wc * 2.0 * h * 240.0 * libm::pow(0.16 / ls, 1.5)).ceil() as usize);
+        let n = 3500usize.min((wc * 2.0 * h * 240.0 * crate::jsmath::pow(0.16 / ls, 1.5)).ceil() as usize);
         for _ in 0..n {
             let y = g.rf() * h;
             let x = (g.rf() * 2.0 - 1.0) * wc * (0.3 + y / h).min(1.0);
@@ -984,7 +984,7 @@ pub fn build_hedge(segs: &[([f64; 2], [f64; 2])], t: &HedgeType, seed: u32, loc:
         let hh = h * if t.top == "informal" { 0.85 + 0.3 * vn2(i as f64 * 0.07 + sd * 3.0) } else { 1.0 } * if t.top == "cloud" { 0.9 + 0.1 * (i as f64 * 0.35 + cloud_ph).sin() } else { 1.0 };
         let n_per = (if t.clipped { 30.0 } else { 22.0 } * t.dens * (2.0 * hh + t.w) * 0.75).round() as usize;
         for _ in 0..n_per {
-            let v = libm::pow(r.f(), 0.8);
+            let v = crate::jsmath::pow(r.f(), 0.8);
             let hw = hedge_profile(t.top, v, t.w * wob);
             let side = if r.f() < 0.5 { -1.0 } else { 1.0 };
             let shell = if t.clipped { 0.08 } else { 0.3 };
@@ -1661,6 +1661,22 @@ mod tests {
         let ap = |m| at("Apple tree", m).fruits.inst.len() / 15;
         println!("apple fruits apr {} jul {} oct {} jan {}", ap(4), ap(7), ap(10), ap(1));
         assert!(ap(7) > 0 && ap(1) == 0);
+    }
+
+    /// Every species, seeds 1 and 2: branch segments, branch length, cards, card sizes,
+    /// crown extents and height equal the mockup's own values (exported from its JavaScript).
+    #[test]
+    fn mockup_metrics() {
+        let mut n = 0;
+        for l in include_str!("mockup_metrics.txt").lines() {
+            let f: Vec<&str> = l.split('|').collect();
+            let m: Vec<String> = metrics(f[2], f[1].parse().unwrap()).split('|').map(String::from).collect();
+            let ours: Vec<&str> = m.iter().map(|s| s.as_str()).collect();
+            let ours = [&ours[..8], &ours[9..]].concat();
+            assert_eq!(&f[2..], &ours[..], "seed {}", f[1]);
+            n += 1;
+        }
+        assert_eq!(n, 160);
     }
 
     #[test]
