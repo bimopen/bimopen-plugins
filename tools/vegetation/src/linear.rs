@@ -39,7 +39,9 @@ pub fn section(kind: &str, ty: &serde_json::Value) -> Vec<Band> {
 
 fn push_quad(m: &mut Mesh, p: [[f64; 3]; 4], n: [f32; 3]) {
     let b = m.sway.len() as u32;
-    for q in p { m.pos.extend([q[0] as f32, q[1] as f32, q[2] as f32]); m.nrm.extend(n); m.uv.extend([q[0] as f32, q[1] as f32]); m.sway.push(0.0); }
+    // Tops in plan metres; sides along the band and up (metres), so their images do not smear.
+    let side = n[2].abs() < 0.5;
+    for q in p { m.pos.extend([q[0] as f32, q[1] as f32, q[2] as f32]); m.nrm.extend(n); m.uv.extend(if side { [(q[0] + q[1]) as f32, q[2] as f32] } else { [q[0] as f32, q[1] as f32] }); m.sway.push(0.0); }
     m.idx.extend([b, b + 1, b + 2, b, b + 2, b + 3]);
 }
 

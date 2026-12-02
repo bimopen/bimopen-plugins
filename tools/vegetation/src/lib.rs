@@ -10,6 +10,7 @@ pub mod linear;
 pub mod junction;
 pub mod tree;
 pub mod leaftex;
+pub mod detail;
 
 #[cfg(target_arch = "wasm32")]
 mod guest {
@@ -49,7 +50,8 @@ impl Guest for Site {
             let (hs, ws) = ((num("height", "blade_height", 0.16) / 0.16) as f32, tyv["blade_width"].as_f64().unwrap_or(1.0) as f32);
             // (The type's tint is already in each tuft's tint, through the base colour.)
             let grass = (1.0 - 0.2 * mix, (1.0 + 0.1 * clover).min(1.0), 1.0 - 0.2 * mix);
-            out.materials.push(Material { id: "grass".into(), base_color: (grass.0, grass.1, grass.2, 1.0), texture: None, image: None, roughness: 0.9, sways: true, casts_shadow: false });
+            out.materials.push(Material { id: "grass".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("grass", grass)), roughness: 0.9, sways: true, casts_shadow: false });
+            relief(&mut out, "grass", "grass", Some(3.0));
             // "Season mode" Manual: the chosen season's middle month.
             let month = manual_season(&inst).map_or(crate::season::month_north(ctx.month, ctx.latitude), |d| (d / 30.44).floor() as u8 + 1);
             let base = crate::lawn::lawn_colour(month);
@@ -58,6 +60,7 @@ impl Guest for Site {
             // (×1.15 as the mockup's ground; ×1.78: its lawn rendered at 15/07 14:30, mean (121,154,88), over ours, (65,90,50).)
             let gt = [base.0, base.1, base.2].map(|c| (c.powf(2.2) * 1.15 * 1.78).min(1.0));
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
+            relief(&mut out, "lawn-ground", "lawn", Some(2.5));
             out.meshes.push(mesh(format!("lawn#{}/{}/{:x}", data.len(), month, fnv(ty.as_bytes())), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
             // The lawn's ground 15 mm over the terrain, as the mockup lifts it.
@@ -120,6 +123,7 @@ impl Guest for Site {
         bark_material(&mut out, crate::tree::bark_kind(&sp));
         match leaf_tex { Some((shape, serrated)) => leaf_materials_cut(&mut out, shape, serrated), None => leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf)) }
         out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image("leaflet")), roughness: 0.7, sways: false, casts_shadow: false });
+        relief(&mut out, "litter", "leaf", Some(1.5));
         out.meshes.push(mesh(format!("{key}/trunk"), parts.bark, "bark"));
         // Every tree: the root flare blended into its trunk, scaled with it.
         let is_tree = matches!(sp.category.as_str(), "tree" | "conifer" | "palm");
@@ -151,12 +155,15 @@ impl Guest for Site {
             }
         }
         if !parts.cups.inst.is_empty() {
-            out.materials.push(Material { id: "cup".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: None, roughness: 0.55, sways: true, casts_shadow: true });
+            out.materials.push(Material { id: "cup".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("cup", (1.0, 1.0, 1.0))), roughness: 0.7, sways: true, casts_shadow: true });
+            relief(&mut out, "cup", "cup", Some(1.5));
             out.meshes.push(mesh(format!("{key}/cups"), parts.cups, "cup"));
             keys.push(format!("{key}/cups"));
         }
         if !parts.fruits.inst.is_empty() {
-            out.materials.push(Material { id: "fruit".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: None, roughness: 0.45, sways: true, casts_shadow: false });
+            // (A matte skin: roughness 0.6 times the map, never glossy.)
+            out.materials.push(Material { id: "fruit".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("fruit", (1.0, 1.0, 1.0))), roughness: 0.6, sways: true, casts_shadow: false });
+            relief(&mut out, "fruit", "fruit", Some(2.0));
             out.meshes.push(mesh(format!("{key}/fruits"), parts.fruits, "fruit"));
             keys.push(format!("{key}/fruits"));
         }
@@ -343,7 +350,13 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
             "sidewalk" if tyv["sidewalk_paving"].is_string() => paving(tyv["sidewalk_paving"].as_str().unwrap_or("Concrete")),
             m => color(m),
         };
-        out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, image: None, roughness: 0.9, sways: b.mat == "hedge", casts_shadow: true });
+        if b.mat == "hedge" {
+            // Clipped foliage: its colour times leaf clumps, with their relief.
+            out.materials.push(Material { id: "hedge".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("hedge", (base.0, base.1, base.2))), roughness: 0.9, sways: true, casts_shadow: true });
+            relief(&mut out, "hedge", "hedge", Some(4.0));
+        } else {
+            out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
+        }
         let parts: Vec<Vec<(f64, f64)>> = if kind == "road" && crate::linear::is_side(&b) {
             let side = if b.a + b.b > 0.0 { 1.0 } else { -1.0 };
             crate::linear::kept(total, &js, side, half + rr, if start_on { trim } else { 0.0 }, if end_on { trim } else { 0.0 }).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect()
@@ -732,6 +745,7 @@ fn leaf_materials_cut(out: &mut Output, shape: &str, serrated: bool) {
     for q in 0..4usize {
         let rgba = quadrant(&full, q);
         out.materials.push(Material { id: format!("leaf{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 }), roughness: 0.7, sways: true, casts_shadow: true });
+        relief(out, &format!("leaf{q}"), "leaf", None);
         normal_material(out, &format!("leaf{q}"), quadrant(&nrm, q), 256, 256, 0.8);
     }
 }
@@ -754,6 +768,24 @@ fn bark_material(out: &mut Output, kind: &str) {
     let image = Some(Image { width: 128, height: 256, rgba: crate::leaftex::bark_texture(kind), alpha_cutoff: 0.0 });
     out.materials.push(Material { id: "bark".into(), base_color, texture: None, image, roughness: 0.95, sways: false, casts_shadow: true });
     normal_material(out, "bark", crate::leaftex::bark_normal(kind), 128, 256, 1.2);
+    relief(out, "bark", "bark", None);
+}
+
+/// A detail colour image of `kind` in linear colour `c` (opaque).
+fn detail_image(kind: &str, c: (f32, f32, f32)) -> Image {
+    let s = crate::detail::SIDE as u32;
+    Image { width: s, height: s, rgba: crate::detail::texture(&crate::detail::height(kind), c), alpha_cutoff: 0.0 }
+}
+
+/// Material `id`'s relief of `kind`: its height map (`<id>@bump`, scale 0.03) and roughness
+/// map (`<id>@roughness`), and with `normal` its normal map of that strength.
+fn relief(out: &mut Output, id: &str, kind: &str, normal: Option<f32>) {
+    let h = crate::detail::height(kind);
+    let s = crate::detail::SIDE as u32;
+    let side = |out: &mut Output, k: &str, r: f32, rgba: Vec<u8>| out.materials.push(Material { id: format!("{id}@{k}"), base_color: (r, 0.0, 0.0, 1.0), texture: None, image: Some(Image { width: s, height: s, rgba, alpha_cutoff: 0.0 }), roughness: 1.0, sways: false, casts_shadow: false });
+    if let Some(n) = normal { normal_material(out, id, crate::detail::normal(&h, n), s, s, 1.0); }
+    side(out, "bump", 0.03, crate::detail::bump(&h));
+    side(out, "roughness", 1.0, crate::detail::roughness(&h));
 }
 
 /// Stall lines painted 12 cm wide, 5 mm over `z`, in the type's "Marking colour".
@@ -885,6 +917,7 @@ fn petal_materials(out: &mut Output) {
     for q in 0..4usize {
         let rgba = quadrant(&full, q);
         out.materials.push(Material { id: format!("petal{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 }), roughness: 0.7, sways: true, casts_shadow: true });
+        relief(out, &format!("petal{q}"), "petal", None);
         normal_material(out, &format!("petal{q}"), quadrant(&nrm, q), 256, 256, 0.8);
     }
 }
@@ -896,6 +929,7 @@ fn leaf_materials(out: &mut Output, shape: &str) {
     for q in 0..4usize {
         let image = Some(Image { width: 256, height: 256, rgba: quadrant(&full, q), alpha_cutoff: 0.5 });
         out.materials.push(Material { id: format!("leaf{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image, roughness: 0.7, sways: true, casts_shadow: true });
+        relief(out, &format!("leaf{q}"), "leaf", None);
         normal_material(out, &format!("leaf{q}"), quadrant(&nrm, q), 256, 256, 0.8);
     }
 }
