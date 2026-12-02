@@ -92,6 +92,8 @@ impl Guest for Site {
             let v: serde_json::Value = serde_json::from_slice(&data).unwrap_or_default();
             let spec = crate::junction::Spec::from_json(&v["inst"]);
             let z = bimopen::plugin::host::terrain_heights(&[Point2 { x: spec.centre.0, y: spec.centre.1 }]).first().copied().flatten().unwrap_or(0.0);
+            // What it covers of the ground: its outer paving.
+            out.outline = crate::junction::cover(&spec).into_iter().map(|(x, y)| Point2 { x, y }).collect();
             for (i, part) in crate::junction::parts(&spec).into_iter().enumerate() {
                 let k = format!("junction#{:x}/{i}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
                 let mut m = crate::lawn::surface(&part.poly);
@@ -338,8 +340,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
     let start_on = line.first().is_some_and(|&p| on_other(p));
     let end_on = line.last().is_some_and(|&p| on_other(p));
     let trim = half + rr;
-    // What it covers of the ground (its paved width, the verge left out): its outline.
-    out.outline = crate::linear::band_outline(&line, half + f("parking_bay", 0.0) + f("kerb", 0.15) + f("sidewalk", 1.5)).into_iter().map(|(x, y)| Point2 { x, y }).collect();
+    // What it covers of the ground (every band: carriageway, verges, bays, kerbs, sidewalks): its outline.
+    out.outline = crate::linear::cover_outline(kind, &tyv, &line).into_iter().map(|(x, y)| Point2 { x, y }).collect();
     for (i, b) in bands.drain(..).enumerate() {
         // The verge material: Grass, Gravel or Paving.
         let vm = tyv["verge_material"].as_str().unwrap_or("Grass");

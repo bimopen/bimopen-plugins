@@ -260,6 +260,17 @@ pub fn stall_lines(ty: &serde_json::Value, line: &[(f64, f64)]) -> Vec<Vec<(f64,
     out
 }
 
+/// What a linear element covers of the ground: the outline of all its bands (carriageway,
+/// verges, parking bays, kerbs, sidewalks; a parking strip's depth), none without bands.
+pub fn cover_outline(kind: &str, ty: &serde_json::Value, line: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let b = section(kind, ty);
+    if b.is_empty() || line.len() < 2 { return vec![]; }
+    let (lo, hi) = b.iter().fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(x.a), h.max(x.b)));
+    let mut p = offset(line, lo);
+    p.extend(offset(line, hi).into_iter().rev());
+    p
+}
+
 /// `line` offset by `o` (left positive), for plan lines.
 pub fn plan_offset(line: &[(f64, f64)], o: f64) -> Vec<(f64, f64)> { offset(line, o) }
 
@@ -322,6 +333,19 @@ mod tests {
         assert_eq!(every(&[(0.0, 0.0), (100.0, 0.0)], 25.0).len(), 4);
         let m = sweep(&[(0.0, 0.0), (10.0, 0.0)], &[0.0, 1.0], &section("hedge", &ty)[0]);
         assert_eq!(m.idx.len(), 18);
+    }
+    #[test]
+    fn covers_every_band() {
+        let line = [(0.0, 0.0), (10.0, 0.0)];
+        let ys = |k: &str, ty: serde_json::Value| { let p = cover_outline(k, &ty, &line); p.iter().fold((f64::MAX, f64::MIN), |(l, h), q| (l.min(q.1), h.max(q.1))) };
+        // Road: carriageway 3 + verge 1 + bay 2 + kerb 0.15 + sidewalk 1.5 each side.
+        let (l, h) = ys("road", serde_json::json!({"parking_bay": 2.0}));
+        assert!((h - 7.65).abs() < 1e-9 && (l + 7.65).abs() < 1e-9, "road {l} {h}");
+        let (l, h) = ys("path", serde_json::json!({}));
+        assert!((h - 0.6).abs() < 1e-9 && (l + 0.6).abs() < 1e-9, "path {l} {h}");
+        let (l, h) = ys("parking", serde_json::json!({}));
+        assert!(h - l >= 4.99, "parking strip {l} {h}");
+        assert!(cover_outline("hedge", &serde_json::json!({}), &line).len() == 4);
     }
     #[test]
     fn parking_stalls() {

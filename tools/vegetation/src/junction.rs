@@ -83,6 +83,11 @@ pub fn outline(s: &Spec) -> Vec<(f64, f64)> {
 }
 
 /// Every part of the junction.
+/// What a junction covers of the ground: its first (outer) paving polygon.
+pub fn cover(s: &Spec) -> Vec<(f64, f64)> {
+    parts(s).into_iter().next().map(|p| p.poly).unwrap_or_default()
+}
+
 pub fn parts(s: &Spec) -> Vec<Part> {
     let d = derive(s);
     let c = s.centre;
@@ -161,6 +166,10 @@ mod tests {
     fn spec(round: bool) -> Spec {
         Spec { centre: (0.0, 0.0), arms: vec![Arm { dx: 1.0, dy: 0.0, major: true }, Arm { dx: -1.0, dy: 0.0, major: true }, Arm { dx: 0.0, dy: 1.0, major: false }],
             lanes_major: 1, lanes_minor: 1, roundabout: round, islands: true, left_turn: true, exit_entry: true, crossings: true }
+    }
+    #[test]
+    fn covers_its_paving() {
+        for r in [false, true] { assert!(cover(&spec(r)).len() >= 4); }
     }
     #[test]
     fn derived_and_parts() {

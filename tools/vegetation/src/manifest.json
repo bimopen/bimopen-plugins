@@ -30,6 +30,7 @@
   },
   {
    "id": "parking",
+   "covers_ground": true,
    "placement": "path"
   },
   {
@@ -44,6 +45,7 @@
   },
   {
    "id": "junction",
+   "covers_ground": true,
    "placement": "none"
   }
  ],
