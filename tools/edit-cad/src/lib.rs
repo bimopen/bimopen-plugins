@@ -92,15 +92,19 @@ pub fn manifest() -> String {
         "modes": [{ "id": "cad", "title": "Edit CAD", "label": "Edit CAD — L PL A C T H · M CO RO MI SC TR EX O BR E · RU UL X DD Z0 J AL TS · LA",
             "sync": { "command": "cadedit", "args": { "action": "sync" } },
             "aliases": aliases,
-            "keys": { "F3": "snaps", "F8": "ortho" },
+            "keys": { "F3": "snaps", "F7": "grid", "F8": "ortho", "F9": "linear", "F10": "angular", "F11": "tracking" },
+            "look": { "background": [24, 27, 33], "grid": [72, 80, 92], "step": 1.0, "crosshair": true, "axes": true },
             "tint": { "keep_style_prefix": "CAD: ", "rest": [175, 175, 175] },
             "palette": { "title": "Layer", "command": "cad-la", "key": "layer", "toggle": "visible" },
             "panels": [
-            { "label": "Edit CAD", "commands": ids(&["cad-finish", "cad-cancel"]) },
-            { "label": "Draw", "commands": DRAW.iter().map(|c| json!(c.0)).collect::<Vec<_>>() },
-            { "label": "Modify", "commands": MODIFY.iter().map(|c| json!(c.0)).collect::<Vec<_>>() },
-            { "label": "Clean", "commands": CLEAN.iter().map(|c| json!(c.0)).chain([json!("cad-x"), json!("cad-al")]).collect::<Vec<_>>() },
-            { "label": "Layer", "commands": ids(&["cad-la"]) }] }]
+            { "label": "Edit CAD", "always": true, "commands": ids(&["cad-finish", "cad-cancel"]) },
+            { "label": "Layer", "always": true, "commands": ids(&["cad-la"]) }],
+            "tabs": [
+            { "label": "Draw", "panels": [{ "label": "Draw", "commands": DRAW.iter().map(|c| json!(c.0)).collect::<Vec<_>>() }] },
+            { "label": "Modify", "panels": [{ "label": "Modify", "commands": MODIFY.iter().map(|c| json!(c.0)).collect::<Vec<_>>() }] },
+            { "label": "Clean", "panels": [
+                { "label": "Clean", "commands": CLEAN.iter().map(|c| json!(c.0)).chain([json!("cad-x")]).collect::<Vec<_>>() },
+                { "label": "Position", "commands": ids(&["cad-al"]) }] }] }]
     })
     .to_string()
 }
