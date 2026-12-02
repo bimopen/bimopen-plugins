@@ -577,8 +577,20 @@ pub fn bark_normal(kind: &str) -> Vec<u8> {
     if let Some(t) = CACHE.with(|c| c.borrow().get(kind).cloned()) {
         return t;
     }
-    let t = bark_normal_paint(kind);
+    let t = bark_both(kind);
+    let t = t[t.len() / 2..].to_vec();
     CACHE.with(|c| c.borrow_mut().insert(kind.to_owned(), t.clone()));
+    t
+}
+
+/// The bark canvas and its relief, one after the other (both 128 x 256 RGBA).
+fn bark_both(kind: &str) -> Vec<u8> {
+    thread_local! { static BOTH: std::cell::RefCell<std::collections::HashMap<String, Vec<u8>>> = Default::default(); }
+    if let Some(t) = BOTH.with(|c| c.borrow().get(kind).cloned()) {
+        return t;
+    }
+    let t = bark_normal_paint(kind);
+    BOTH.with(|c| c.borrow_mut().insert(kind.to_owned(), t.clone()));
     t
 }
 
@@ -658,7 +670,23 @@ fn bark_normal_paint(kind: &str) -> Vec<u8> {
     }
     let red = red_of(&cv.px);
     let crop: Vec<f32> = (0..h).flat_map(|y| red[y * h..y * h + w].to_vec()).collect();
-    normal_from(&crop, w, h, 3.0)
+    let mut albedo = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        for p in &cv.px[y * h..y * h + w] {
+            albedo.extend(p[..3].iter().map(|v| (v * 255.0).round().clamp(0.0, 255.0) as u8));
+            albedo.push(255);
+        }
+    }
+    let mut out = albedo;
+    out.extend(normal_from(&crop, w, h, 3.0));
+    out
+}
+
+/// The mockup's bark canvas of a bark `kind` (128 x 256 texels, opaque sRGB): the image its
+/// relief is made from, as `barkTextures(kind).map`.
+pub fn bark_texture(kind: &str) -> Vec<u8> {
+    let t = bark_both(kind);
+    t[..t.len() / 2].to_vec()
 }
 
 fn paint(shape: &str, side: u32) -> Vec<u8> {

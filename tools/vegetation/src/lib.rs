@@ -743,7 +743,10 @@ fn normal_material(out: &mut Output, id: &str, rgba: Vec<u8>, width: u32, height
 
 /// The bark material of a bark `kind`, with the mockup's procedural relief (strength 1.2).
 fn bark_material(out: &mut Output, kind: &str) {
-    out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
+    // (The mockup's barkMat: its canvas as the image, a grey factor, roughness 0.95.)
+    let base_color = match kind { "green" => (0.604, 0.627, 0.502, 1.0), "white" => (0.85, 0.85, 0.83, 1.0), _ => (0.62, 0.6, 0.58, 1.0) };
+    let image = Some(Image { width: 128, height: 256, rgba: crate::leaftex::bark_texture(kind), alpha_cutoff: 0.0 });
+    out.materials.push(Material { id: "bark".into(), base_color, texture: None, image, roughness: 0.95, sways: false, casts_shadow: true });
     normal_material(out, "bark", crate::leaftex::bark_normal(kind), 128, 256, 1.2);
 }
 
