@@ -53,3 +53,18 @@ fn every_catalogue_system_has_quantities() {
         assert!(q.studs > 0 && q.full_boards > 0 && q.track_m > 0.0, "{}: {q:?}", s.code);
     }
 }
+
+#[test]
+fn host_drawing_has_a_box_per_stud_and_plan_symbols_at_the_cut() {
+    use drywall::host::{Frame, boxes, elevation_lines, plan_lines};
+    let s = systems()[1].clone();
+    let f = Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let (studs, tracks) = boxes(&s, &wall(), &f);
+    assert_eq!(studs.len(), 9);
+    assert!(tracks.len() >= 3);
+    // The cut at 1.2 m misses the cripples above the door.
+    let plan = plan_lines(&s, &wall(), &f, true);
+    assert_eq!(plan.len(), 8);
+    assert!(plan.iter().flatten().all(|p| p[1] <= 0.0625 + 1e-9 && p[1] >= -0.0625 - 1e-9));
+    assert!(elevation_lines(&s, &wall(), true).len() > elevation_lines(&s, &wall(), false).len());
+}

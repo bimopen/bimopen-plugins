@@ -6,6 +6,7 @@
 
 pub mod bom;
 pub mod geom;
+pub mod host;
 pub mod manifest;
 pub mod system;
 
@@ -56,6 +57,15 @@ pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
     ])
 }
 
+/// The system, the wall and where it stands, for kind `host:wall` (data: the host's shape JSON).
+pub fn host_input(kind: &str, ty: &str, data: &[u8]) -> Option<(system::DrywallSpec, geom::WallShape, host::Frame)> {
+    if kind != "host:wall" {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(data).ok()?;
+    Some((serde_json::from_str(ty).ok()?, shape_of(&v), host::Frame::of(&v)?))
+}
+
 /// `host-fields` for JSON texts.
 pub fn host_fields(category: &str, ty: &str, shape: &str) -> String {
     let (Ok(spec), Ok(s)) = (serde_json::from_str::<system::DrywallSpec>(ty), serde_json::from_str::<Value>(shape)) else { return "[]".into() };
@@ -84,15 +94,56 @@ mod guest {
         fn upgrade(_kind: String, _schema: u32, data: Vec<u8>) -> Vec<u8> {
             data
         }
-        fn regen(_ctx: Context, _kind: String, _ty: String, _data: Vec<u8>, _lod: u8) -> Output {
-            Output { meshes: vec![], materials: vec![], instances: vec![], outline: vec![] }
+        fn regen(_ctx: Context, kind: String, ty: String, data: Vec<u8>, lod: u8) -> Output {
+            let mut out = Output { meshes: vec![], materials: vec![], instances: vec![], outline: vec![] };
+            let Some((spec, w, f)) = crate::host_input(&kind, &ty, &data) else { return out };
+            // Coarse (lod 2): the wall's own layers only.
+            if lod >= 2 {
+                return out;
+            }
+            let (studs, tracks) = crate::host::boxes(&spec, &w, &f);
+            for (key, col, list) in [("drywall-stud", (0.62, 0.66, 0.70, 1.0), studs), ("drywall-track", (0.50, 0.54, 0.58, 1.0), tracks)] {
+                out.materials.push(Material { id: key.into(), base_color: col, texture: None, image: None, roughness: 0.4, sways: false, casts_shadow: true });
+                out.meshes.push(unit_cube(key));
+                out.instances.extend(list.into_iter().map(|t| Instance { mesh: key.into(), transform: t, tint: (1.0, 1.0, 1.0) }));
+            }
+            out
         }
-        fn symbol(_ctx: Context, _kind: String, _ty: String, _data: Vec<u8>, _view: ViewKind, _detail: Detail) -> Vec<Polyline> {
-            Vec::new()
+        fn symbol(_ctx: Context, kind: String, ty: String, data: Vec<u8>, view: ViewKind, detail: Detail) -> Vec<Polyline> {
+            let Some((spec, w, f)) = crate::host_input(&kind, &ty, &data) else { return Vec::new() };
+            let pl = |points: Vec<[f64; 2]>, closed: bool| Polyline { points: points.into_iter().map(|q| Point2 { x: q[0], y: q[1] }).collect(), closed, fill: None, weight: 1 };
+            match (view, detail) {
+                (_, Detail::Coarse) => Vec::new(),
+                (ViewKind::Plan, d) => crate::host::plan_lines(&spec, &w, &f, d == Detail::Fine).into_iter().map(|p| pl(p, true)).collect(),
+                (ViewKind::ThreeD, _) => Vec::new(),
+                (_, d) => crate::host::elevation_lines(&spec, &w, d == Detail::Fine).into_iter().map(|(p, c)| pl(p, c)).collect(),
+            }
         }
         fn host_fields(category: String, ty: String, shape: String) -> String {
             crate::host_fields(&category, &ty, &shape)
         }
+    }
+
+    /// The unit cube 0..1 on every axis, flat-shaded.
+    fn unit_cube(key: &str) -> Mesh {
+        let (mut positions, mut normals, mut indices) = (Vec::new(), Vec::new(), Vec::new());
+        let faces: [([f32; 3], [[f32; 3]; 4]); 6] = [
+            ([-1.0, 0.0, 0.0], [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 1.0], [0.0, 1.0, 0.0]]),
+            ([1.0, 0.0, 0.0], [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [1.0, 1.0, 1.0], [1.0, 0.0, 1.0]]),
+            ([0.0, -1.0, 0.0], [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 1.0], [0.0, 0.0, 1.0]]),
+            ([0.0, 1.0, 0.0], [[0.0, 1.0, 0.0], [0.0, 1.0, 1.0], [1.0, 1.0, 1.0], [1.0, 1.0, 0.0]]),
+            ([0.0, 0.0, -1.0], [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [1.0, 1.0, 0.0], [1.0, 0.0, 0.0]]),
+            ([0.0, 0.0, 1.0], [[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 1.0], [0.0, 1.0, 1.0]]),
+        ];
+        for (n, q) in faces {
+            let b = (positions.len() / 3) as u32;
+            for p in q {
+                positions.extend(p);
+                normals.extend(n);
+            }
+            indices.extend([b, b + 1, b + 2, b, b + 2, b + 3]);
+        }
+        Mesh { key: key.into(), positions, normals, uvs: vec![], sway: vec![], colors: vec![], instances: vec![], indices, material: key.into() }
     }
 
     export!(Drywall);
