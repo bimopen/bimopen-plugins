@@ -19,7 +19,7 @@ pub fn section(kind: &str, ty: &serde_json::Value) -> Vec<Band> {
             let road = kind == "road";
             let (w, v, k, s) = if road { (f("width", 6.0) / 2.0, f("verge", 1.0), f("kerb", 0.15), f("sidewalk", 1.5)) } else { (f("width", 1.2) / 2.0, f("verge", 0.0), f("kerb", 0.0), f("sidewalk", 0.0)) };
             let bay = f("parking_bay", 0.0);
-            // «Kerb»: raised 15 cm over the sidewalk, a low edging, or none (the sidewalk runs on).
+            // "Kerb": raised 15 cm over the sidewalk, a low edging, or none (the sidewalk runs on).
             let (kh, kmat) = match ty["kerb_type"].as_str() { Some("None") => (0.15, "sidewalk"), Some("Edging") => (0.06, "kerb"), _ => (0.18, "kerb") };
             let mut out = vec![if road { Band { a: -w, b: w, h: 0.02, mat: "asphalt" } } else { Band { a: -w, b: w, h: 0.03, mat: "gravel" } }];
             for sg in [-1.0, 1.0] {

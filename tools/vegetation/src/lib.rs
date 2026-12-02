@@ -97,7 +97,7 @@ impl Guest for Site {
             out.outline = pts.clone();
             return linear_regen(&kind, &ty, &data, &pts, lod, &ss, out);
         }
-        // «Season mode» Manual: the chosen season's mid day, at a temperate latitude.
+        // "Season mode" Manual: the chosen season's mid day, at a temperate latitude.
         let ss = if inst["season_mode"] == "Manual" {
             let doy = match inst["season"].as_str().unwrap_or("Summer") { "Spring" => 105.0, "Autumn" => 290.0, "Winter" => 15.0, _ => 200.0 };
             crate::season::season_state(45.0, doy)
@@ -152,13 +152,13 @@ impl Guest for Site {
             out.meshes.push(mesh(format!("{key}/fruits"), parts.fruits, "fruit"));
             keys.push(format!("{key}/fruits"));
         }
-        // Instance height, canopy radius, rotation; «Variation» scatters the size by the seed.
+        // Instance height, canopy radius, rotation; "Variation" scatters the size by the seed.
         let (h0, r0) = (sp.height.unwrap_or(1.0).max(0.01), (sp.crown.unwrap_or(1.0) / 2.0).max(0.01));
         let sz0 = inst["height"].as_f64().map_or(1.0, |h| h / h0);
         let sxy0 = inst["radius"].as_f64().map_or(1.0, |r| r / r0);
         let (sn, cs) = inst["rotation"].as_f64().unwrap_or(0.0).to_radians().sin_cos();
         let var = inst["variation"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
-        // «Wind response» 0: the plant stands still.
+        // "Wind response" 0: the plant stands still.
         if inst["wind"].as_f64().is_some_and(|w| w < 0.01) { out.materials.iter_mut().for_each(|m| m.sways = false); }
         for (i, p) in pts.iter().enumerate() {
             let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
@@ -290,7 +290,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
         out.meshes.push(mesh(key.clone(), surf, m));
         let mut t = id.clone(); t[11] = zz + 0.02;
         out.instances.push(Instance { mesh: key.clone(), transform: t, tint: (1.0, 1.0, 1.0) });
-        // Parking bays painted in the «Marking colour».
+        // Parking bays painted in the "Marking colour".
         if kind == "parking-area" {
             let f = |k: &str, d: f64| tyv[k].as_f64().unwrap_or(d);
             let ls = crate::linear::area_stalls_aisle(&line, f("stall_width", 2.5), f("stall_length", 5.0), f("aisle", 6.0), f("angle", 90.0));
@@ -315,7 +315,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
         let vm = tyv["verge_material"].as_str().unwrap_or("Grass");
         let base = match b.mat {
             "verge" => color(match vm { "Gravel" => "gravel", "Soil" => "pit-Soil", v if v.starts_with("Paving") => "sidewalk", _ => "verge" }),
-            // «Paving» of the carriageway (a path's surface, a parking strip), «Sidewalk paving».
+            // "Paving" of the carriageway (a path's surface, a parking strip), "Sidewalk paving".
             "asphalt" | "gravel" if tyv["paving"].is_string() => paving(tyv["paving"].as_str().unwrap_or("Asphalt")),
             "sidewalk" if tyv["sidewalk_paving"].is_string() => paving(tyv["sidewalk_paving"].as_str().unwrap_or("Concrete")),
             m => color(m),
@@ -417,7 +417,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
             let mut leaves: [crate::shape::Mesh; 8] = std::array::from_fn(|_| crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] });
             let mut cc = [0.0; 3];
             for i in &inst { for k in 0..3 { cc[k] += i.o[k] / inst.len().max(1) as f64; } }
-            // «Evergreen»: the summer foliage the whole year.
+            // "Evergreen": the summer foliage the whole year.
             let summer = crate::season::season_state(45.0, 200.0);
             let look_ss = if tyv["evergreen"].as_bool().unwrap_or(false) { &summer } else { ss };
             crate::tree::leaf_instances(&mut leaves, &inst, 1.0, 1.0, cc, 0.0, &crate::tree::hedge_look(id, &t, look_ss), t.h);
@@ -448,7 +448,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
         out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, image: None, roughness: 0.4, sways: false, casts_shadow: true });
         out.materials.push(Material { id: "pit".into(), base_color: color("pit"), texture: None, image: None, roughness: 1.0, sways: false, casts_shadow: true });
         out.meshes.push(mesh("road-light".into(), pole, "pole"));
-        // «Tree row species»: none, or the species named (a lime when the type predates the row).
+        // "Tree row species": none, or the species named (a lime when the type predates the row).
         let tree_name = tyv["tree_species"].as_str().unwrap_or("Small-leaved lime");
         let tree = crate::season::species().into_iter().find(|s| s.name == tree_name);
         let kerb_out = crate::linear::kerb_outer(&tyv);
@@ -689,7 +689,7 @@ fn leaf_materials_cut(out: &mut Output, shape: &str, serrated: bool) {
     }
 }
 
-/// Stall lines painted 12 cm wide, 5 mm over `z`, in the type's «Marking colour».
+/// Stall lines painted 12 cm wide, 5 mm over `z`, in the type's "Marking colour".
 fn markings(out: &mut Output, tyv: &serde_json::Value, key: &str, lines: &[Vec<(f64, f64)>], z: f64) {
     if lines.is_empty() { return; }
     let c = hex(tyv["marking"].as_str().unwrap_or("#f2f2ee"));
