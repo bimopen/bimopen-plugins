@@ -18,7 +18,31 @@ pub const CLEAN: &[(&str, &str, &str)] = &[
     ("cad-ts", "Texts", "Find and replace in the texts, their height (TS)"),
 ];
 
-/// The manifest: the command, its mode and the mode's panels.
+/// The drawing and modify commands: id, label, tip, the app's tool (by its label) and shape.
+pub const DRAW: &[(&str, &str, &str, &str, &str)] = &[
+    ("cad-l", "Line", "A line (L)", "Linea di dettaglio", "line"),
+    ("cad-pl", "Polyline", "Lines in a chain (PL)", "Linea di dettaglio", "line"),
+    ("cad-a", "Arc", "An arc by its ends and a point (A)", "Linea di dettaglio", "arc"),
+    ("cad-c", "Circle", "A circle by its centre and a point (C)", "Linea di dettaglio", "circle"),
+    ("cad-t", "Text", "A text (T)", "Testo", ""),
+    ("cad-h", "Hatch", "A solid fill (H)", "Campitura", ""),
+];
+
+/// The modify commands: id, label, tip, the app's tool (by its label), engine command.
+pub const MODIFY: &[(&str, &str, &str, &str, &str)] = &[
+    ("cad-m", "Move", "Move (M)", "Sposta", ""),
+    ("cad-co", "Copy", "Copy (CO)", "Copia", ""),
+    ("cad-ro", "Rotate", "Rotate (RO)", "Ruota", ""),
+    ("cad-mi", "Mirror", "Mirror (MI)", "Specchia su linea", ""),
+    ("cad-sc", "Scale", "Scale (SC)", "strumento|Scala", ""),
+    ("cad-tr", "Trim", "Trim (TR)", "Accorcia/Allunga", ""),
+    ("cad-ex", "Extend", "Extend (EX)", "Accorcia/Allunga elemento singolo", ""),
+    ("cad-o", "Offset", "Offset (O)", "Scostamento", ""),
+    ("cad-br", "Break", "Break (BR)", "Dividi elemento", ""),
+    ("cad-e", "Erase", "Erase the selection (E)", "", "delete"),
+];
+
+/// The manifest: the command, its mode, the mode's panels and aliases.
 pub fn manifest() -> String {
     let mut commands = vec![
         json!({ "id": "edit-cad", "icon": "icons/edit-cad.svg", "label": "Edit CAD", "place": "ribbon:Collega e importa", "mode": "cad",
@@ -32,7 +56,16 @@ pub fn manifest() -> String {
             { "key": "x", "label": "Move X (m)", "kind": "number", "default": 0.0 },
             { "key": "y", "label": "Move Y (m)", "kind": "number", "default": 0.0 },
             { "key": "rotate", "label": "Rotate (°)", "kind": "number", "default": 0.0 }] }),
+        json!({ "id": "cad-x", "icon": "icons/cad-x.svg", "label": "Explode blocks", "tip": "Blocks become their objects (X)", "ok": "Apply", "dialog": [{ "label": "Explode blocks", "kind": "label" }] }),
     ];
+    for (id, label, tip, tool, shape) in DRAW {
+        commands.push(json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip, "tool": tool, "shape": shape, "line_style_prefix": "CAD: " }));
+    }
+    for (id, label, tip, tool, engine) in MODIFY {
+        let mut c = json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip });
+        if tool.is_empty() { c["engine"] = json!(engine) } else { c["tool"] = json!(tool) }
+        commands.push(c);
+    }
     for (id, label, tip) in CLEAN {
         let dialog = match *id {
             "cad-ul" => json!([{ "key": "source", "label": "Layers to merge", "kind": "choice", "choices_from": true },
@@ -40,18 +73,32 @@ pub fn manifest() -> String {
             "cad-ts" => json!([{ "key": "find", "label": "Find", "kind": "text", "default": "" },
                                { "key": "replace", "label": "Replace with", "kind": "text", "default": "" },
                                { "key": "height", "label": "Text height (mm)", "kind": "text", "default": "" }]),
-            _ => json!([{ "label": "Delete duplicates", "kind": "label" }]),
+            _ => json!([{ "label": label, "kind": "label" }]),
         };
         commands.push(json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip, "ok": "Apply", "dialog": dialog }));
     }
+    let ids = |v: &[&str]| v.iter().map(|s| json!(s)).collect::<Vec<_>>();
+    let aliases: serde_json::Map<String, Value> = [
+        ("L", "cad-l"), ("PL", "cad-pl"), ("A", "cad-a"), ("C", "cad-c"), ("T", "cad-t"), ("H", "cad-h"),
+        ("M", "cad-m"), ("CO", "cad-co"), ("RO", "cad-ro"), ("MI", "cad-mi"), ("SC", "cad-sc"), ("TR", "cad-tr"), ("EX", "cad-ex"), ("O", "cad-o"), ("BR", "cad-br"), ("E", "cad-e"),
+        ("RU", "cad-ru"), ("UL", "cad-ul"), ("X", "cad-x"), ("DD", "cad-dd"), ("Z0", "cad-z0"), ("J", "cad-j"), ("AL", "cad-al"), ("TS", "cad-ts"), ("LA", "cad-la"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), json!(v)))
+    .collect();
     json!({
         "panel": { "label": "Edit CAD" },
         "commands": commands,
-        "modes": [{ "id": "cad", "title": "Edit CAD", "label": "Edit CAD — RU, UL, DD, Z0, J, AL, TS, LA", "panels": [
-            { "label": "Edit CAD", "commands": ["cad-finish", "cad-cancel"] },
-            { "label": "Clean", "commands": CLEAN.iter().map(|c| c.0).collect::<Vec<_>>() },
-            { "label": "Position", "commands": ["cad-al"] },
-            { "label": "Layer", "commands": ["cad-la"] }] }]
+        "modes": [{ "id": "cad", "title": "Edit CAD", "label": "Edit CAD — L PL A C T H · M CO RO MI SC TR EX O BR E · RU UL X DD Z0 J AL TS · LA",
+            "sync": { "command": "cadedit", "args": { "action": "sync" } },
+            "aliases": aliases,
+            "palette": { "title": "Layer", "command": "cad-la", "key": "layer", "toggle": "visible" },
+            "panels": [
+            { "label": "Edit CAD", "commands": ids(&["cad-finish", "cad-cancel"]) },
+            { "label": "Draw", "commands": DRAW.iter().map(|c| json!(c.0)).collect::<Vec<_>>() },
+            { "label": "Modify", "commands": MODIFY.iter().map(|c| json!(c.0)).collect::<Vec<_>>() },
+            { "label": "Clean", "commands": CLEAN.iter().map(|c| json!(c.0)).chain([json!("cad-x"), json!("cad-al")]).collect::<Vec<_>>() },
+            { "label": "Layer", "commands": ids(&["cad-la"]) }] }]
     })
     .to_string()
 }
@@ -107,6 +154,7 @@ pub fn act(id: &str, args: &Value, e: &Value) -> Result<(Value, Value, usize), S
         "cad-j" => clean::join_polylines(&mut d, 0.0005),
         "cad-ts" => clean::texts(&mut d, args["find"].as_str().unwrap_or(""), args["replace"].as_str().unwrap_or(""), args["height"].as_str().and_then(|h| h.trim().parse::<f64>().ok()).map(|h| h / 1000.0)),
         "cad-la" => clean::layer_visible(&mut d, args["layer"].as_str().unwrap_or(""), args["visible"].as_bool().unwrap_or(false)),
+        "cad-x" => 0,
         "cad-al" => {
             extra = json!({ "move": [args["x"].as_f64().unwrap_or(0.0), args["y"].as_f64().unwrap_or(0.0)], "rotate": args["rotate"].as_f64().unwrap_or(0.0) });
             1
@@ -118,7 +166,7 @@ pub fn act(id: &str, args: &Value, e: &Value) -> Result<(Value, Value, usize), S
 
 /// The layers of the drawing, as a dialog's choices.
 pub fn layer_choices(e: &Value) -> String {
-    json!(e["drawing"]["layers"].as_array().into_iter().flatten().map(|l| json!({ "value": l["name"], "label": l["name"] })).collect::<Vec<_>>()).to_string()
+    json!(e["drawing"]["layers"].as_array().into_iter().flatten().map(|l| json!({ "value": l["name"], "label": l["name"], "on": l["visible"] != false })).collect::<Vec<_>>()).to_string()
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -144,7 +192,7 @@ mod plugin {
             match id.as_str() {
                 "edit-cad" => {
                     crate::set_editing(Some(cad));
-                    edit("begin")
+                    document::run("cadedit", &json!({ "id": cad, "action": "begin", "explode": true }).to_string());
                 }
                 "cad-finish" | "cad-cancel" => {
                     crate::set_editing(None);
