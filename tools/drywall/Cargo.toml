@@ -17,3 +17,8 @@ serde_json = "1"
 [profile.release]
 opt-level = "s"
 lto = true
+
+[features]
+default = ["guest"]
+# The element-world export (off when another plugin uses the library).
+guest = []
