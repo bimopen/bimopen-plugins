@@ -14,6 +14,8 @@ pub struct Species {
     pub height: Option<f64>, pub crown: Option<f64>,
     pub leaf: String, pub leaf_habit: String, pub bark: String,
     pub flower: Option<Flower>, pub fruit: Option<Fruit>,
+    /// A type of another species (an old olive, a clipped cypress): its form, at its own size.
+    #[serde(default)] pub base: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -79,7 +81,20 @@ mod tests {
     use super::*;
     fn get(n: &str) -> Species { species().into_iter().find(|s| s.name == n).unwrap() }
     #[test]
-    fn eighty_presets() { assert_eq!(species().len(), 80); }
+    fn eighty_presets() {
+        // 80 species and 3 types of them (old and young olive, clipped cypress).
+        assert_eq!(species().iter().filter(|s| s.base.is_none()).count(), 80);
+        assert_eq!(species().iter().filter(|s| s.base.is_some()).count(), 3);
+    }
+    #[test]
+    fn manifest_offers_every_variety() {
+        let m: serde_json::Value = serde_json::from_str(&crate::manifest::manifest()).unwrap();
+        let n = |k: &str| m["presets"][k].as_array().map_or(0, |l| l.len());
+        assert_eq!((n("lawn"), n("road"), n("path"), n("parking"), n("parking-area")), (8, 4, 5, 5, 2));
+        assert_eq!(m["defaults"]["lawn"]["density"], 140.0);
+        assert_eq!(m["defaults"]["lawn"]["blade_height"], 0.16);
+        assert!(m["instance"]["lawn"]["season"].is_object() && m["instance"]["hedge"]["season_mode"].is_object());
+    }
     #[test]
     fn oak_cycle_and_south() {
         let oak = get("English oak");

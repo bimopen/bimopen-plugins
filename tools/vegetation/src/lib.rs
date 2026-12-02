@@ -38,26 +38,30 @@ impl Guest for Site {
             let (tyv, inst): (serde_json::Value, serde_json::Value) = (serde_json::from_str(&ty).unwrap_or_default(), inst_of(&data));
             let num = |k: &str, t: &str, d: f64| inst[k].as_f64().or(tyv[t].as_f64()).unwrap_or(d);
             // Type: tint, wide-blade share, clover; instance: density, blade height, worn patches.
-            let tint = tyv["tint"].as_str().map_or((0.3, 0.55, 0.2), hex);
-            let dry = tyv["dry_colour"].as_str().map_or((0.69, 0.63, 0.38), hex);
+            // "Colour tint" multiplies the season's grass colour (white: as it is); the old single type's green reads as white.
+            let tint = tyv["tint"].as_str().filter(|t| *t != "#4c8c33").map_or((1.0, 1.0, 1.0), hex);
+            let dry = tyv["dry_colour"].as_str().map_or((0.55, 0.54, 0.36), hex);
             let (mix, clover, flowers) = (tyv["mix"].as_f64().unwrap_or(0.2) as f32, (tyv["clover"].as_f64().unwrap_or(0.0) / 100.0) as f32, tyv["wildflowers"].as_f64().unwrap_or(0.0) / 100.0);
             let worn = inst["worn"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
-            let keep = (num("density", "density", 40.0) / 40.0).clamp(0.05, 4.0);
-            let (hs, ws) = ((num("height", "blade_height", 0.12) / 0.12) as f32, tyv["blade_width"].as_f64().unwrap_or(1.0) as f32);
+            // The turf patches are baked at meadow grass's 140 blades/m² and 0.16 m.
+            let keep = (num("density", "density", 140.0) / 140.0).clamp(0.05, 4.0);
+            let (hs, ws) = ((num("height", "blade_height", 0.16) / 0.16) as f32, tyv["blade_width"].as_f64().unwrap_or(1.0) as f32);
             // (The type's tint is already in each tuft's tint, through the base colour.)
             let grass = (1.0 - 0.2 * mix, (1.0 + 0.1 * clover).min(1.0), 1.0 - 0.2 * mix);
             out.materials.push(Material { id: "grass".into(), base_color: (grass.0, grass.1, grass.2, 1.0), texture: None, image: None, roughness: 0.9, sways: true, casts_shadow: false });
-            let base = crate::lawn::lawn_colour(crate::season::month_north(ctx.month, ctx.latitude));
-            let base = (base.0 * tint.0 / 0.3, base.1 * tint.1 / 0.55, base.2 * tint.2 / 0.2);
+            // "Season mode" Manual: the chosen season's middle month.
+            let month = manual_season(&inst).map_or(crate::season::month_north(ctx.month, ctx.latitude), |d| (d / 30.44).floor() as u8 + 1);
+            let base = crate::lawn::lawn_colour(month);
+            let base = (base.0 * tint.0, base.1 * tint.1, base.2 * tint.2);
             // The ground under the blades: the mockup's lawn texture times the season's colour (linear).
             // (×1.15 as the mockup's ground; ×1.78: its lawn rendered at 15/07 14:30, mean (121,154,88), over ours, (65,90,50).)
             let gt = [base.0, base.1, base.2].map(|c| (c.powf(2.2) * 1.15 * 1.78).min(1.0));
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
-            out.meshes.push(mesh(format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), crate::lawn::surface(&poly), "lawn-ground"));
+            out.meshes.push(mesh(format!("lawn#{}/{}/{:x}", data.len(), month, fnv(ty.as_bytes())), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
             // The lawn's ground 15 mm over the terrain, as the mockup lifts it.
             let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z + 0.015];
-            out.instances.push(Instance { mesh: format!("lawn#{}/{}", data.len(), crate::season::month_north(ctx.month, ctx.latitude)), transform: id.to_vec(), tint: (1.0, 1.0, 1.0) });
+            out.instances.push(Instance { mesh: format!("lawn#{}/{}/{:x}", data.len(), month, fnv(ty.as_bytes())), transform: id.to_vec(), tint: (1.0, 1.0, 1.0) });
             let all = crate::lawn::tufts(&poly, lod);
             let n = ((all.len() as f64) * keep.min(1.0)).round() as usize;
             let tp: Vec<Point2> = all.iter().enumerate().filter(|(i, _)| n > 0 && i * n / all.len().max(1) != (i + 1) * n / all.len().max(1)).map(|(_, &(x, y))| Point2 { x, y }).collect();
@@ -91,17 +95,16 @@ impl Guest for Site {
             return out;
         }
         let inst = inst_of(&data);
-        let ss = crate::season::season_state(ctx.latitude, crate::season::day_of_year(ctx.year, ctx.month, ctx.day));
+        // "Season mode" Manual: the chosen season's mid day, at a temperate latitude.
+        let ss = match manual_season(&inst) {
+            Some(doy) => crate::season::season_state(45.0, doy),
+            None => crate::season::season_state(ctx.latitude, crate::season::day_of_year(ctx.year, ctx.month, ctx.day)),
+        };
         if kind != "plant" {
             let pts = located(&kind, &ty, &inst, &pts);
             out.outline = pts.clone();
             return linear_regen(&kind, &ty, &data, &pts, lod, &ss, out);
         }
-        // "Season mode" Manual: the chosen season's mid day, at a temperate latitude.
-        let ss = if inst["season_mode"] == "Manual" {
-            let doy = match inst["season"].as_str().unwrap_or("Summer") { "Spring" => 105.0, "Autumn" => 290.0, "Winter" => 15.0, _ => 200.0 };
-            crate::season::season_state(45.0, doy)
-        } else { ss };
         let Some(sp) = species_of(&ty) else { return out };
         let z = bimopen::plugin::host::terrain_heights(&pts);
         let seed = inst["seed"].as_f64().unwrap_or(1.0).max(0.0) as u32;
@@ -215,9 +218,9 @@ impl Guest for Site {
                     let kerb_out = crate::linear::kerb_outer(&tyv);
                     let (lamp_o, tree_o) = (kerb_out + tyv["lamp_offset"].as_f64().unwrap_or(0.5), kerb_out + tyv["tree_offset"].as_f64().unwrap_or(1.2));
                     let pit = crate::linear::pit(&tyv);
-                    let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
+                    let step = lamp_step(&tyv);
                     let has_trees = crate::season::species().iter().any(|s| s.name == tyv["tree_species"].as_str().unwrap_or("Small-leaved lime"));
-                    for (i, (p, n)) in posts(&line, step, tyv["tree_spacing"].as_f64().unwrap_or(step * 2.0)).into_iter().filter(|(i, _)| i % 2 == 0 || has_trees) {
+                    for (i, (p, n)) in posts(&line, step, tyv["tree_spacing"].as_f64().unwrap_or(25.0)).into_iter().filter(|(i, _)| i % 2 == 0 || has_trees) {
                         let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
                         for &sg in crate::linear::sides(arr, i / 2) {
                             let o = if i % 2 == 0 { lamp_o } else { tree_o };
@@ -258,7 +261,7 @@ fn color(mat: &str) -> (f32, f32, f32, f32) {
 fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: &crate::season::SeasonState, mut out: Output) -> Output {
     let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
     let inst = inst_of(data);
-    // «Grading»: following the terrain, flat at the start elevation, or sloped from start to end.
+    // "Grading": following the terrain, flat at the start elevation, or sloped from start to end.
     GRADE.with(|g| *g.borrow_mut() = match inst["grade"].as_str() {
         Some(m @ ("Flat at level" | "Sloped start → end")) => {
             let z0 = inst["start_elevation"].as_f64().unwrap_or(0.0);
@@ -444,20 +447,21 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
     }
     if matches!(kind, "road" | "path") && lod < 2 {
         let (seg, _) = crate::shape::segments(lod);
-        let pole = crate::shape::lathe(&|_| 0.06, 0.0, 6.0, seg.min(8), 1, false);
+        let ph = pole_height(&tyv);
+        let pole = crate::shape::lathe(&|_| 0.06, 0.0, ph, seg.min(8), 1, false);
         out.materials.push(Material { id: "pole".into(), base_color: color("pole"), texture: None, image: None, roughness: 0.4, sways: false, casts_shadow: true });
         out.materials.push(Material { id: "pit".into(), base_color: color("pit"), texture: None, image: None, roughness: 1.0, sways: false, casts_shadow: true });
-        out.meshes.push(mesh("road-light".into(), pole, "pole"));
+        out.meshes.push(mesh(format!("road-light/{ph}"), pole, "pole"));
         // "Tree row species": none, or the species named (a lime when the type predates the row).
         let tree_name = tyv["tree_species"].as_str().unwrap_or("Small-leaved lime");
         let tree = crate::season::species().into_iter().find(|s| s.name == tree_name);
         let kerb_out = crate::linear::kerb_outer(&tyv);
         let (lamp_o, tree_o) = (kerb_out + f("lamp_offset", 0.5), kerb_out + f("tree_offset", 1.2));
         let pit = crate::linear::pit(&tyv);
-        let step = tyv["light_spacing"].as_f64().unwrap_or(25.0) / 2.0;
+        let step = lamp_step(&tyv);
         // They stand on the paving: a sidewalk's top, a path's surface.
         let top = crate::linear::section(kind, &tyv).last().map_or(0.15, |b| b.h) as f32;
-        for (i, (p, n)) in posts(&line, step, f("tree_spacing", step * 2.0)).into_iter().filter(|(_, (p, _))| !jun.iter().any(|r| crate::lawn::inside(*p, r))) {
+        for (i, (p, n)) in posts(&line, step, f("tree_spacing", 25.0)).into_iter().filter(|(_, (p, _))| !jun.iter().any(|r| crate::lawn::inside(*p, r))) {
             let arr = tyv[if i % 2 == 0 { "lamp_arrangement" } else { "tree_arrangement" }].as_str().unwrap_or("Symmetric");
             for &sg in crate::linear::sides(arr, i / 2) {
                 let o = if i % 2 == 0 { lamp_o } else { tree_o };
@@ -466,7 +470,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                 // Turned with the road: the pit's sides follow the kerb.
                 let t = vec![n.1 as f32, n.0 as f32, 0.0, x as f32, -n.0 as f32, n.1 as f32, 0.0, y as f32, 0.0, 0.0, 1.0, zz + top];
                 if i % 2 == 0 {
-                    out.instances.push(Instance { mesh: "road-light".into(), transform: t, tint: (1.0, 1.0, 1.0) });
+                    out.instances.push(Instance { mesh: format!("road-light/{ph}"), transform: t, tint: (1.0, 1.0, 1.0) });
                 } else if let Some(sp) = &tree {
                     let mut sp = sp.clone();
                     (sp.height, sp.crown) = (Some(8.0), Some(4.0));
@@ -585,8 +589,19 @@ fn heights(pts: &[Point2]) -> Vec<Option<f64>> {
 
 /// Lamp (even index) and tree (odd index) stations along `line`: lamps `2 step` apart from
 /// `step / 2`, trees every `tree_step` from three quarters of it.
+/// Half the lamp spacing (lamps stand at every other post); 0: no lamps (spacing 0).
+fn lamp_step(tyv: &serde_json::Value) -> f64 {
+    tyv["light_spacing"].as_f64().unwrap_or(25.0).max(0.0) / 2.0
+}
+
+/// The pole's height by the type's "Light pole" (a road column 8 m, a garden bollard lamp 3.5 m, else 6 m),
+/// when the project has no lighting fixture of that name to stand in its place.
+fn pole_height(tyv: &serde_json::Value) -> f64 {
+    match tyv["light_pole"].as_str() { Some("Road column 8 m") => 8.0, Some("Garden bollard lamp 3.5 m") => 3.5, _ => 6.0 }
+}
+
 fn posts(line: &[(f64, f64)], step: f64, tree_step: f64) -> Vec<(usize, ((f64, f64), (f64, f64)))> {
-    let mut v: Vec<_> = crate::linear::every(line, step).into_iter().enumerate().filter(|(i, _)| i % 2 == 0).collect();
+    let mut v: Vec<_> = crate::linear::every(line, if step > 0.01 { step } else { f64::INFINITY }).into_iter().enumerate().filter(|(i, _)| i % 2 == 0).collect();
     let total = crate::linear::stations(line).last().copied().unwrap_or(0.0);
     let ts = tree_step.max(0.5);
     if total > ts / 4.0 { v.extend(crate::linear::every(&crate::linear::sub(line, ts / 4.0, total), ts).into_iter().enumerate().map(|(k, x)| (2 * k + 1, x))); }
@@ -617,7 +632,10 @@ fn scale_mesh(m: &mut crate::shape::Mesh, k: (f32, f32, f32)) {
 /// The plant type's colour, leaf, flower and fruit rows applied to the generated parts; each acts only
 /// when it differs from the species' own value. The leaf card texture to use when it changes.
 fn plant_rows(parts: &mut crate::tree::Parts, ty: &serde_json::Value, inst: &serde_json::Value, name: &str, ss: &crate::season::SeasonState) -> Option<(&'static str, bool)> {
-    let mut d = serde_json::from_str::<Vec<serde_json::Value>>(include_str!("species.json")).unwrap_or_default().into_iter().find(|p| p["name"] == name).unwrap_or_default();
+    // A type of another species compares with that species' rows (its own colours read as changed).
+    let all = serde_json::from_str::<Vec<serde_json::Value>>(include_str!("species.json")).unwrap_or_default();
+    let own = all.iter().find(|p| p["name"] == name).cloned().unwrap_or_default();
+    let mut d = own["base"].as_str().and_then(|b| all.iter().find(|p| p["name"] == b).cloned()).unwrap_or(own);
     crate::manifest::type_rows(&mut d);
     let changed = |k: &str| ty.get(k).is_some_and(|v| *v != d[k]);
     let num = |k: &str| ty[k].as_f64().or(d[k].as_f64()).unwrap_or(0.0);
@@ -703,11 +721,16 @@ fn markings(out: &mut Output, tyv: &serde_json::Value, key: &str, lines: &[Vec<(
 }
 
 /// The element's own inputs (instance parameters).
+/// "Season mode" Manual: the day of the year in the middle of the chosen season.
+fn manual_season(inst: &serde_json::Value) -> Option<f64> {
+    (inst["season_mode"] == "Manual").then(|| match inst["season"].as_str().unwrap_or("Summer") { "Spring" => 105.0, "Autumn" => 290.0, "Winter" => 15.0, _ => 200.0 })
+}
+
 fn inst_of(data: &[u8]) -> serde_json::Value {
     serde_json::from_slice::<serde_json::Value>(data).map(|d| d["inst"].clone()).unwrap_or_default()
 }
 
-/// «Location Line»: the drawn line on the centre or on a finish face; the element's centreline.
+/// "Location Line": the drawn line on the centre or on a finish face; the element's centreline.
 fn located(kind: &str, ty: &str, inst: &serde_json::Value, pts: &[Point2]) -> Vec<Point2> {
     let tyv: serde_json::Value = serde_json::from_str(ty).unwrap_or_default();
     let half = match kind {

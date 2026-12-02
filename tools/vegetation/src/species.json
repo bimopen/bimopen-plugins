@@ -1326,5 +1326,76 @@
 "from": 6,
 "to": 8
 }
+},
+{
+"name": "Olive — Old gnarled",
+"category": "tree",
+"habit": "spreading",
+"height": 6.0,
+"crown": 10.0,
+"leaf": "lanceolate",
+"leaf_habit": "evergreen",
+"bark": "olive",
+"flower": {
+"form": "single",
+"color": "#ece8cc",
+"from": 5,
+"to": 5
+},
+"fruit": {
+"form": "ovoid",
+"color": "#2e2a2a",
+"size_cm": 2.0,
+"set": 6,
+"ripe": 11,
+"drop": 12
+},
+"base": "Olive",
+"leaf_colour": "#68705c",
+"leaf_colour_2": "#848a74"
+},
+{
+"name": "Olive — Young",
+"category": "tree",
+"habit": "spreading",
+"height": 3.0,
+"crown": 2.8,
+"leaf": "lanceolate",
+"leaf_habit": "evergreen",
+"bark": "olive",
+"flower": {
+"form": "single",
+"color": "#ece8cc",
+"from": 5,
+"to": 5
+},
+"fruit": {
+"form": "ovoid",
+"color": "#2e2a2a",
+"size_cm": 2.0,
+"set": 6,
+"ripe": 11,
+"drop": 12
+},
+"base": "Olive"
+},
+{
+"name": "Italian cypress — Clipped column",
+"category": "conifer",
+"habit": "narrow",
+"height": 6.0,
+"crown": 1.2,
+"leaf": "scale",
+"leaf_habit": "evergreen",
+"bark": "brown",
+"fruit": {
+"form": "sphere",
+"color": "#6a6a50",
+"size_cm": 3.0,
+"set": 4,
+"ripe": 9,
+"drop": 12
+},
+"base": "Italian cypress"
 }
 ]

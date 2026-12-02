@@ -114,7 +114,8 @@
    "kerb_type": "Raised kerb 15 cm",
    "sidewalk_paving": "Concrete",
    "tree_species": "Small-leaved lime",
-   "tree_spacing": 25.0
+   "tree_spacing": 25.0,
+   "light_pole": ""
   },
   "hedge": {
    "width": 0.6,
@@ -151,14 +152,16 @@
    "tree_species": "",
    "tree_spacing": 12.0,
    "parking_bay": 0.0,
-   "verge_material": "Grass"
+   "verge_material": "Grass",
+   "light_pole": ""
   },
   "parking": {
    "depth": 5.0,
    "stall": 2.5,
    "angle": 0.0,
    "paving": "Asphalt",
-   "marking": "#f2f2ee"
+   "marking": "#f2f2ee",
+   "herringbone": false
   },
   "grading": {
    "elevation": 0.5,
@@ -166,15 +169,16 @@
   },
   "plant": {},
   "lawn": {
-   "name": "Lawn 1",
-   "mix": 0.2,
+   "name": "Meadow grass",
+   "mix": 0.35,
    "blade_width": 1.0,
-   "blade_height": 0.12,
-   "density": 40.0,
-   "wildflowers": 0.0,
-   "clover": 0.0,
-   "tint": "#4c8c33",
-   "dry_colour": "#b0a060"
+   "blade_height": 0.16,
+   "density": 140.0,
+   "wildflowers": 0.4,
+   "clover": 4,
+   "tint": "#ffffff",
+   "dry_colour": "#8c8a5c",
+   "worn": 0.05
   },
   "parking-area": {
    "name": "Parking area 1",
@@ -1609,6 +1613,10 @@
     "label": "Marking colour",
     "group": "Parking",
     "colour": true
+   },
+   "herringbone": {
+    "label": "Herringbone",
+    "group": "Parking"
    }
   },
   "parking-area": {
@@ -1971,7 +1979,37 @@
    "Unripe colour": "Colore acerbo",
    "Default fruit density (%)": "Densità frutti predefinita (%)",
    "Single": "Semplice",
-   "Drupe": "Drupa"
+   "Drupe": "Drupa",
+   "Herringbone": "Spina di pesce",
+   "Road column 8 m": "Palo stradale 8 m",
+   "Garden bollard lamp 3.5 m": "Lampione da giardino 3,5 m",
+   "Fine ornamental lawn": "Prato ornamentale fine",
+   "Sports turf": "Tappeto sportivo",
+   "Meadow grass": "Erba di prato",
+   "Meadow with wildflowers": "Prato fiorito",
+   "Dry Mediterranean grass": "Prato mediterraneo arido",
+   "Shade grass": "Prato d'ombra",
+   "Clover mix": "Prato con trifoglio",
+   "Ornamental tall grasses": "Graminacee alte ornamentali",
+   "Path — gravel": "Vialetto — ghiaia",
+   "Path — porphyry setts": "Vialetto — porfido",
+   "Path — stone slabs": "Vialetto — lastre",
+   "Path — decking": "Vialetto — legno",
+   "Driveway — grass pavers": "Passo carrabile — grigliato",
+   "Road — local 6 m": "Strada — locale 6 m",
+   "Road — tree-lined avenue": "Strada — viale alberato",
+   "Road — access 5 m": "Strada — accesso 5 m",
+   "Road — country lane": "Strada — vicinale",
+   "Parking strip — parallel": "Stalli in linea",
+   "Parking strip — angled 30°": "Stalli a 30°",
+   "Parking strip — angled 45°": "Stalli a 45°",
+   "Parking strip — angled 60°": "Stalli a 60°",
+   "Parking strip — herringbone": "Stalli a spina di pesce",
+   "Parking — asphalt 90°": "Parcheggio — asfalto 90°",
+   "Parking — grass pavers": "Parcheggio — grigliato",
+   "Olive — Old gnarled": "Olivo — Vecchio contorto",
+   "Olive — Young": "Olivo — Giovane",
+   "Italian cypress — Clipped column": "Cipresso — Colonna potata"
   },
   "de": {
    "Vegetation": "Vegetation",
@@ -2225,7 +2263,8 @@
    "Unripe colour": "Farbe unreif",
    "Default fruit density (%)": "Standard-Fruchtdichte (%)",
    "Single": "Einfach",
-   "Drupe": "Steinfrucht"
+   "Drupe": "Steinfrucht",
+   "Herringbone": "Fischgrät"
   },
   "fr": {
    "Vegetation": "Végétation",
@@ -2479,7 +2518,8 @@
    "Unripe colour": "Couleur non mûr",
    "Default fruit density (%)": "Densité de fruits par défaut (%)",
    "Single": "Simple",
-   "Drupe": "Drupe"
+   "Drupe": "Drupe",
+   "Herringbone": "En épi"
   },
   "es": {
    "Vegetation": "Vegetación",
@@ -2733,7 +2773,8 @@
    "Unripe colour": "Color inmaduro",
    "Default fruit density (%)": "Densidad de frutos predeterminada (%)",
    "Single": "Simple",
-   "Drupe": "Drupa"
+   "Drupe": "Drupa",
+   "Herringbone": "Espiga"
   },
   "ar": {
    "Vegetation": "الغطاء النباتي",
@@ -2987,7 +3028,8 @@
    "Unripe colour": "لون غير ناضج",
    "Default fruit density (%)": "كثافة الثمار الافتراضية (%)",
    "Single": "مفردة",
-   "Drupe": "حسلة"
+   "Drupe": "حسلة",
+   "Herringbone": "متعرج"
   },
   "pl": {
    "Vegetation": "Roślinność",
@@ -3241,7 +3283,8 @@
    "Unripe colour": "Kolor niedojrzały",
    "Default fruit density (%)": "Domyślna gęstość owoców (%)",
    "Single": "Pojedynczy",
-   "Drupe": "Pestkowiec"
+   "Drupe": "Pestkowiec",
+   "Herringbone": "Jodełka"
   },
   "pt-BR": {
    "Vegetation": "Vegetação",
@@ -3495,7 +3538,8 @@
    "Unripe colour": "Cor verde",
    "Default fruit density (%)": "Densidade de frutos padrão (%)",
    "Single": "Simples",
-   "Drupe": "Drupa"
+   "Drupe": "Drupa",
+   "Herringbone": "Espinha de peixe"
   },
   "zh-CN": {
    "Vegetation": "植被",
@@ -3749,7 +3793,8 @@
    "Unripe colour": "未熟色",
    "Default fruit density (%)": "默认果密度（%）",
    "Single": "单瓣",
-   "Drupe": "核果"
+   "Drupe": "核果",
+   "Herringbone": "人字形"
   },
   "zh-TW": {
    "Vegetation": "植被",
@@ -4003,7 +4048,8 @@
    "Unripe colour": "未熟色",
    "Default fruit density (%)": "預設果密度（%）",
    "Single": "單瓣",
-   "Drupe": "核果"
+   "Drupe": "核果",
+   "Herringbone": "人字形"
   },
   "ja": {
    "Vegetation": "植生",
@@ -4257,7 +4303,8 @@
    "Unripe colour": "未熟色",
    "Default fruit density (%)": "既定の果実の密度（%）",
    "Single": "一重",
-   "Drupe": "核果"
+   "Drupe": "核果",
+   "Herringbone": "ヘリンボーン"
   },
   "ko": {
    "Vegetation": "식생",
@@ -4511,7 +4558,8 @@
    "Unripe colour": "덜 익은 색",
    "Default fruit density (%)": "기본 열매 밀도(%)",
    "Single": "홑꽃",
-   "Drupe": "핵과"
+   "Drupe": "핵과",
+   "Herringbone": "헤링본"
   },
   "ru": {
    "Vegetation": "Растительность",
@@ -4765,7 +4813,8 @@
    "Unripe colour": "Цвет незрелых",
    "Default fruit density (%)": "Плотность плодов по умолчанию (%)",
    "Single": "Простой",
-   "Drupe": "Костянка"
+   "Drupe": "Костянка",
+   "Herringbone": "Ёлочкой"
   },
   "cs": {
    "Vegetation": "Vegetace",
@@ -5019,7 +5068,8 @@
    "Unripe colour": "Barva nezralých",
    "Default fruit density (%)": "Výchozí hustota plodů (%)",
    "Single": "Jednoduchý",
-   "Drupe": "Peckovice"
+   "Drupe": "Peckovice",
+   "Herringbone": "Rybí kost"
   }
  },
  "instance": {
@@ -5122,7 +5172,45 @@
    "worn": {
     "label": "Worn / dry patches",
     "group": "Instance",
-    "default": 0.0
+    "default_from": "worn"
+   },
+   "season_mode": {
+    "label": "Season mode",
+    "group": "Season",
+    "choices": [
+     [
+      "Auto from date",
+      "Auto from date"
+     ],
+     [
+      "Manual",
+      "Manual"
+     ]
+    ],
+    "default": "Auto from date"
+   },
+   "season": {
+    "label": "Season",
+    "group": "Season",
+    "choices": [
+     [
+      "Spring",
+      "Spring"
+     ],
+     [
+      "Summer",
+      "Summer"
+     ],
+     [
+      "Autumn",
+      "Autumn"
+     ],
+     [
+      "Winter",
+      "Winter"
+     ]
+    ],
+    "default": "Summer"
    }
   },
   "hedge": {
@@ -5167,6 +5255,44 @@
     "label": "Seed",
     "group": "Generation",
     "default": 11.0
+   },
+   "season_mode": {
+    "label": "Season mode",
+    "group": "Season",
+    "choices": [
+     [
+      "Auto from date",
+      "Auto from date"
+     ],
+     [
+      "Manual",
+      "Manual"
+     ]
+    ],
+    "default": "Auto from date"
+   },
+   "season": {
+    "label": "Season",
+    "group": "Season",
+    "choices": [
+     [
+      "Spring",
+      "Spring"
+     ],
+     [
+      "Summer",
+      "Summer"
+     ],
+     [
+      "Autumn",
+      "Autumn"
+     ],
+     [
+      "Winter",
+      "Winter"
+     ]
+    ],
+    "default": "Summer"
    }
   },
   "road": {
@@ -5310,5 +5436,394 @@
     "unit": "m"
    }
   }
+ },
+ "presets": {
+  "lawn": [
+   {
+    "name": "Fine ornamental lawn",
+    "mix": 0.1,
+    "blade_width": 1.0,
+    "blade_height": 0.06,
+    "density": 150.0,
+    "wildflowers": 0,
+    "clover": 0,
+    "tint": "#ffffff",
+    "dry_colour": "#8c8a5c",
+    "worn": 0
+   },
+   {
+    "name": "Sports turf",
+    "mix": 0.3,
+    "blade_width": 1.0,
+    "blade_height": 0.045,
+    "density": 150.0,
+    "wildflowers": 0,
+    "clover": 0,
+    "tint": "#f4fff0",
+    "dry_colour": "#8c8a5c",
+    "worn": 0.28
+   },
+   {
+    "name": "Meadow grass",
+    "mix": 0.35,
+    "blade_width": 1.0,
+    "blade_height": 0.16,
+    "density": 140.0,
+    "wildflowers": 0.4,
+    "clover": 4,
+    "tint": "#ffffff",
+    "dry_colour": "#8c8a5c",
+    "worn": 0.05
+   },
+   {
+    "name": "Meadow with wildflowers",
+    "mix": 0.45,
+    "blade_width": 1.0,
+    "blade_height": 0.34,
+    "density": 115.0,
+    "wildflowers": 3.5,
+    "clover": 5,
+    "tint": "#fffbe8",
+    "dry_colour": "#8c8a5c",
+    "worn": 0
+   },
+   {
+    "name": "Dry Mediterranean grass",
+    "mix": 0.3,
+    "blade_width": 1.0,
+    "blade_height": 0.28,
+    "density": 75.0,
+    "wildflowers": 0.4,
+    "clover": 0,
+    "tint": "#e8dcae",
+    "dry_colour": "#8c8a5c",
+    "worn": 0.38
+   },
+   {
+    "name": "Shade grass",
+    "mix": 0.55,
+    "blade_width": 1.0,
+    "blade_height": 0.1,
+    "density": 105.0,
+    "wildflowers": 0,
+    "clover": 3,
+    "tint": "#c8d8bc",
+    "dry_colour": "#8c8a5c",
+    "worn": 0.12
+   },
+   {
+    "name": "Clover mix",
+    "mix": 0.2,
+    "blade_width": 1.0,
+    "blade_height": 0.08,
+    "density": 140.0,
+    "wildflowers": 1.2,
+    "clover": 35,
+    "tint": "#f0ffe8",
+    "dry_colour": "#8c8a5c",
+    "worn": 0.05
+   },
+   {
+    "name": "Ornamental tall grasses",
+    "mix": 0.6,
+    "blade_width": 1.0,
+    "blade_height": 0.7,
+    "density": 80.0,
+    "wildflowers": 0,
+    "clover": 0,
+    "tint": "#f4f0d8",
+    "dry_colour": "#8c8a5c",
+    "worn": 0
+   }
+  ],
+  "path": [
+   {
+    "width": 1.2,
+    "verge": 0.0,
+    "kerb": 0.05,
+    "sidewalk": 0.0,
+    "light_spacing": 12.0,
+    "lamp_offset": 0.3,
+    "tree_offset": 1.0,
+    "lamp_arrangement": "Alternating",
+    "tree_arrangement": "Alternating",
+    "tree_pit": "Round",
+    "tree_pit_size": 1.0,
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "paving": "Gravel",
+    "kerb_type": "Edging",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "",
+    "tree_spacing": 0.0,
+    "parking_bay": 0.0,
+    "verge_material": "Grass",
+    "name": "Path — gravel",
+    "light_pole": "Garden bollard lamp 3.5 m"
+   },
+   {
+    "width": 1.5,
+    "verge": 0.0,
+    "kerb": 0.05,
+    "sidewalk": 0.0,
+    "light_spacing": 0.0,
+    "lamp_offset": 0.3,
+    "tree_offset": 1.0,
+    "lamp_arrangement": "Alternating",
+    "tree_arrangement": "Alternating",
+    "tree_pit": "Round",
+    "tree_pit_size": 1.0,
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "paving": "Porphyry setts",
+    "kerb_type": "Edging",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "",
+    "tree_spacing": 0.0,
+    "parking_bay": 0.0,
+    "verge_material": "Grass",
+    "name": "Path — porphyry setts",
+    "light_pole": ""
+   },
+   {
+    "width": 1.2,
+    "verge": 0.0,
+    "kerb": 0.0,
+    "sidewalk": 0.0,
+    "light_spacing": 0.0,
+    "lamp_offset": 0.3,
+    "tree_offset": 1.0,
+    "lamp_arrangement": "Alternating",
+    "tree_arrangement": "Alternating",
+    "tree_pit": "Round",
+    "tree_pit_size": 1.0,
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "paving": "Stone slabs",
+    "kerb_type": "None",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "",
+    "tree_spacing": 0.0,
+    "parking_bay": 0.0,
+    "verge_material": "Grass",
+    "name": "Path — stone slabs",
+    "light_pole": ""
+   },
+   {
+    "width": 1.5,
+    "verge": 0.0,
+    "kerb": 0.0,
+    "sidewalk": 0.0,
+    "light_spacing": 10.0,
+    "lamp_offset": 0.3,
+    "tree_offset": 1.0,
+    "lamp_arrangement": "Alternating",
+    "tree_arrangement": "Alternating",
+    "tree_pit": "Round",
+    "tree_pit_size": 1.0,
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "paving": "Decking",
+    "kerb_type": "None",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "",
+    "tree_spacing": 0.0,
+    "parking_bay": 0.0,
+    "verge_material": "Grass",
+    "name": "Path — decking",
+    "light_pole": "Garden bollard lamp 3.5 m"
+   },
+   {
+    "width": 3.0,
+    "verge": 0.0,
+    "kerb": 0.05,
+    "sidewalk": 0.0,
+    "light_spacing": 0.0,
+    "lamp_offset": 0.3,
+    "tree_offset": 1.0,
+    "lamp_arrangement": "Alternating",
+    "tree_arrangement": "Alternating",
+    "tree_pit": "Round",
+    "tree_pit_size": 1.0,
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "paving": "Grass pavers",
+    "kerb_type": "Edging",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "",
+    "tree_spacing": 0.0,
+    "parking_bay": 0.0,
+    "verge_material": "Grass",
+    "name": "Driveway — grass pavers",
+    "light_pole": ""
+   }
+  ],
+  "road": [
+   {
+    "width": 6.0,
+    "parking_bay": 0.0,
+    "verge": 1.0,
+    "kerb": 0.15,
+    "sidewalk": 1.5,
+    "light_spacing": 24.0,
+    "lamp_offset": 0.5,
+    "tree_offset": 1.2,
+    "tree_pit": "Square",
+    "tree_pit_size": 1.2,
+    "verge_material": "Grass",
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "lamp_arrangement": "Symmetric",
+    "tree_arrangement": "Symmetric",
+    "paving": "Asphalt",
+    "kerb_type": "Raised kerb 15 cm",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "Small-leaved lime",
+    "tree_spacing": 12.0,
+    "name": "Road — local 6 m",
+    "light_pole": "Road column 8 m"
+   },
+   {
+    "width": 7.0,
+    "parking_bay": 0.0,
+    "verge": 1.5,
+    "kerb": 0.15,
+    "sidewalk": 2.5,
+    "light_spacing": 20.0,
+    "lamp_offset": 0.5,
+    "tree_offset": 1.2,
+    "tree_pit": "Square",
+    "tree_pit_size": 1.2,
+    "verge_material": "Grass",
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "lamp_arrangement": "Symmetric",
+    "tree_arrangement": "Symmetric",
+    "paving": "Asphalt",
+    "kerb_type": "Raised kerb 15 cm",
+    "sidewalk_paving": "Porphyry setts",
+    "tree_species": "Small-leaved lime",
+    "tree_spacing": 10.0,
+    "name": "Road — tree-lined avenue",
+    "light_pole": "Road column 8 m"
+   },
+   {
+    "width": 5.0,
+    "parking_bay": 0.0,
+    "verge": 0.0,
+    "kerb": 0.15,
+    "sidewalk": 1.5,
+    "light_spacing": 10.0,
+    "lamp_offset": 0.5,
+    "tree_offset": 1.2,
+    "tree_pit": "Square",
+    "tree_pit_size": 1.2,
+    "verge_material": "Grass",
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "lamp_arrangement": "Symmetric",
+    "tree_arrangement": "Symmetric",
+    "paving": "Asphalt",
+    "kerb_type": "Raised kerb 15 cm",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "",
+    "tree_spacing": 0.0,
+    "name": "Road — access 5 m",
+    "light_pole": "Garden bollard lamp 3.5 m"
+   },
+   {
+    "width": 3.5,
+    "parking_bay": 0.0,
+    "verge": 1.0,
+    "kerb": 0.0,
+    "sidewalk": 0.0,
+    "light_spacing": 18.0,
+    "lamp_offset": 0.5,
+    "tree_offset": 1.2,
+    "tree_pit": "Square",
+    "tree_pit_size": 1.2,
+    "verge_material": "Grass",
+    "pit_recess": 0.05,
+    "pit_finish": "Mulch",
+    "lamp_arrangement": "Symmetric",
+    "tree_arrangement": "Symmetric",
+    "paving": "Asphalt",
+    "kerb_type": "None",
+    "sidewalk_paving": "Concrete",
+    "tree_species": "",
+    "tree_spacing": 0.0,
+    "name": "Road — country lane",
+    "light_pole": "Garden bollard lamp 3.5 m"
+   }
+  ],
+  "parking": [
+   {
+    "name": "Parking strip — parallel",
+    "depth": 2.5,
+    "stall": 5.5,
+    "angle": 0.0,
+    "paving": "Porphyry setts",
+    "marking": "#f2f2ea",
+    "herringbone": false
+   },
+   {
+    "name": "Parking strip — angled 30°",
+    "depth": 4.2,
+    "stall": 2.5,
+    "angle": 30.0,
+    "paving": "Asphalt",
+    "marking": "#f2f2ea",
+    "herringbone": false
+   },
+   {
+    "name": "Parking strip — angled 45°",
+    "depth": 4.8,
+    "stall": 2.5,
+    "angle": 45.0,
+    "paving": "Asphalt",
+    "marking": "#f2f2ea",
+    "herringbone": false
+   },
+   {
+    "name": "Parking strip — angled 60°",
+    "depth": 5.0,
+    "stall": 2.5,
+    "angle": 60.0,
+    "paving": "Asphalt",
+    "marking": "#f2f2ea",
+    "herringbone": false
+   },
+   {
+    "name": "Parking strip — herringbone",
+    "depth": 5.0,
+    "stall": 2.5,
+    "angle": 45.0,
+    "paving": "Porphyry setts",
+    "marking": "#f2f2ea",
+    "herringbone": true
+   }
+  ],
+  "parking-area": [
+   {
+    "name": "Parking — asphalt 90°",
+    "stall_width": 2.5,
+    "stall_length": 5.0,
+    "aisle": 6.0,
+    "paving": "Asphalt",
+    "elevation": 0.0,
+    "angle": 90.0,
+    "marking": "#f2f2ea"
+   },
+   {
+    "name": "Parking — grass pavers",
+    "stall_width": 2.5,
+    "stall_length": 5.0,
+    "aisle": 6.0,
+    "paving": "Grass pavers",
+    "elevation": 0.0,
+    "angle": 90.0,
+    "marking": "#e8e2c8"
+   }
+  ]
  }
 }

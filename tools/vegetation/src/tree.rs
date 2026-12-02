@@ -1159,7 +1159,11 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, [Mesh; 8]) {
 pub struct Parts { pub bark: Mesh, pub leaves: [Mesh; 8], pub flowers: [Mesh; 8], pub cups: Mesh, pub fruits: Mesh }
 
 fn preset(s: &Species) -> Sp {
-    sp_by_name(&s.name).unwrap_or_else(|| Sp { id: "", cat: "shrub", habit: "dome", h: s.height.unwrap_or(2.0), r: s.crown.unwrap_or(1.2) / 2.0, leaf: "oval", ls: 0.08, ls_def: 0.08, ls0: 0.2, fl: false, bark: "brown", fshape: "", fsize: 0.0 })
+    let base = sp_by_name(s.base.as_deref().unwrap_or(&s.name)).map(|mut sp| {
+        if s.base.is_some() { (sp.h, sp.r) = (s.height.unwrap_or(sp.h), s.crown.map_or(sp.r, |c| c / 2.0)); }
+        sp
+    });
+    base.unwrap_or_else(|| Sp { id: "", cat: "shrub", habit: "dome", h: s.height.unwrap_or(2.0), r: s.crown.unwrap_or(1.2) / 2.0, leaf: "oval", ls: 0.08, ls_def: 0.08, ls0: 0.2, fl: false, bark: "brown", fshape: "", fsize: 0.0 })
 }
 
 /// build_plant once per preset and seed.

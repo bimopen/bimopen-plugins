@@ -16,7 +16,7 @@ pub fn manifest() -> String {
 pub fn type_rows(p: &mut serde_json::Value) {
     use serde_json::json;
     let name = p["name"].as_str().unwrap_or("").to_owned();
-    let sp = crate::tree::sp_by_name(&name);
+    let sp = crate::tree::sp_by_name(p["base"].as_str().unwrap_or(&name));
     let id = sp.as_ref().map_or("", |s| s.id);
     let row = crate::tree::SEASON_ROWS.iter().find(|r| r.0 == id);
     let (g1, g2, a1, a2) = row.map_or(("#56653a", "#6b7546", "#8f7a3e", "#6e5530"), |r| (r.1, r.2, r.3, r.4));
@@ -39,7 +39,9 @@ pub fn type_rows(p: &mut serde_json::Value) {
         "fruit_set": fr.map_or(0, |r| r.3 as u64), "fruit_ripe": fr.map_or(0, |r| r.4 as u64), "fruit_drop": fr.map_or(0, |r| r.5 as u64),
         "flower_density": 100.0, "fruit_density": 100.0,
     });
+    // (A type's own colours stay.)
     for (k, v) in rows.as_object().into_iter().flatten() {
+        if p.get(k).is_some() { continue; }
         p[k.as_str()] = v.clone();
     }
 }

@@ -243,10 +243,13 @@ pub fn stall_lines(ty: &serde_json::Value, line: &[(f64, f64)]) -> Vec<Vec<(f64,
     let mut out = vec![];
     {
         let (w, d) = (ty["stall"].as_f64().unwrap_or(2.5), ty["depth"].as_f64().unwrap_or(5.0));
-        // «Angle»: 0 square to the road, else the stall lines lean by it, spaced w / sin.
+        // "Angle": 0 square to the road, else the stall lines lean by it, spaced w / sin.
         let a = ty["angle"].as_f64().unwrap_or(0.0).clamp(0.0, 89.0).to_radians();
         let (step, lean) = if a > 0.0 { (w / a.sin(), d / a.tan()) } else { (w, 0.0) };
-        for (p, n) in every(line, step) {
+        // "Herringbone": every other stall leans the other way.
+        let herring = ty["herringbone"].as_bool().unwrap_or(false);
+        for (k, (p, n)) in every(line, step).into_iter().enumerate() {
+            let lean = if herring && k % 2 == 1 { -lean } else { lean };
             let t = (n.1, -n.0);
             let (ox, oy) = (p.0 - n.1 * step / 2.0, p.1 + n.0 * step / 2.0);
             out.push(vec![(ox, oy), (ox + n.0 * d + t.0 * lean, oy + n.1 * d + t.1 * lean)]);
