@@ -1840,6 +1840,16 @@ mod port_metrics {
         let (cx, cy) = (ring.iter().map(|v| v[0] as f64).sum::<f64>() / n, ring.iter().map(|v| v[1] as f64).sum::<f64>() / n);
         (on, drawn, ring.iter().map(|v| (v[0] as f64 - cx).hypot(v[1] as f64 - cy)).sum::<f64>() / n)
     }
+    /// Every type's numbers at the reference shot (`cargo test dump_every_type -- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn dump_every_type() {
+        for s in crate::season::species() {
+            let (h, c) = (s.height.unwrap_or(1.0), s.crown.unwrap_or(1.0));
+            let (o, d, r) = shot_metrics(&s.name, h, c);
+            println!("METRIC\t{}\t{o}\t{d}\t{r:.5}", s.name);
+        }
+    }
     /// The reference's numbers for the same shot (plant at the origin, its cards ranked alike).
     #[test]
     fn cards_and_trunk_as_the_reference() {
