@@ -171,8 +171,8 @@ impl Guest for Site {
         let fars: Vec<Mesh> = parts
             .iter()
             .map(|m| match () {
-                _ if m.key.ends_with("/trunk") => far_of(m, &[m]),
-                _ if crown.first().is_some_and(|c| c.key == m.key) => far_of(m, &crown),
+                _ if m.key.ends_with("/trunk") => Mesh { key: format!("{}@far", m.key), ..(*m).clone() },
+                _ if crown.iter().any(|c| c.key == m.key) && m.instances.len() >= 15 => far_cards(m),
                 _ => far_of(m, &[]),
             })
             .collect();
@@ -803,6 +803,18 @@ fn mesh(key: String, m: crate::shape::Mesh, material: &str) -> Mesh {
 /// Mesh `m`'s stand-in far from the eye (key `<key>@far`): 20 triangles, a ten-sided double
 /// pyramid round `round` (all their instances), its normals outward, at `m`'s mean image
 /// coordinate and colour; with nothing round, none (nothing drawn far away).
+/// A crown part's stand-in far from the eye: its own cards in its own material (image, cut,
+/// relief alike), one in three kept, each 1.7 times as big about its origin.
+fn far_cards(m: &Mesh) -> Mesh {
+    let mut instances = Vec::new();
+    for (_, r) in m.instances.chunks_exact(15).enumerate().filter(|(i, _)| i % 3 == 0) {
+        let mut r = r.to_vec();
+        for row in 0..3 { for k in 0..3 { r[row * 4 + k] *= 1.7; } }
+        instances.extend(r);
+    }
+    Mesh { key: format!("{}@far", m.key), instances, ..m.clone() }
+}
+
 fn far_of(m: &Mesh, round: &[&Mesh]) -> Mesh {
     let key = format!("{}@far", m.key);
     let empty = Mesh { key: key.clone(), positions: vec![], normals: vec![], uvs: vec![], sway: vec![], colors: vec![], instances: vec![], indices: vec![], material: m.material.clone() };
