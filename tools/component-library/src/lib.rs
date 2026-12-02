@@ -32,7 +32,7 @@ mod plugin {
                 return Err(format!("unknown command {id}"));
             }
             let (src, entries) = catalog()?;
-            let (e, ty) = crate::chosen(entries, &args).ok_or("no component chosen")?;
+            let (e, ty) = crate::chosen(entries, &args, &document::kept_files()).ok_or("no component chosen")?;
             let bytes = document::fetch(&crate::join(src, &e.file))?;
             let path = document::keep_file(e.file.rsplit('/').next().unwrap_or(&e.file), &bytes)?;
             let mut a = serde_json::json!({ "file": path });
@@ -44,7 +44,7 @@ mod plugin {
         }
         fn preview(_id: String, args: String) -> String {
             match catalog() {
-                Ok((src, entries)) => crate::preview(src, entries, &args),
+                Ok((src, entries)) => crate::preview(src, entries, &args, &document::kept_files()),
                 Err(e) => e,
             }
         }
@@ -75,6 +75,8 @@ pub fn join(base: &str, rel: &str) -> String {
 pub struct TypeRow {
     pub name: String,
     pub size: [f64; 3],
+    /// The mesh's triangles (9 coordinates each, z up), for the plan symbol.
+    pub tris: Vec<Vec<f64>>,
 }
 
 /// A catalogue component.
@@ -108,7 +110,23 @@ pub fn parse_catalog(text: &str) -> Result<Vec<Entry>, String> {
             author: s(c, "manufacturer"),
             file: s(c, "file"),
             keywords: keywords(c),
-            types: c.get("types").and_then(Value::as_array).into_iter().flatten().map(|t| TypeRow { name: s(t, "name"), size: [f(t, "width"), f(t, "depth"), f(t, "height")] }).collect(),
+            types: c
+                .get("types")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|t| TypeRow {
+                    name: s(t, "name"),
+                    size: [f(t, "width"), f(t, "depth"), f(t, "height")],
+                    tris: t["parts"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|p| p["tris"].as_array().cloned().unwrap_or_default())
+                        .filter_map(|t| Some(t.as_array()?.iter().filter_map(Value::as_f64).collect::<Vec<f64>>()).filter(|v| v.len() == 9))
+                        .collect(),
+                })
+                .collect(),
         })
         .collect())
 }
@@ -129,54 +147,79 @@ fn keywords(c: &Value) -> Vec<String> {
     k
 }
 
-/// The components the search and the category leave.
-pub fn shown<'a>(entries: &'a [Entry], a: &Value) -> Vec<&'a Entry> {
+/// The downloaded copy of `e` among the kept files.
+pub fn kept_copy<'a>(e: &Entry, kept: &'a [String]) -> Option<&'a String> {
+    let name = e.file.rsplit('/').next().unwrap_or(&e.file);
+    kept.iter().find(|k| k.rsplit(['/', '\\']).next() == Some(name))
+}
+
+/// The components of the chosen source: the catalogue, or «My folders» (those downloaded).
+fn of_source<'a>(entries: &'a [Entry], a: &Value, kept: &[String]) -> Vec<&'a Entry> {
+    entries.iter().filter(|e| a["source"] != "mine" || kept_copy(e, kept).is_some()).collect()
+}
+
+/// The components the source, search, category and author leave.
+pub fn shown<'a>(entries: &'a [Entry], a: &Value, kept: &[String]) -> Vec<&'a Entry> {
     let q = a["search"].as_str().unwrap_or("").to_lowercase();
     let cat = a["category"].as_str().unwrap_or("");
-    entries
-        .iter()
+    let author = a["author"].as_str().unwrap_or("");
+    of_source(entries, a, kept)
+        .into_iter()
         .filter(|e| cat.is_empty() || e.category == cat)
+        .filter(|e| author.is_empty() || e.author == author)
         .filter(|e| q.is_empty() || [&e.name, &e.family, &e.category, &e.author].iter().any(|s| s.to_lowercase().contains(&q)) || e.keywords.iter().any(|k| k.contains(&q)))
         .collect()
 }
 
 /// The chosen component (the first shown when none) and its type.
-pub fn chosen<'a>(entries: &'a [Entry], args: &str) -> Option<(&'a Entry, Option<&'a TypeRow>)> {
+pub fn chosen<'a>(entries: &'a [Entry], args: &str, kept: &[String]) -> Option<(&'a Entry, Option<&'a TypeRow>)> {
     let a: Value = serde_json::from_str(args).unwrap_or(Value::Null);
-    let list = shown(entries, &a);
+    let list = shown(entries, &a, kept);
     let e = list.iter().find(|e| a["component"] == e.id.as_str()).or(list.first())?;
     let ty = e.types.iter().find(|t| a["type"] == t.name.as_str()).or(e.types.first());
     Some((e, ty))
 }
 
 /// The preview line, or the choices of a field when asked with `{"choices": key}`.
-pub fn preview(src: &str, entries: &[Entry], args: &str) -> String {
+pub fn preview(src: &str, entries: &[Entry], args: &str, kept: &[String]) -> String {
     let a: Value = serde_json::from_str(args).unwrap_or(Value::Null);
     let opt = |v: &str, l: &str| json!({ "value": v, "label": l });
     match a["choices"].as_str() {
-        Some("category") => {
-            let mut cats: Vec<&str> = entries.iter().map(|e| e.category.as_str()).collect();
-            cats.sort_unstable();
-            cats.dedup();
-            let list: Vec<Value> = std::iter::once(opt("", "All")).chain(cats.into_iter().map(|c| opt(c, c))).collect();
-            Value::Array(list).to_string()
+        // Categories and authors of the source, with how many components each has.
+        Some(k @ ("category" | "author")) => {
+            let list = of_source(entries, &a, kept);
+            let key = |e: &Entry| if k == "category" { e.category.clone() } else { e.author.clone() };
+            let mut names: Vec<String> = list.iter().map(|e| key(e)).collect();
+            names.sort_unstable();
+            names.dedup();
+            let all = json!({ "value": "", "label": "All", "count": list.len() });
+            let rows = names.into_iter().map(|n| json!({ "value": n, "label": format!("{n}  ({})", list.iter().filter(|e| key(e) == n).count()) }));
+            Value::Array(std::iter::once(all).chain(rows).collect()).to_string()
         }
-        Some("component") => Value::Array(shown(entries, &a).into_iter().map(|e| opt(&e.id, &format!("{} ({})", e.name, e.family))).collect()).to_string(),
-        Some("type") => match chosen(entries, args) {
+        Some("component") => Value::Array(shown(entries, &a, kept).into_iter().map(|e| opt(&e.id, &format!("{} ({})", e.name, e.family))).collect()).to_string(),
+        Some("plan") => match chosen(entries, args, kept) {
+            Some((_, Some(t))) => json!({ "tris": t.tris }).to_string(),
+            _ => "null".into(),
+        },
+        Some("type") => match chosen(entries, args, kept) {
             Some((e, _)) => Value::Array(e.types.iter().map(|t| opt(&t.name, &t.name)).collect()).to_string(),
             None => "[]".into(),
         },
         // The 3D preview: the file where it is already on this computer (a catalogue folder).
-        Some("preview") => match chosen(entries, args) {
+        Some("preview") => match chosen(entries, args, kept) {
             Some((e, t)) => {
                 let local = !src.starts_with("http://") && !src.starts_with("https://");
-                let file = if local { join(src, &e.file) } else { String::new() };
+                let file = match kept_copy(e, kept) {
+                    Some(k) => k.clone(),
+                    None if local => join(src, &e.file),
+                    None => String::new(),
+                };
                 json!({ "file": file, "type": t.map(|t| t.name.as_str()).unwrap_or(""), "style": a["style"].as_str().unwrap_or("solid") }).to_string()
             }
             None => "null".into(),
         },
         Some(_) => "[]".into(),
-        None => match chosen(entries, args) {
+        None => match chosen(entries, args, kept) {
             Some((e, t)) => {
                 let size = t.map(|t| format!(" · {:.2} × {:.2} × {:.2} m", t.size[0], t.size[1], t.size[2])).unwrap_or_default();
                 format!("{} · {} · {}{size}", e.name, e.category, e.author)
@@ -197,13 +240,17 @@ pub fn manifest() -> String {
             "place": "ribbon:Collega e importa",
             "ok": "Load into project",
             "dialog": [
+                { "key": "source", "label": "Source", "kind": "choice", "default": "catalogue",
+                  "choices": [{ "value": "catalogue", "label": "BIMopen catalogue" }, { "value": "mine", "label": "My folders" }] },
                 { "key": "search", "label": "Search", "kind": "text", "default": "" },
                 { "key": "category", "label": "Category", "kind": "choice", "choices_from": true, "default": "" },
+                { "key": "author", "label": "Author", "kind": "choice", "choices_from": true, "default": "" },
                 { "key": "component", "label": "Component", "kind": "choice", "choices_from": true, "default": "" },
                 { "key": "type", "label": "Type", "kind": "choice", "choices_from": true, "default": "" },
                 { "key": "style", "label": "Graphic Style", "kind": "choice", "default": "solid",
                   "choices": [{ "value": "solid", "label": "Solid" }, { "value": "realistic", "label": "Realistic" }] },
-                { "key": "preview", "label": "Preview", "kind": "model-preview", "choices_from": true }
+                { "key": "preview", "label": "Preview", "kind": "model-preview", "choices_from": true },
+                { "key": "plan", "label": "Plan symbol", "kind": "plan-symbol", "choices_from": true }
             ]
         }],
         "translations": include_str!("translations.json").parse::<Value>().unwrap_or(Value::Null)
@@ -213,7 +260,7 @@ pub fn manifest() -> String {
 
 #[cfg(test)]
 mod tests {
-    const CAT: &str = r#"{"components":[{"id":"basket-1","name":"Woven","categoryName":"Baskets","file":"b.bco","types":[{"name":"A","width":1}]},{"id":"d","name":"Door","categoryName":"Doors","file":"d.bco","types":[{"name":"90"},{"name":"80"}]}]}"#;
+    const CAT: &str = r#"{"components":[{"id":"basket-1","name":"Woven","categoryName":"Baskets","file":"b.bco","types":[{"name":"A","width":1,"parts":[{"tris":[[0,0,0,1,0,0,1,1,0]]}]}]},{"id":"d","name":"Door","categoryName":"Doors","file":"d.bco","types":[{"name":"90"},{"name":"80"}]}]}"#;
 
     #[test]
     fn a_catalogue_item_is_found_by_its_name_in_any_language() {
@@ -226,11 +273,17 @@ mod tests {
     #[test]
     fn choices_follow_the_search_and_the_component() {
         let c = super::parse_catalog(CAT).unwrap();
-        assert!(super::preview("/cat", &c, r#"{"choices":"category"}"#).contains("Doors"));
-        assert_eq!(super::preview("/cat", &c, r#"{"choices":"component","search":"door"}"#).matches("value").count(), 1);
-        assert_eq!(super::preview("/cat", &c, r#"{"choices":"type","component":"d"}"#).matches("value").count(), 2);
-        assert!(super::preview("/cat", &c, r#"{"component":"d","type":"80"}"#).starts_with("Door · Doors"));
-        assert!(super::preview("/cat", &c, r#"{"choices":"preview","component":"d","type":"80"}"#).contains(r#""file":"/cat/d.bco""#));
-        assert!(super::preview("https://x/", &c, r#"{"choices":"preview","component":"d"}"#).contains(r#""file":"""#));
+        assert!(super::preview("/cat", &c, r#"{"choices":"category"}"#, &[]).contains("Doors"));
+        assert_eq!(super::preview("/cat", &c, r#"{"choices":"component","search":"door"}"#, &[]).matches("value").count(), 1);
+        assert_eq!(super::preview("/cat", &c, r#"{"choices":"type","component":"d"}"#, &[]).matches("value").count(), 2);
+        assert!(super::preview("/cat", &c, r#"{"component":"d","type":"80"}"#, &[]).starts_with("Door · Doors"));
+        assert!(super::preview("/cat", &c, r#"{"choices":"preview","component":"d","type":"80"}"#, &[]).contains(r#""file":"/cat/d.bco""#));
+        assert!(super::preview("https://x/", &c, r#"{"choices":"preview","component":"d"}"#, &[]).contains(r#""file":"""#));
+        // Counts, «My folders» and the downloaded copy.
+        assert!(super::preview("/cat", &c, r#"{"choices":"category"}"#, &[]).contains("Doors  (1)"));
+        let kept = ["/home/u/.cache/bimopen/components/d.bco".to_owned()];
+        assert_eq!(super::preview("/cat", &c, r#"{"choices":"component","source":"mine"}"#, &kept).matches("value").count(), 1);
+        assert!(super::preview("https://x/", &c, r#"{"choices":"preview","component":"d"}"#, &kept).contains("/home/u/.cache"));
+        assert!(super::preview("/cat", &c, r#"{"choices":"plan","component":"basket-1"}"#, &[]).contains("tris"));
     }
 }

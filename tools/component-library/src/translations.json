@@ -11,7 +11,11 @@
   "Solid": "مصمت",
   "Realistic": "واقعي",
   "Graphic Style": "النمط الرسومي",
-  "Preview": "معاينة"
+  "Preview": "معاينة",
+  "Source": "المصدر",
+  "BIMopen catalogue": "كتالوج BIMopen",
+  "My folders": "مجلداتي",
+  "Plan symbol": "رمز في المسقط"
  },
  "cs": {
   "Component library": "Knihovna komponent",
@@ -25,7 +29,11 @@
   "Solid": "Plná",
   "Realistic": "Realistický",
   "Graphic Style": "Grafický styl",
-  "Preview": "Náhled"
+  "Preview": "Náhled",
+  "Source": "Zdroj",
+  "BIMopen catalogue": "Katalog BIMopen",
+  "My folders": "Moje složky",
+  "Plan symbol": "Symbol v půdorysu"
  },
  "de": {
   "Component library": "Komponentenbibliothek",
@@ -39,7 +47,11 @@
   "Solid": "Massiv",
   "Realistic": "Realistisch",
   "Graphic Style": "Grafikstil",
-  "Preview": "Vorschau"
+  "Preview": "Vorschau",
+  "Source": "Herkunft",
+  "BIMopen catalogue": "BIMopen-Katalog",
+  "My folders": "Meine Ordner",
+  "Plan symbol": "Grundrisssymbol"
  },
  "en-GB": {
   "Component library": "Component library",
@@ -53,7 +65,11 @@
   "Solid": "Solid",
   "Realistic": "Realistic",
   "Graphic Style": "Graphic Style",
-  "Preview": "Preview"
+  "Preview": "Preview",
+  "Source": "Source",
+  "BIMopen catalogue": "BIMopen catalogue",
+  "My folders": "My folders",
+  "Plan symbol": "Plan symbol"
  },
  "es": {
   "Component library": "Biblioteca de componentes",
@@ -67,7 +83,11 @@
   "Solid": "Sólido",
   "Realistic": "Realista",
   "Graphic Style": "Estilo gráfico",
-  "Preview": "Vista preliminar"
+  "Preview": "Vista preliminar",
+  "Source": "Origen",
+  "BIMopen catalogue": "Catálogo BIMopen",
+  "My folders": "Mis carpetas",
+  "Plan symbol": "Símbolo en planta"
  },
  "fr": {
   "Component library": "Bibliothèque de composants",
@@ -81,7 +101,11 @@
   "Solid": "Plein",
   "Realistic": "Réaliste",
   "Graphic Style": "Style graphique",
-  "Preview": "Aperçu"
+  "Preview": "Aperçu",
+  "Source": "Origine",
+  "BIMopen catalogue": "Catalogue BIMopen",
+  "My folders": "Mes dossiers",
+  "Plan symbol": "Symbole en plan"
  },
  "it": {
   "Component library": "Libreria componenti",
@@ -95,7 +119,11 @@
   "Solid": "Solido",
   "Realistic": "Realistico",
   "Graphic Style": "Stile di visualizzazione",
-  "Preview": "Anteprima"
+  "Preview": "Anteprima",
+  "Source": "Origine",
+  "BIMopen catalogue": "Catalogo BIMopen",
+  "My folders": "Le mie cartelle",
+  "Plan symbol": "Simbolo in pianta"
  },
  "ja": {
   "Component library": "コンポーネント ライブラリ",
@@ -109,7 +137,11 @@
   "Solid": "ソリッド",
   "Realistic": "リアル",
   "Graphic Style": "グラフィックスタイル",
-  "Preview": "プレビュー"
+  "Preview": "プレビュー",
+  "Source": "ソース",
+  "BIMopen catalogue": "BIMopen カタログ",
+  "My folders": "マイ フォルダ",
+  "Plan symbol": "平面図シンボル"
  },
  "ko": {
   "Component library": "구성 요소 라이브러리",
@@ -123,7 +155,11 @@
   "Solid": "솔리드",
   "Realistic": "사실적",
   "Graphic Style": "그래픽 스타일",
-  "Preview": "미리보기"
+  "Preview": "미리보기",
+  "Source": "원본",
+  "BIMopen catalogue": "BIMopen 카탈로그",
+  "My folders": "내 폴더",
+  "Plan symbol": "평면 기호"
  },
  "pl": {
   "Component library": "Biblioteka komponentów",
@@ -137,7 +173,11 @@
   "Solid": "Pełna",
   "Realistic": "Realistyczny",
   "Graphic Style": "Styl graficzny",
-  "Preview": "Podgląd"
+  "Preview": "Podgląd",
+  "Source": "Źródło",
+  "BIMopen catalogue": "Katalog BIMopen",
+  "My folders": "Moje foldery",
+  "Plan symbol": "Symbol w rzucie"
  },
  "pt-BR": {
   "Component library": "Biblioteca de componentes",
@@ -151,7 +191,11 @@
   "Solid": "Sólida",
   "Realistic": "Realista",
   "Graphic Style": "Estilo gráfico",
-  "Preview": "Visualização"
+  "Preview": "Visualização",
+  "Source": "Origem",
+  "BIMopen catalogue": "Catálogo BIMopen",
+  "My folders": "Minhas pastas",
+  "Plan symbol": "Símbolo em planta"
  },
  "ru": {
   "Component library": "Библиотека компонентов",
@@ -165,7 +209,11 @@
   "Solid": "Сплошной",
   "Realistic": "Реалистичный",
   "Graphic Style": "Графический стиль",
-  "Preview": "Предварительный просмотр"
+  "Preview": "Предварительный просмотр",
+  "Source": "Источник",
+  "BIMopen catalogue": "Каталог BIMopen",
+  "My folders": "Мои папки",
+  "Plan symbol": "Условное обозначение на плане"
  },
  "zh-CN": {
   "Component library": "构件库",
@@ -179,7 +227,11 @@
   "Solid": "实体",
   "Realistic": "真实",
   "Graphic Style": "图形样式",
-  "Preview": "预览"
+  "Preview": "预览",
+  "Source": "来源",
+  "BIMopen catalogue": "BIMopen 目录",
+  "My folders": "我的文件夹",
+  "Plan symbol": "平面符号"
  },
  "zh-TW": {
   "Component library": "元件庫",
@@ -193,6 +245,10 @@
   "Solid": "實心",
   "Realistic": "寫實",
   "Graphic Style": "圖形樣式",
-  "Preview": "預覽"
+  "Preview": "預覽",
+  "Source": "來源",
+  "BIMopen catalogue": "BIMopen 目錄",
+  "My folders": "我的資料夾",
+  "Plan symbol": "平面符號"
  }
 }
