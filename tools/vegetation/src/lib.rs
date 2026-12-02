@@ -63,7 +63,11 @@ impl Guest for Site {
             // The lawn's ground 15 mm over the terrain, as the mockup lifts it.
             let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z + 0.015];
             out.instances.push(Instance { mesh: format!("lawn#{}/{}/{:x}", data.len(), month, fnv(ty.as_bytes())), transform: id.to_vec(), tint: (1.0, 1.0, 1.0) });
-            let all = crate::lawn::tufts(&poly, lod);
+            // (As the reference's `hardD(p) > 0.02` and `paved(p)`: no grass on what covers the ground.)
+            let (lo, hi) = poly.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(a, b), p| ((a.0.min(p.0), a.1.min(p.1)), (b.0.max(p.0), b.1.max(p.1))));
+            let covers: Vec<Vec<(f64, f64)>> = bimopen::plugin::ground::covering_footprints(Point2 { x: lo.0, y: lo.1 }, Point2 { x: hi.0, y: hi.1 })
+                .into_iter().map(|c| c.iter().map(|p| (p.x, p.y)).collect()).collect();
+            let all: Vec<(f64, f64)> = crate::lawn::tufts(&poly, lod).into_iter().filter(|&p| !crate::lawn::covered(p, &covers, 0.02)).collect();
             let n = ((all.len() as f64) * keep.min(1.0)).round() as usize;
             let tp: Vec<Point2> = all.iter().enumerate().filter(|(i, _)| n > 0 && i * n / all.len().max(1) != (i + 1) * n / all.len().max(1)).map(|(_, &(x, y))| Point2 { x, y }).collect();
             let tz = bimopen::plugin::host::terrain_heights(&tp);
@@ -327,6 +331,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
     let start_on = line.first().is_some_and(|&p| on_other(p));
     let end_on = line.last().is_some_and(|&p| on_other(p));
     let trim = half + rr;
+    // What it covers of the ground (its paved width, the verge left out): its outline.
+    out.outline = crate::linear::band_outline(&line, half + f("parking_bay", 0.0) + f("kerb", 0.15) + f("sidewalk", 1.5)).into_iter().map(|(x, y)| Point2 { x, y }).collect();
     for (i, b) in bands.drain(..).enumerate() {
         // The verge material: Grass, Gravel or Paving.
         let vm = tyv["verge_material"].as_str().unwrap_or("Grass");

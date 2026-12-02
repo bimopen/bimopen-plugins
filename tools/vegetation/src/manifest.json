@@ -20,10 +20,12 @@
   },
   {
    "id": "road",
+   "covers_ground": true,
    "placement": "path"
   },
   {
    "id": "path",
+   "covers_ground": true,
    "placement": "path"
   },
   {
@@ -32,10 +34,12 @@
   },
   {
    "id": "parking-area",
+   "covers_ground": true,
    "placement": "sketch-region"
   },
   {
    "id": "grading",
+   "covers_ground": true,
    "placement": "sketch-region"
   },
   {

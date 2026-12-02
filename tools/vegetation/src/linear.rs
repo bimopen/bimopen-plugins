@@ -374,3 +374,22 @@ pub fn minus(intervals: Vec<(f64, f64)>, gaps: &[(f64, f64)]) -> Vec<(f64, f64)>
     }
     out
 }
+
+/// The outline of the band `w` either side of `line`: its left side, then its right side back.
+pub fn band_outline(line: &[(f64, f64)], w: f64) -> Vec<(f64, f64)> {
+    if line.len() < 2 {
+        return vec![];
+    }
+    let n = line.len();
+    let side: Vec<(f64, f64)> = (0..n)
+        .map(|i| {
+            let (a, b) = (line[i.saturating_sub(1)], line[(i + 1).min(n - 1)]);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let l = dx.hypot(dy).max(1e-9);
+            (-dy / l, dx / l)
+        })
+        .collect();
+    let mut out: Vec<(f64, f64)> = (0..n).map(|i| (line[i].0 + side[i].0 * w, line[i].1 + side[i].1 * w)).collect();
+    out.extend((0..n).rev().map(|i| (line[i].0 - side[i].0 * w, line[i].1 - side[i].1 * w)));
+    out
+}

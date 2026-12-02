@@ -137,6 +137,19 @@ pub fn inside(p: (f64, f64), poly: &[(f64, f64)]) -> bool {
 }
 
 /// Tuft positions on a jittered grid (deterministic).
+/// Whether `p` is on one of `covers` or within `margin` of its edge.
+pub fn covered(p: (f64, f64), covers: &[Vec<(f64, f64)>], margin: f64) -> bool {
+    covers.iter().any(|c| {
+        inside(p, c)
+            || (0..c.len()).any(|i| {
+                let (a, b) = (c[i], c[(i + 1) % c.len()]);
+                let d = (b.0 - a.0, b.1 - a.1);
+                let t = (((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / (d.0 * d.0 + d.1 * d.1).max(1e-12)).clamp(0.0, 1.0);
+                (p.0 - a.0 - d.0 * t).hypot(p.1 - a.1 - d.1 * t) < margin
+            })
+    })
+}
+
 pub fn tufts(poly: &[(f64, f64)], lod: u8) -> Vec<(f64, f64)> {
     let d = density(lod);
     if d == 0.0 || poly.len() < 3 { return vec![]; }
