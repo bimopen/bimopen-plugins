@@ -92,6 +92,8 @@ pub fn manifest() -> String {
         "modes": [{ "id": "cad", "title": "Edit CAD", "label": "Edit CAD — L PL A C T H · M CO RO MI SC TR EX O BR E · RU UL X DD Z0 J AL TS · LA",
             "sync": { "command": "cadedit", "args": { "action": "sync" } },
             "aliases": aliases,
+            "keys": { "F3": "snaps", "F8": "ortho" },
+            "tint": { "keep_style_prefix": "CAD: ", "rest": [175, 175, 175] },
             "palette": { "title": "Layer", "command": "cad-la", "key": "layer", "toggle": "visible" },
             "panels": [
             { "label": "Edit CAD", "commands": ids(&["cad-finish", "cad-cancel"]) },
