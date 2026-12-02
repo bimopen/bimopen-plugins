@@ -1583,7 +1583,7 @@ pub const AUTUMN_ROWS: &[(&str, [&str; 4])] = &[
 
 /// Per-species metrics in reference coordinates (Y up), for the comparison log.
 pub fn metrics(name: &str, seed: u32) -> String {
-    let sp = sp_by_name(name).expect(name);
+    let sp = crate::season::species().into_iter().find(|s| s.name == name).map(|s| preset(&s)).filter(|s| !s.id.is_empty()).expect(name);
     let g = generate_plant(&sp, &Plant { height: sp.h, radius: sp.r, variation: 0.25, seed });
     let segs = g.idx.len() / 6;
     let mut blen = 0.0;
@@ -1676,7 +1676,7 @@ mod tests {
             assert_eq!(&f[2..], &ours[..], "seed {}", f[1]);
             n += 1;
         }
-        assert_eq!(n, 160);
+        assert_eq!(n, 166);
     }
 
     #[test]
