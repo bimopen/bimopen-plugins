@@ -511,7 +511,15 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                     let kk = format!("tree-pit/kerb/{shape_key}");
                     if !out.meshes.iter().any(|m| m.key == pk) {
                         out.materials.push(Material { id: pk.clone(), base_color: color(&format!("pit-{fin}")), texture: None, image: None, roughness: if fin == "Grate" { 0.5 } else { 1.0 }, sways: false, casts_shadow: true });
-                        out.meshes.push(mesh(pk.clone(), crate::lawn::surface(&pit), &pk));
+                        // Soil, mulch and grass with the reference's relief: its texture as a
+                        // height map (scale 0.04), one tile per its paving scale.
+                        let mut sm = crate::lawn::surface(&pit);
+                        if fin != "Grate" {
+                            let (k, tile) = match fin { "Grass" => ("pitgrass", 1.0), "Soil" => ("soil", 2.0), _ => ("mulch", 0.6) };
+                            sm.uv.iter_mut().for_each(|u| *u /= tile);
+                            out.materials.push(Material { id: format!("{pk}@bump"), base_color: (0.04, 0.0, 0.0, 1.0), texture: None, image: Some(Image { width: 256, height: 256, rgba: crate::leaftex::pave_height(k), alpha_cutoff: 0.0 }), roughness: 1.0, sways: false, casts_shadow: false });
+                        }
+                        out.meshes.push(mesh(pk.clone(), sm, &pk));
                         // The 9 cm bevelled concrete kerb round the pit, its top flush with the paving.
                         let rec = f("pit_recess", 0.05);
                         let prof = crate::shape::kerb_profile(rec + 0.013);

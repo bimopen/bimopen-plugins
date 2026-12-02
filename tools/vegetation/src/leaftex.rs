@@ -706,9 +706,70 @@ pub fn lawn_texture(tint: [f32; 3]) -> Vec<u8> {
     cv.px.iter().flat_map(|p| [enc(p[0] * tint[0]), enc(p[1] * tint[1]), enc(p[2] * tint[2]), 255]).collect()
 }
 
+/// A paving finish's height map (256 texels; red = height): the reference's own texture
+/// for `soil`, `mulch` and `pitgrass`, read as its bump map.
+pub fn pave_height(kind: &str) -> Vec<u8> {
+    const S: usize = 256;
+    let hex = |c: u32| [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+    let mut px = vec![[0u8; 3]; S * S];
+    let mut r = Rng((kind.len() * 31 + 5) as u32);
+    let rect = |px: &mut Vec<[u8; 3]>, x: f32, y: f32, w: f32, h: f32, c: [u8; 3]| {
+        for yy in y.floor() as isize..(y + h).ceil() as isize {
+            for xx in x.floor() as isize..(x + w).ceil() as isize {
+                if xx >= 0 && yy >= 0 && (xx as usize) < S && (yy as usize) < S { px[yy as usize * S + xx as usize] = c; }
+            }
+        }
+    };
+    let (base, cols, n, sz): (u32, &[u32], usize, f32) = match kind {
+        "mulch" => (0x3e2c1e, &[], 0, 0.0),
+        "pitgrass" => (0x3e5228, &[0x4a6230, 0x33461f, 0x56703a, 0x2e3f1c], 6000, 1.8),
+        _ => (0x6a5440, &[0x5a4634, 0x7a624a, 0x4e3c2c, 0x866c52], 6000, 2.0),
+    };
+    px.fill(hex(base));
+    if kind == "mulch" {
+        // Chips: rotated 5-10 x 1.5-3 px bars.
+        for _ in 0..1400 {
+            let v = 0.45 + r.f() * 0.55;
+            let (cx, cy, a) = (r.f() * S as f32, r.f() * S as f32, r.f() * 3.14);
+            let (w, h) = (5.0 + r.f() * 5.0, 1.5 + r.f() * 1.5);
+            let c = [(96.0 * v) as u8, (66.0 * v) as u8, (42.0 * v) as u8];
+            let (ca, sa) = (a.cos(), a.sin());
+            let rad = (w + 3.0).max(h) as isize + 1;
+            for dy in -rad..=rad {
+                for dx in -rad..=rad {
+                    let (fx, fy) = (dx as f32 + 0.5, dy as f32 + 0.5);
+                    let (u, t) = (fx * ca + fy * sa, -fx * sa + fy * ca);
+                    if u >= -3.0 && u < w - 3.0 && t >= -1.0 && t < h - 1.0 {
+                        let (xx, yy) = ((cx as isize + dx).rem_euclid(S as isize) as usize, (cy as isize + dy).rem_euclid(S as isize) as usize);
+                        px[yy * S + xx] = c;
+                    }
+                }
+            }
+        }
+    } else {
+        for _ in 0..n {
+            let c = hex(cols[(r.f() * cols.len() as f32) as usize % cols.len()]);
+            let (x, y) = (r.f() * S as f32, r.f() * S as f32);
+            let (w, h) = (sz * (0.5 + r.f()), sz * (0.5 + r.f()));
+            rect(&mut px, x, y, w, h, c);
+        }
+    }
+    px.iter().flat_map(|c| [c[0], c[0], c[0], 255]).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pave_heights_have_relief() {
+        for k in ["soil", "mulch", "pitgrass"] {
+            let t = pave_height(k);
+            assert_eq!(t.len(), 256 * 256 * 4);
+            let (lo, hi) = t.chunks(4).fold((255, 0), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+            assert!(hi - lo > 10, "{k}");
+        }
+    }
 
     #[test]
     fn every_shape_has_leaves_and_gaps() {
