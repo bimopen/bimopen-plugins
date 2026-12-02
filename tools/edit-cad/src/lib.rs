@@ -47,7 +47,7 @@ pub fn manifest() -> String {
     json!({
         "panel": { "label": "Edit CAD" },
         "commands": commands,
-        "modes": [{ "id": "cad", "label": "Edit CAD — RU, UL, DD, Z0, J, AL, TS, LA", "panels": [
+        "modes": [{ "id": "cad", "title": "Edit CAD", "label": "Edit CAD — RU, UL, DD, Z0, J, AL, TS, LA", "panels": [
             { "label": "Edit CAD", "commands": ["cad-finish", "cad-cancel"] },
             { "label": "Clean", "commands": CLEAN.iter().map(|c| c.0).collect::<Vec<_>>() },
             { "label": "Position", "commands": ["cad-al"] },
