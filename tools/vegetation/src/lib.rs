@@ -113,7 +113,7 @@ impl Guest for Site {
         let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
         let leaf_tex = plant_rows(&mut parts, &tyv, &inst, &sp.name, &ss);
         let key = format!("{}#{}#{}#{}#{}#{:x}", sp.name, lod, seed, ss.d as i32, (ss.amp * 100.0) as i32, fnv(format!("{ty}{inst}").as_bytes()));
-        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: Some("assets/bark_brown_02_albedo.webp".into()), image: None, roughness: 0.9, sways: false, casts_shadow: true });
+        bark_material(&mut out, crate::tree::bark_kind(&sp));
         match leaf_tex { Some((shape, serrated)) => leaf_materials_cut(&mut out, shape, serrated), None => leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf)) }
         out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image("leaflet")), roughness: 0.7, sways: false, casts_shadow: false });
         out.meshes.push(mesh(format!("{key}/trunk"), parts.bark, "bark"));
@@ -495,7 +495,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                     let st = format!("street-tree@{}", ss.d as i32);
                     if !out.meshes.iter().any(|m| m.key == format!("{st}/trunk")) {
                         leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf));
-                        out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
+                        bark_material(&mut out, crate::tree::bark_kind(&sp));
                         out.meshes.push(mesh(format!("{st}/trunk"), trunk, "bark"));
                         leaf_meshes(&mut out, &format!("{st}/crown"), crown);
                     }
@@ -714,11 +714,29 @@ fn leaf_materials_cut(out: &mut Output, shape: &str, serrated: bool) {
             if edge && (x + y) % 12 < 6 { full[(y * 512 + x) * 4 + 3] = 0; }
         } }
     }
+    let nrm = crate::leaftex::leaf_normal(shape, 512, serrated.then_some(&full[..]));
     for q in 0..4usize {
-        let (ox, oy) = ((q % 2) * 256, (q / 2) * 256);
-        let rgba: Vec<u8> = (0..256).flat_map(|y| full[((oy + y) * 512 + ox) * 4..((oy + y) * 512 + ox + 256) * 4].to_vec()).collect();
+        let rgba = quadrant(&full, q);
         out.materials.push(Material { id: format!("leaf{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 }), roughness: 0.7, sways: true, casts_shadow: true });
+        normal_material(out, &format!("leaf{q}"), quadrant(&nrm, q), 256, 256, 0.8);
     }
+}
+
+/// Quadrant `q` (256 texels) of a 512-texel card texture.
+fn quadrant(full: &[u8], q: usize) -> Vec<u8> {
+    let (ox, oy) = ((q % 2) * 256, (q / 2) * 256);
+    (0..256).flat_map(|y| full[((oy + y) * 512 + ox) * 4..((oy + y) * 512 + ox + 256) * 4].to_vec()).collect()
+}
+
+/// Material `<id>@normal`: material `id`'s normal map, of strength `strength`.
+fn normal_material(out: &mut Output, id: &str, rgba: Vec<u8>, width: u32, height: u32, strength: f32) {
+    out.materials.push(Material { id: format!("{id}@normal"), base_color: (strength, 0.0, 0.0, 1.0), texture: None, image: Some(Image { width, height, rgba, alpha_cutoff: 0.0 }), roughness: 1.0, sways: false, casts_shadow: false });
+}
+
+/// The bark material of a bark `kind`, with the mockup's procedural relief (strength 1.2).
+fn bark_material(out: &mut Output, kind: &str) {
+    out.materials.push(Material { id: "bark".into(), base_color: (0.35, 0.27, 0.2, 1.0), texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
+    normal_material(out, "bark", crate::leaftex::bark_normal(kind), 128, 256, 1.2);
 }
 
 /// Stall lines painted 12 cm wide, 5 mm over `z`, in the type's "Marking colour".
@@ -834,21 +852,22 @@ fn leaf_image(shape: &str) -> Image {
 /// The four petal card variants: materials `petal0`..`petal3`, each a quadrant.
 fn petal_materials(out: &mut Output) {
     let full = crate::leaftex::leaf_texture("petal", 512);
+    let nrm = crate::leaftex::leaf_normal("petal", 512, None);
     for q in 0..4usize {
-        let (ox, oy) = ((q % 2) * 256, (q / 2) * 256);
-        let rgba: Vec<u8> = (0..256).flat_map(|y| full[((oy + y) * 512 + ox) * 4..((oy + y) * 512 + ox + 256) * 4].to_vec()).collect();
+        let rgba = quadrant(&full, q);
         out.materials.push(Material { id: format!("petal{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 }), roughness: 0.7, sways: true, casts_shadow: true });
+        normal_material(out, &format!("petal{q}"), quadrant(&nrm, q), 256, 256, 0.8);
     }
 }
 
 /// The four card variants of a leaf shape: materials `leaf0`..`leaf3`, each a quadrant.
 fn leaf_materials(out: &mut Output, shape: &str) {
     let full = crate::leaftex::leaf_texture(shape, 512);
+    let nrm = crate::leaftex::leaf_normal(shape, 512, None);
     for q in 0..4usize {
-        let (ox, oy) = ((q % 2) * 256, (q / 2) * 256);
-        let rgba: Vec<u8> = (0..256).flat_map(|y| full[((oy + y) * 512 + ox) * 4..((oy + y) * 512 + ox + 256) * 4].to_vec()).collect();
-        let image = Some(Image { width: 256, height: 256, rgba, alpha_cutoff: 0.5 });
+        let image = Some(Image { width: 256, height: 256, rgba: quadrant(&full, q), alpha_cutoff: 0.5 });
         out.materials.push(Material { id: format!("leaf{q}"), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image, roughness: 0.7, sways: true, casts_shadow: true });
+        normal_material(out, &format!("leaf{q}"), quadrant(&nrm, q), 256, 256, 0.8);
     }
 }
 

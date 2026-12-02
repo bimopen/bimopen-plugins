@@ -513,7 +513,8 @@ pub fn leaf_texture(shape: &str, side: u32) -> Vec<u8> {
     t
 }
 
-fn paint(shape: &str, side: u32) -> Vec<u8> {
+/// The leaves of `shape` painted on a transparent canvas, before the colour is bled outwards.
+fn leaf_canvas(shape: &str, side: u32) -> Canvas {
     let n = side as usize;
     let s = side as f32 / 2.0;
     let mut cv = Canvas { n, px: vec![[0.0; 4]; n * n], clip: [0.0; 4] };
@@ -522,6 +523,148 @@ fn paint(shape: &str, side: u32) -> Vec<u8> {
         cv.clip = [ox, oy, ox + s, oy + s];
         quadrant(&mut cv, shape, q, Tf::ID.tr(ox, oy), s);
     }
+    cv
+}
+
+/// The mockup's `normalFrom`: a tangent-space normal map (rgba, +y up the image) of a canvas
+/// read as heights (its red channel as an image stores it, 0 where transparent), wrapping at the
+/// edges, the slopes times `str`.
+fn normal_from(red: &[f32], w: usize, h: usize, str: f32) -> Vec<u8> {
+    let l = |x: isize, y: isize| red[y.rem_euclid(h as isize) as usize * w + x.rem_euclid(w as isize) as usize];
+    let mut out = Vec::with_capacity(w * h * 4);
+    for y in 0..h as isize {
+        for x in 0..w as isize {
+            let (dx, dy) = ((l(x + 1, y) - l(x - 1, y)) * str, (l(x, y + 1) - l(x, y - 1)) * str);
+            let n = (dx * dx + dy * dy + 1.0).sqrt();
+            let e = |v: f32| ((v * 0.5 + 0.5) * 255.0).round() as u8;
+            out.extend_from_slice(&[e(-dx / n), e(dy / n), e(1.0 / n), 255]);
+        }
+    }
+    out
+}
+
+/// A canvas's red channel as `getImageData` gives it: straight, in steps of 1/255.
+fn red_of(px: &[[f32; 4]]) -> Vec<f32> {
+    px.iter().map(|p| if p[3] * 255.0 < 0.5 { 0.0 } else { ((p[0] / p[3]).clamp(0.0, 1.0) * 255.0).round() / 255.0 }).collect()
+}
+
+/// The normal map of `shape`'s card texture (`leaf_texture`'s quadrants, strength 2.5), its
+/// heights 0 where `cut` (the texture with its margin cut) is transparent.
+pub fn leaf_normal(shape: &str, side: u32, cut: Option<&[u8]>) -> Vec<u8> {
+    thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<(String, u32, bool), Vec<u8>>> = Default::default(); }
+    let k = (shape.to_owned(), side, cut.is_some());
+    if let Some(t) = CACHE.with(|c| c.borrow().get(&k).cloned()) {
+        return t;
+    }
+    let t = leaf_normal_paint(shape, side, cut);
+    CACHE.with(|c| c.borrow_mut().insert(k, t.clone()));
+    t
+}
+
+fn leaf_normal_paint(shape: &str, side: u32, cut: Option<&[u8]>) -> Vec<u8> {
+    let cv = leaf_canvas(shape, side);
+    let mut red = red_of(&cv.px);
+    if let Some(c) = cut {
+        red.iter_mut().zip(c.chunks_exact(4)).filter(|(_, p)| p[3] == 0).for_each(|(r, _)| *r = 0.0);
+    }
+    normal_from(&red, cv.n, cv.n, 2.5)
+}
+
+/// The mockup's procedural bark of `kind` (`barkTextures`, 128 × 256): its normal map
+/// (strength 3), rgba, the first row the top.
+pub fn bark_normal(kind: &str) -> Vec<u8> {
+    thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<String, Vec<u8>>> = Default::default(); }
+    if let Some(t) = CACHE.with(|c| c.borrow().get(kind).cloned()) {
+        return t;
+    }
+    let t = bark_normal_paint(kind);
+    CACHE.with(|c| c.borrow_mut().insert(kind.to_owned(), t.clone()));
+    t
+}
+
+fn bark_normal_paint(kind: &str) -> Vec<u8> {
+    let (w, h) = (128usize, 256usize);
+    let mut cv = Canvas { n: h, px: vec![[0.0; 4]; h * h], clip: [0.0, 0.0, w as f32, h as f32] };
+    let mut r = Rng((kind.len() * 31) as u32);
+    let base = match kind {
+        "brown" => 0x5a4a3c,
+        "grey" => 0x77736a,
+        "white" => 0xd8d4ca,
+        "plane" => 0x8a8670,
+        "cherry" => 0x5a3e36,
+        "olive" => 0x7a7466,
+        "cork" => 0x7a5c44,
+        "pine" => 0x7a5038,
+        "palm" => 0x7a6a54,
+        "green" => 0x5a6a3a,
+        _ => 0x5a4a3c,
+    };
+    let hex = |c: u32| rgb((c >> 16) as f32, ((c >> 8) & 255) as f32, (c & 255) as f32);
+    let rect = |cv: &mut Canvas, x: f32, y: f32, rw: f32, rh: f32, c: [f32; 4]| cv.fill(&[vec![[x, y], [x + rw, y], [x + rw, y + rh], [x, y + rh]]], &Paint::Solid(c), false);
+    // noiseFill(g, w, h, base, 0.25, 1600, 4, R)
+    rect(&mut cv, 0.0, 0.0, w as f32, h as f32, hex(base));
+    for _ in 0..1600 {
+        let v = (r.f() - 0.5) * 0.25;
+        let c = if v > 0.0 { rgba(255.0, 255.0, 255.0, v) } else { rgba(0.0, 0.0, 0.0, -v) };
+        let sz = 4.0 * (0.3 + r.f());
+        let (x, y) = (r.f() * w as f32, r.f() * h as f32);
+        rect(&mut cv, x, y, sz, sz, c);
+    }
+    if matches!(kind, "brown" | "pine" | "cork" | "olive") {
+        for _ in 0..40 {
+            let c = rgba(0.0, 0.0, 0.0, 0.25 + r.f() * 0.35);
+            let lw = 1.0 + r.f() * 3.0;
+            let mut p = Path::new(Tf::ID);
+            let mut x = r.f() * w as f32;
+            p.move_to(x, 0.0);
+            let mut y = 0;
+            while y <= h {
+                x += (r.f() - 0.5) * 8.0;
+                p.line_to(x, y as f32);
+                y += 16;
+            }
+            cv.stroke(&p, lw, c);
+        }
+    }
+    if kind == "white" {
+        for _ in 0..70 {
+            let c = rgba(20.0, 20.0, 20.0, 0.4 + r.f() * 0.5);
+            let (x, y, rw, rh) = (r.f() * w as f32, r.f() * h as f32, 6.0 + r.f() * 24.0, 1.0 + r.f() * 3.0);
+            rect(&mut cv, x, y, rw, rh, c);
+        }
+    }
+    if kind == "plane" {
+        let cols = [rgba(180.0, 170.0, 120.0, 0.6), rgba(110.0, 110.0, 90.0, 0.5), rgba(200.0, 195.0, 170.0, 0.5)];
+        for i in 0..40 {
+            let mut p = Path::new(Tf::ID);
+            let (x, y, rx, ry, a) = (r.f() * w as f32, r.f() * h as f32, 6.0 + r.f() * 16.0, 8.0 + r.f() * 20.0, r.f() * 3.0);
+            p.ellipse(x, y, rx, ry, a);
+            cv.fill(&p.subs, &Paint::Solid(cols[i % 3]), false);
+        }
+    }
+    if kind == "cherry" {
+        for _ in 0..50 {
+            let (x, y, rw) = (r.f() * w as f32, r.f() * h as f32, 10.0 + r.f() * 16.0);
+            rect(&mut cv, x, y, rw, 1.5, rgba(30.0, 20.0, 18.0, 0.6));
+        }
+    }
+    if kind == "palm" {
+        let mut y = 0;
+        while y < h {
+            let (a, b) = (y as f32 + (r.f() - 0.5) * 3.0, y as f32 + (r.f() - 0.5) * 3.0);
+            cv.line([0.0, a], [w as f32, b], 2.0, rgba(30.0, 20.0, 10.0, 0.55));
+            y += 10;
+        }
+    }
+    let red = red_of(&cv.px);
+    let crop: Vec<f32> = (0..h).flat_map(|y| red[y * h..y * h + w].to_vec()).collect();
+    normal_from(&crop, w, h, 3.0)
+}
+
+fn paint(shape: &str, side: u32) -> Vec<u8> {
+    let n = side as usize;
+    let s = side as f32 / 2.0;
+    let cv = leaf_canvas(shape, side);
     // The colour behind the outline: the leaves' mean, then their colour blurred outwards.
     let (mut sum, mut cnt) = ([0.0f32; 3], 0.0f32);
     for p in cv.px.iter().step_by(4).filter(|p| p[3] > 200.0 / 255.0) {
@@ -573,6 +716,19 @@ mod tests {
             let t = leaf_texture(shape, 128);
             let solid = t.chunks(4).filter(|p| p[3] > 128).count();
             assert!(solid > 128 && solid < 128 * 128 * 9 / 10, "{shape}: {solid}");
+        }
+    }
+
+    #[test]
+    fn normal_maps_lean_where_the_canvas_changes() {
+        let n = leaf_normal("oval", 128, None);
+        assert_eq!(n.len(), 128 * 128 * 4);
+        assert!(n.chunks(4).any(|p| p[0].abs_diff(128) > 30), "edges lean");
+        assert!(n.chunks(4).filter(|p| p[0].abs_diff(127) <= 1 && p[1].abs_diff(127) <= 1).count() > 128 * 128 / 4, "flat inside and outside");
+        for k in ["brown", "white", "plane", "cherry", "palm", "green"] {
+            let b = bark_normal(k);
+            assert_eq!(b.len(), 128 * 256 * 4);
+            assert!(b.chunks(4).any(|p| p[0].abs_diff(128) > 10 || p[1].abs_diff(128) > 10), "{k}: relief");
         }
     }
 }

@@ -1128,7 +1128,8 @@ fn bark_mesh(b: &Built, idx: &[u32], y_off: f64) -> Mesh {
         let p = at(i);
         m.pos.extend(zup([p[0], p[1] + y_off, p[2]]));
         m.nrm.extend(zup(norm(nr[i])));
-        m.uv.extend([b.bark_uv[i * 2] as f32, b.bark_uv[i * 2 + 1] as f32]);
+        // (The bark's relief repeats 2 × 3 times a unit, as the mockup's.)
+        m.uv.extend([b.bark_uv[i * 2] as f32 * 2.0, b.bark_uv[i * 2 + 1] as f32 * 3.0]);
         m.sway.push((1.0 - ((b.bark_rad[i].max(rt) / rt).ln() / (rr / rt).ln())).clamp(0.0, 1.0) as f32);
     }
     m.idx = idx.to_vec();
@@ -1157,6 +1158,11 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, [Mesh; 8]) {
 /// The meshes of a plant on a date: bark, leaf cards, flower cards (instances of the card
 /// templates, [kind * 4 + quadrant]), flower cups and fruits (instances, rows z up + rgb).
 pub struct Parts { pub bark: Mesh, pub leaves: [Mesh; 8], pub flowers: [Mesh; 8], pub cups: Mesh, pub fruits: Mesh }
+
+/// The mockup's bark kind of a species.
+pub fn bark_kind(s: &Species) -> &'static str {
+    preset(s).bark
+}
 
 fn preset(s: &Species) -> Sp {
     let base = sp_by_name(s.base.as_deref().unwrap_or(&s.name)).map(|mut sp| {
