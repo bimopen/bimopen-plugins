@@ -1,0 +1,171 @@
+// SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `Edit CAD` as an external command plugin: a linked DWG or DXF opened in a mode where it is
+//! cleaned (unused layers, merged layers, duplicates, Z, polylines, texts, layers, position);
+//! `Finish edit` has the host write it back with a `.bak` copy and reload it.
+
+pub mod clean;
+
+use serde_json::{Value, json};
+
+/// The cleaning commands: id, label, tip.
+pub const CLEAN: &[(&str, &str, &str)] = &[
+    ("cad-ru", "Purge unused", "Removes the layers no object is on (RU)"),
+    ("cad-ul", "Merge layers", "Moves a layer's objects to another layer (UL)"),
+    ("cad-dd", "Delete duplicates", "Deletes the lines lying on another one (DD)"),
+    ("cad-z0", "Flatten", "Brings every object to Z 0 (Z0)"),
+    ("cad-j", "Join into polylines", "Joins lines meeting end to end into polylines (J)"),
+    ("cad-ts", "Texts", "Find and replace in the texts, their height (TS)"),
+];
+
+/// The manifest: the command, its mode and the mode's panels.
+pub fn manifest() -> String {
+    let mut commands = vec![
+        json!({ "id": "edit-cad", "label": "Edit CAD", "place": "ribbon:Collega e importa", "mode": "cad",
+                "tip": "Opens the selected linked DWG or DXF in a 2D editing environment: layers, duplicates, Z values, polylines, texts, position" }),
+        json!({ "id": "cad-finish", "label": "Finish edit", "ends_mode": true, "tip": "Saves the file with a .bak copy and reloads the link" }),
+        json!({ "id": "cad-cancel", "label": "Cancel edit", "ends_mode": true, "tip": "Discards every change to the drawing" }),
+        json!({ "id": "cad-la", "label": "Layer", "tip": "Shows or hides a layer (LA)", "ok": "Apply", "dialog": [
+            { "key": "layer", "label": "Layer", "kind": "choice", "choices_from": true },
+            { "key": "visible", "label": "Visible", "kind": "bool", "default": false }] }),
+        json!({ "id": "cad-al", "label": "Align to project", "tip": "Moves and rotates the drawing onto the project (AL)", "ok": "Apply", "dialog": [
+            { "key": "x", "label": "Move X (m)", "kind": "number", "default": 0.0 },
+            { "key": "y", "label": "Move Y (m)", "kind": "number", "default": 0.0 },
+            { "key": "rotate", "label": "Rotate (°)", "kind": "number", "default": 0.0 }] }),
+    ];
+    for (id, label, tip) in CLEAN {
+        let dialog = match *id {
+            "cad-ul" => json!([{ "key": "source", "label": "Layers to merge", "kind": "choice", "choices_from": true },
+                               { "key": "target", "label": "Target layer", "kind": "choice", "choices_from": true }]),
+            "cad-ts" => json!([{ "key": "find", "label": "Find", "kind": "text", "default": "" },
+                               { "key": "replace", "label": "Replace with", "kind": "text", "default": "" },
+                               { "key": "height", "label": "Text height (mm)", "kind": "text", "default": "" }]),
+            _ => json!([{ "label": "Objects involved", "kind": "label" }]),
+        };
+        commands.push(json!({ "id": id, "label": label, "tip": tip, "ok": "Apply", "dialog": dialog }));
+    }
+    json!({
+        "panel": { "label": "Edit CAD" },
+        "commands": commands,
+        "modes": [{ "id": "cad", "label": "Edit CAD — RU, UL, DD, Z0, J, AL, TS, LA", "panels": [
+            { "label": "Edit CAD", "commands": ["cad-finish", "cad-cancel"] },
+            { "label": "Clean", "commands": CLEAN.iter().map(|c| c.0).collect::<Vec<_>>() },
+            { "label": "Position", "commands": ["cad-al"] },
+            { "label": "Layer", "commands": ["cad-la"] }] }],
+        "translations": include_str!("translations.json").parse::<Value>().unwrap_or(Value::Null)
+    })
+    .to_string()
+}
+
+/// The host's answers.
+pub type Query<'a> = &'a dyn Fn(&str, &str) -> Result<String, String>;
+
+fn q(query: Query, what: &str, args: Value) -> Result<Value, String> {
+    serde_json::from_str(&query(what, &args.to_string())?).map_err(|e| e.to_string())
+}
+
+/// The drawing being edited (set when the edit begins).
+static EDITING: std::sync::Mutex<Option<u64>> = std::sync::Mutex::new(None);
+
+/// Remembers (or forgets) the drawing being edited.
+pub fn set_editing(id: Option<u64>) {
+    *EDITING.lock().unwrap_or_else(|e| e.into_inner()) = id;
+}
+
+/// The linked drawing being edited, else the one selected: its id and its data.
+pub fn selected(query: Query) -> Result<(u64, Value), String> {
+    let editing = *EDITING.lock().unwrap_or_else(|e| e.into_inner());
+    let sel = q(query, "selection", json!({}))?;
+    let ids: Vec<u64> = editing.into_iter().chain(sel.as_array().into_iter().flatten().filter_map(Value::as_u64)).collect();
+    for id in ids {
+        let e = q(query, "element", json!({ "id": id }))?;
+        if e.get("drawing").is_some() {
+            if e["linked"] != true || e["path"].as_str().unwrap_or("").is_empty() {
+                return Err("first phase: linked CAD files only".into());
+            }
+            return Ok((id, e));
+        }
+    }
+    Err("select a linked CAD file".into())
+}
+
+/// What a command does to the drawing (`apply`) or would do (its count): the new drawing and the
+/// move/turn for the host, the number of objects involved.
+pub fn act(id: &str, args: &Value, e: &Value) -> Result<(Value, Value, usize), String> {
+    let mut d = e["drawing"].clone();
+    let mut extra = json!({});
+    let n = match id {
+        "cad-ru" => clean::purge_layers(&mut d),
+        "cad-ul" => clean::merge_layers(&mut d, args["source"].as_str().unwrap_or(""), args["target"].as_str().unwrap_or("")),
+        "cad-dd" => clean::delete_duplicates(&mut d, 0.0005),
+        "cad-z0" => clean::flatten(&mut d),
+        "cad-j" => clean::join_polylines(&mut d, 0.0005),
+        "cad-ts" => clean::texts(&mut d, args["find"].as_str().unwrap_or(""), args["replace"].as_str().unwrap_or(""), args["height"].as_str().and_then(|h| h.trim().parse::<f64>().ok()).map(|h| h / 1000.0)),
+        "cad-la" => clean::layer_visible(&mut d, args["layer"].as_str().unwrap_or(""), args["visible"].as_bool().unwrap_or(false)),
+        "cad-al" => {
+            extra = json!({ "move": [args["x"].as_f64().unwrap_or(0.0), args["y"].as_f64().unwrap_or(0.0)], "rotate": args["rotate"].as_f64().unwrap_or(0.0) });
+            1
+        }
+        other => return Err(format!("unknown command {other}")),
+    };
+    Ok((d, extra, n))
+}
+
+/// The layers of the drawing, as a dialog's choices.
+pub fn layer_choices(e: &Value) -> String {
+    json!(e["drawing"]["layers"].as_array().into_iter().flatten().map(|l| json!({ "value": l["name"], "label": l["name"] })).collect::<Vec<_>>()).to_string()
+}
+
+#[cfg(target_arch = "wasm32")]
+mod plugin {
+    wit_bindgen::generate!({ path: "../../crates/plugin/api/wit", world: "command-plugin" });
+    use bimopen::plugin::document;
+    use exports::bimopen::plugin::command::Guest;
+    use serde_json::{Value, json};
+
+    struct EditCad;
+
+    fn query(w: &str, a: &str) -> Result<String, String> {
+        document::query(w, a)
+    }
+
+    impl Guest for EditCad {
+        fn manifest() -> String {
+            crate::manifest()
+        }
+        fn run(id: String, args: String) -> Result<String, String> {
+            let (cad, e) = crate::selected(&query)?;
+            let edit = |action: &str| document::run("cadedit", &json!({ "id": cad, "action": action }).to_string());
+            match id.as_str() {
+                "edit-cad" => {
+                    crate::set_editing(Some(cad));
+                    edit("begin")
+                }
+                "cad-finish" | "cad-cancel" => {
+                    crate::set_editing(None);
+                    edit(if id == "cad-finish" { "end" } else { "cancel" })
+                }
+                _ => {
+                    let a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
+                    let (d, extra, n) = crate::act(&id, &a, &e)?;
+                    let mut set = json!({ "id": cad, "action": "set", "drawing": d });
+                    for (k, v) in extra.as_object().into_iter().flatten() {
+                        set[k] = v.clone();
+                    }
+                    document::run("cadedit", &set.to_string());
+                    return Ok(format!("{n}"));
+                }
+            }
+            Ok(e["name"].as_str().unwrap_or("").to_owned())
+        }
+        fn preview(id: String, args: String) -> String {
+            let Ok((_, e)) = crate::selected(&query) else { return String::new() };
+            let a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
+            if a.get("choices").is_some() {
+                return crate::layer_choices(&e);
+            }
+            crate::act(&id, &a, &e).map(|r| format!("{}: {}", "Objects involved", r.2)).unwrap_or_default()
+        }
+    }
+    export!(EditCad);
+}
