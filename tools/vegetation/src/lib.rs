@@ -29,6 +29,7 @@ impl Guest for Site {
             "pts": points.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>() })).unwrap_or_default()
     }
     fn upgrade(_kind: String, _schema: u32, data: Vec<u8>) -> Vec<u8> { data }
+    fn host_fields(_category: String, _ty: String, _shape: String) -> String { "[]".into() }
     fn regen(ctx: Context, kind: String, ty: String, data: Vec<u8>, lod: u8) -> Output {
         let pts = points(&data);
         let mut out = Output { meshes: vec![], materials: vec![], instances: vec![], outline: pts.clone() };
