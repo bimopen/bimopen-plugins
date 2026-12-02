@@ -27,3 +27,12 @@ fn the_cleaning_commands() {
     assert_eq!(clean::layer_visible(&mut d, "A-WALL", false), 1);
     assert!(d["items"].as_array().unwrap().iter().any(|i| i["shape"] == "polyline"));
 }
+
+#[test]
+fn stretch_moves_the_ends_inside_the_window() {
+    let mut d = json!({ "layers": [{ "name": "0" }], "items": [line(0, (0.0, 0.0), (2.0, 0.0))] });
+    let cad = json!({ "origin": { "x": 10.0, "y": 0.0 }, "angle": 0.0, "scale": 1.0 });
+    assert_eq!(clean::stretch(&mut d, &cad, (11.5, -1.0), (13.0, 1.0), (1.0, 0.0)), 1);
+    assert_eq!(d["items"][0]["curve"]["b"]["x"], 3.0);
+    assert_eq!(d["items"][0]["curve"]["a"]["x"], 0.0);
+}

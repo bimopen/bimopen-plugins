@@ -222,3 +222,40 @@ pub fn layer_visible(d: &mut Value, layer: &str, visible: bool) -> usize {
     }
     n
 }
+
+/// `Stretch`: the line and polyline ends inside the window (project metres; `cad` the file's
+/// placement) moved by `by`; the rest of each line stays. How many ends moved.
+pub fn stretch(d: &mut Value, cad: &Value, a: (f64, f64), b: (f64, f64), by: (f64, f64)) -> usize {
+    let o = (cad["origin"]["x"].as_f64().unwrap_or(0.0), cad["origin"]["y"].as_f64().unwrap_or(0.0));
+    let ang = cad["angle"].as_f64().unwrap_or(0.0);
+    let k = cad["scale"].as_f64().unwrap_or(1.0).max(1e-9);
+    let (s, c) = ang.sin_cos();
+    let place = |p: (f64, f64)| (o.0 + (p.0 * c - p.1 * s) * k, o.1 + (p.0 * s + p.1 * c) * k);
+    // The move in the file's frame.
+    let (sb, cb) = (-ang).sin_cos();
+    let mv = ((by.0 * cb - by.1 * sb) / k, (by.0 * sb + by.1 * cb) / k);
+    let (lo, hi) = ((a.0.min(b.0), a.1.min(b.1)), (a.0.max(b.0), a.1.max(b.1)));
+    let inside = |p: (f64, f64)| {
+        let q = place(p);
+        q.0 >= lo.0 && q.0 <= hi.0 && q.1 >= lo.1 && q.1 <= hi.1
+    };
+    let mut n = 0;
+    let mut shift = |v: &mut Value| {
+        let p = pt(v);
+        if inside(p) {
+            *v = json!({ "x": p.0 + mv.0, "y": p.1 + mv.1 });
+            n += 1;
+        }
+    };
+    for it in items(d) {
+        if it["shape"] == "curve" && it["curve"]["shape"] == "line" {
+            shift(&mut it["curve"]["a"]);
+            shift(&mut it["curve"]["b"]);
+        } else if it["shape"] == "polyline" {
+            for p in it["pts"].as_array_mut().into_iter().flatten() {
+                shift(p);
+            }
+        }
+    }
+    n
+}

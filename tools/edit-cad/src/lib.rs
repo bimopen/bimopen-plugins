@@ -56,6 +56,10 @@ pub fn manifest() -> String {
             { "key": "x", "label": "Move X (m)", "kind": "number", "default": 0.0 },
             { "key": "y", "label": "Move Y (m)", "kind": "number", "default": 0.0 },
             { "key": "rotate", "label": "Rotate (°)", "kind": "number", "default": 0.0 }] }),
+        json!({ "id": "cad-s", "icon": "icons/cad-s.svg", "label": "Stretch", "tip": "Moves the ends inside a crossing window, the lines follow (S)", "ok": "Apply", "dialog": [
+            { "key": "x1", "label": "Window X1 (m)", "kind": "number", "default": 0.0 }, { "key": "y1", "label": "Window Y1 (m)", "kind": "number", "default": 0.0 },
+            { "key": "x2", "label": "Window X2 (m)", "kind": "number", "default": 1.0 }, { "key": "y2", "label": "Window Y2 (m)", "kind": "number", "default": 1.0 },
+            { "key": "dx", "label": "Move X (m)", "kind": "number", "default": 0.0 }, { "key": "dy", "label": "Move Y (m)", "kind": "number", "default": 0.0 }] }),
         json!({ "id": "cad-x", "icon": "icons/cad-x.svg", "label": "Explode blocks", "tip": "Blocks become their objects (X)", "ok": "Apply", "dialog": [{ "label": "Explode blocks", "kind": "label" }] }),
     ];
     for (id, label, tip, tool, shape) in DRAW {
@@ -80,7 +84,7 @@ pub fn manifest() -> String {
     let ids = |v: &[&str]| v.iter().map(|s| json!(s)).collect::<Vec<_>>();
     let aliases: serde_json::Map<String, Value> = [
         ("L", "cad-l"), ("PL", "cad-pl"), ("A", "cad-a"), ("C", "cad-c"), ("T", "cad-t"), ("H", "cad-h"),
-        ("M", "cad-m"), ("CO", "cad-co"), ("RO", "cad-ro"), ("MI", "cad-mi"), ("SC", "cad-sc"), ("TR", "cad-tr"), ("EX", "cad-ex"), ("O", "cad-o"), ("BR", "cad-br"), ("E", "cad-e"),
+        ("M", "cad-m"), ("CO", "cad-co"), ("RO", "cad-ro"), ("MI", "cad-mi"), ("SC", "cad-sc"), ("S", "cad-s"), ("TR", "cad-tr"), ("EX", "cad-ex"), ("O", "cad-o"), ("BR", "cad-br"), ("E", "cad-e"),
         ("RU", "cad-ru"), ("UL", "cad-ul"), ("X", "cad-x"), ("DD", "cad-dd"), ("Z0", "cad-z0"), ("J", "cad-j"), ("AL", "cad-al"), ("TS", "cad-ts"), ("LA", "cad-la"),
     ]
     .iter()
@@ -93,7 +97,7 @@ pub fn manifest() -> String {
             "sync": { "command": "cadedit", "args": { "action": "sync" } },
             "aliases": aliases,
             "keys": { "F3": "snaps", "F7": "grid", "F8": "ortho", "F9": "linear", "F10": "angular", "F11": "tracking" },
-            "look": { "background": [24, 27, 33], "grid": [72, 80, 92], "step": 1.0, "crosshair": true, "axes": true },
+            "look": { "background": [24, 27, 33], "grid": [72, 80, 92], "step": 1.0, "crosshair": true, "axes": true, "dynamic_input": true },
             "tint": { "keep_style_prefix": "CAD: ", "rest": [175, 175, 175] },
             "palette": { "title": "Layer", "command": "cad-la", "key": "layer", "toggle": "visible" },
             "panels": [
@@ -101,7 +105,7 @@ pub fn manifest() -> String {
             { "label": "Layer", "always": true, "commands": ids(&["cad-la"]) }],
             "tabs": [
             { "label": "Draw", "panels": [{ "label": "Draw", "commands": DRAW.iter().map(|c| json!(c.0)).collect::<Vec<_>>() }] },
-            { "label": "Modify", "panels": [{ "label": "Modify", "commands": MODIFY.iter().map(|c| json!(c.0)).collect::<Vec<_>>() }] },
+            { "label": "Modify", "panels": [{ "label": "Modify", "commands": MODIFY.iter().map(|c| json!(c.0)).chain([json!("cad-s")]).collect::<Vec<_>>() }] },
             { "label": "Clean", "panels": [
                 { "label": "Clean", "commands": CLEAN.iter().map(|c| json!(c.0)).chain([json!("cad-x")]).collect::<Vec<_>>() },
                 { "label": "Position", "commands": ids(&["cad-al"]) }] }] }]
@@ -161,6 +165,11 @@ pub fn act(id: &str, args: &Value, e: &Value) -> Result<(Value, Value, usize), S
         "cad-ts" => clean::texts(&mut d, args["find"].as_str().unwrap_or(""), args["replace"].as_str().unwrap_or(""), args["height"].as_str().and_then(|h| h.trim().parse::<f64>().ok()).map(|h| h / 1000.0)),
         "cad-la" => clean::layer_visible(&mut d, args["layer"].as_str().unwrap_or(""), args["visible"].as_bool().unwrap_or(false)),
         "cad-x" => 0,
+        "cad-s" => {
+            // The window and the move are in the project's metres: back into the file's frame.
+            let num = |k: &str| args[k].as_f64().unwrap_or(0.0);
+            clean::stretch(&mut d, e, (num("x1"), num("y1")), (num("x2"), num("y2")), (num("dx"), num("dy")))
+        }
         "cad-al" => {
             extra = json!({ "move": [args["x"].as_f64().unwrap_or(0.0), args["y"].as_f64().unwrap_or(0.0)], "rotate": args["rotate"].as_f64().unwrap_or(0.0) });
             1
