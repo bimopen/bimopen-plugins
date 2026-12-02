@@ -1085,7 +1085,10 @@ pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc
             let t = card_template(l.dir);
             (m.pos, m.nrm, m.uv, m.sway, m.idx) = (t.pos, t.nrm, t.uv, t.sway, t.idx);
         }
-        let (c0, c1, c2, o) = (zup(mul(l.c[0], k)), zup(mul(l.c[1], k)), zup(mul(l.c[2], k)), zup(ip));
+        // (The origin's height lowered from the card's single-precision height, as the reference
+        // places its cards: the renderer ranks the cards by it.)
+        let o = zup(v3(l.o[0], l.o[1] as f32 as f64 + y_off, l.o[2]));
+        let (c0, c1, c2) = (zup(mul(l.c[0], k)), zup(mul(l.c[1], k)), zup(mul(l.c[2], k)));
         for r in 0..3 { m.inst.extend([c0[r], c1[r], c2[r], o[r]]); }
         m.inst.extend(leaf_colour(ip, lk, cc, h));
     }
@@ -1803,6 +1806,48 @@ mod probe {
                 let n: usize = p.leaves.iter().map(|m| m.inst.len() / 15).sum();
                 if n == 0 { println!("ZERO {} lod {lod}", s.name); }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod port_metrics {
+    use super::*;
+    /// (leaf-on cards, cards drawn at the reference shot's eye, trunk base radius) of a species
+    /// standing at the origin: the plugin's cards, then the realistic view's thinning by distance
+    /// (its card rank and bands, realistic/mod.rs and realistic.wgsl).
+    fn shot_metrics(name: &str, h: f64, crown: f64) -> (usize, usize, f64) {
+        let s = crate::season::species().into_iter().find(|s| s.name == name).unwrap();
+        // 25 October, latitude 41.9 (the reference shots)
+        let p = plant_parts(&s, 0, 1, &crate::season::season_state(41.9, 298.0));
+        let d = (1.6 * h).max(1.4 * crown / 2.0) + 2.0;
+        let eye = [0.0, -d, h * 0.5];
+        let (mut on, mut drawn) = (0, 0);
+        for m in &p.leaves {
+            for r in m.inst.chunks_exact(15) {
+                on += 1;
+                let (x, y, z) = (r[3] as f64, r[11] as f64, -(r[7] as f64));
+                let dd = ((x - eye[0]).powi(2) + (r[7] as f64 - eye[1]).powi(2) + (y - eye[2]).powi(2)).sqrt();
+                let (k1, k2, k3) = (sstep(12.5, 17.5, dd), sstep(32.5, 37.5, dd), sstep(65.0, 75.0, dd));
+                let keep = (1.0 - 0.55 * k1 - 0.25 * k2) * (1.0 - k3) + 0.25 * k3;
+                let rank = ((h21(x * 7.9 + y * 1.3, z * 7.9 + y * 1.3) * 1024.0) as u32).min(1023);
+                if (rank as f64 + 0.5) / 1024.0 <= keep { drawn += 1; }
+            }
+        }
+        let z0 = p.bark.pos.chunks_exact(3).map(|v| v[2]).fold(f32::MAX, f32::min);
+        let ring: Vec<&[f32]> = p.bark.pos.chunks_exact(3).filter(|v| v[2] < z0 + 0.02).collect();
+        let n = ring.len() as f64;
+        let (cx, cy) = (ring.iter().map(|v| v[0] as f64).sum::<f64>() / n, ring.iter().map(|v| v[1] as f64).sum::<f64>() / n);
+        (on, drawn, ring.iter().map(|v| (v[0] as f64 - cx).hypot(v[1] as f64 - cy)).sum::<f64>() / n)
+    }
+    /// The reference's numbers for the same shot (plant at the origin, its cards ranked alike).
+    #[test]
+    fn cards_and_trunk_as_the_reference() {
+        for (n, h, c, on, drawn, r) in [("Italian cypress", 18.0, 2.6, 900, 393, 0.6245161274520797), ("Red maple", 14.0, 10.0, 6421, 2879, 0.20093585632585473)] {
+            let (o, d, rr) = shot_metrics(n, h, c);
+            assert!((o as f64 / on as f64 - 1.0).abs() < 0.01, "{n} leaf-on cards {o} vs {on}");
+            assert!((d as f64 / drawn as f64 - 1.0).abs() < 0.01, "{n} drawn cards {d} vs {drawn}");
+            assert!((rr / r - 1.0).abs() < 0.01, "{n} trunk base radius {rr} vs {r}");
         }
     }
 }
