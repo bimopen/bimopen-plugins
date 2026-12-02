@@ -125,15 +125,10 @@ impl Guest for Site {
         let key = format!("{}#{}#{}#{}#{}#{:x}", sp.name, lod, seed, ss.d as i32, (ss.amp * 100.0) as i32, fnv(format!("{ty}{inst}").as_bytes()));
         bark_material(&mut out, crate::tree::bark_kind(&sp));
         match leaf_tex { Some((shape, serrated)) => leaf_materials_cut(&mut out, shape, serrated), None => leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf)) }
+        if crate::season::bounce_of(&sp) > 0.0 { leaf_bounce(&mut out, crate::season::bounce_of(&sp)); }
         out.materials.push(Material { id: "litter".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(leaf_image("leaflet")), roughness: 0.7, sways: false, casts_shadow: false });
         relief(&mut out, "litter", "leaf", Some(1.5));
         out.meshes.push(mesh(format!("{key}/trunk"), parts.bark, "bark"));
-        // Every tree: the root flare blended into its trunk, scaled with it.
-        let is_tree = matches!(sp.category.as_str(), "tree" | "conifer" | "palm");
-        if is_tree {
-            let rt = (sp.height.unwrap_or(1.0) * 0.018).max(0.02);
-            out.meshes.push(mesh(format!("{key}/flare"), crate::shape::root_flare(rt, (rt * 3.5).max(0.15), sp.name.len() as u32, lod), "bark"));
-        }
         // Fallen leaves under deciduous trees and shrubs by the season (applySeason's litter share).
         let deciduous = sp.leaf_habit == "deciduous" && matches!(sp.category.as_str(), "tree" | "shrub");
         let mut litter = false;
@@ -197,7 +192,6 @@ impl Guest for Site {
             let (sxy, sz) = (sxy0 * j, sz0 * j);
             let t = vec![(cs * sxy) as f32, (-sn * sxy) as f32, 0.0, p.x as f32, (sn * sxy) as f32, (cs * sxy) as f32, 0.0, p.y as f32, 0.0, 0.0, sz as f32, zz];
             out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
-            if is_tree { out.instances.push(Instance { mesh: format!("{key}/flare"), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
             if litter { out.instances.push(Instance { mesh: format!("{key}/litter"), transform: t.clone(), tint: (0.55, 0.36, 0.16) }); }
             for k in &keys { out.instances.push(Instance { mesh: k.clone(), transform: t.clone(), tint: (1.0, 1.0, 1.0) }); }
         }
@@ -475,6 +469,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                 });
             }
             leaf_materials(&mut out, crate::tree::js_shape(t.leaf));
+            leaf_bounce(&mut out, 0.6);
             let keys = leaf_meshes(&mut out, &format!("{key}/leaves{lod}"), leaves);
             let zs = heights(pts);
             let z0 = zs.first().copied().flatten().unwrap_or(0.0) as f32;
@@ -937,6 +932,14 @@ fn leaf_materials(out: &mut Output, shape: &str) {
     }
 }
 
+/// Materials `leaf0@bounce`..`leaf3@bounce`: the mockup's bounced light `b` on the leaf cards
+/// (its three.js term, `b` × albedo, is π / 0.95 times its day sky's diffuse light from above).
+fn leaf_bounce(out: &mut Output, b: f32) {
+    for q in 0..4usize {
+        out.materials.push(Material { id: format!("leaf{q}@bounce"), base_color: (b * std::f32::consts::PI / 0.95, 0.0, 0.0, 1.0), texture: None, image: None, roughness: 1.0, sways: false, casts_shadow: false });
+    }
+}
+
 /// The card templates with instances, as meshes `{base}{j}`; their keys.
 fn leaf_meshes(out: &mut Output, base: &str, leaves: [crate::shape::Mesh; 8]) -> Vec<String> {
     let mut keys = vec![];
@@ -951,3 +954,15 @@ fn leaf_meshes(out: &mut Output, base: &str, leaves: [crate::shape::Mesh; 8]) ->
 export!(Site);
 }
 
+
+#[cfg(test)]
+mod bounce_tests {
+    #[test]
+    fn bounce_as_the_mockup() {
+        let all = crate::season::species();
+        let b = |n: &str| crate::season::bounce_of(all.iter().find(|s| s.name == n).unwrap());
+        assert_eq!(b("Italian cypress"), 1.0);
+        assert_eq!(b("English oak"), 0.0);
+        assert_eq!(all.iter().filter(|s| crate::season::bounce_of(s) > 0.0).count(), all.iter().filter(|s| s.habit == "narrow" || (s.habit == "columnar" && s.category == "conifer")).count());
+    }
+}
