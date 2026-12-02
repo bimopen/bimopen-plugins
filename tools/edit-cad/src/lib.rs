@@ -40,7 +40,7 @@ pub fn manifest() -> String {
             "cad-ts" => json!([{ "key": "find", "label": "Find", "kind": "text", "default": "" },
                                { "key": "replace", "label": "Replace with", "kind": "text", "default": "" },
                                { "key": "height", "label": "Text height (mm)", "kind": "text", "default": "" }]),
-            _ => json!([{ "label": "Objects involved", "kind": "label" }]),
+            _ => json!([{ "label": "Delete duplicates", "kind": "label" }]),
         };
         commands.push(json!({ "id": id, "label": label, "tip": tip, "ok": "Apply", "dialog": dialog }));
     }
@@ -51,10 +51,15 @@ pub fn manifest() -> String {
             { "label": "Edit CAD", "commands": ["cad-finish", "cad-cancel"] },
             { "label": "Clean", "commands": CLEAN.iter().map(|c| c.0).collect::<Vec<_>>() },
             { "label": "Position", "commands": ["cad-al"] },
-            { "label": "Layer", "commands": ["cad-la"] }] }],
-        "translations": include_str!("translations.json").parse::<Value>().unwrap_or(Value::Null)
+            { "label": "Layer", "commands": ["cad-la"] }] }]
     })
     .to_string()
+}
+
+/// `text` in the interface's language (the host's catalogues, from `lang/*.ftl`), `{n}` replaced.
+pub fn tr(query: Query, text: &str, n: usize) -> String {
+    let t = query("tr", &json!({ "text": text }).to_string()).ok().and_then(|s| serde_json::from_str::<String>(&s).ok()).unwrap_or_else(|| text.to_owned());
+    t.replace("{n}", &n.to_string())
 }
 
 /// The host's answers.
@@ -164,7 +169,7 @@ mod plugin {
             if a.get("choices").is_some() {
                 return crate::layer_choices(&e);
             }
-            crate::act(&id, &a, &e).map(|r| format!("{}: {}", "Objects involved", r.2)).unwrap_or_default()
+            crate::act(&id, &a, &e).map(|r| crate::tr(&query, "Objects involved: {n}", r.2)).unwrap_or_default()
         }
     }
     export!(EditCad);

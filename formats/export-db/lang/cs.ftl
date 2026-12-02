@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# export-db plugin strings: `id = text`; ids from the English text.
+s000 = 3D ohraničující kvádry
+s001 = Názvy sloupců
+s002 = Komponenty
+s003 = Obsah
+s004 = Databáze (SQLite)…
+s005 = Prvky
+s006 = Prvky a typy
+s007 = Celý projekt
+s008 = Export pro databázi
+s009 = Exportovat…
+s010 = Externí odkazy
+s011 = Formát
+s012 = Vzorce (text a hodnota)
+s013 = Podlaží a místnosti
+s014 = Materiály
+s015 = Parametry a hodnoty
+s016 = Náhledy (PNG)
+s017 = Jednotky SI (m, m², m³, rad)
+s018 = SQLite (.sqlite)
+s019 = Pouze výběr
+s020 = Stálé klíče (height, width…) + popisky v jazyce rozhraní
+s021 = Pouze stálé klíče
+s022 = Soubor je snímek jen pro čtení: změny provedené v databázi se do projektu nevrátí.
+s023 = Projekt jako soubor SQLite jen pro čtení, k dotazování libovolným databázovým nástrojem
+s024 = Jednotky projektu (mm, m², m³)
+s025 = Jednotky
+s026 = Pohledy a výkresy
+s027 = Viditelné v aktivním pohledu
+s028 = tabulek: {n}

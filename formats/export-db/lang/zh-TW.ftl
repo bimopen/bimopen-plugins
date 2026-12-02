@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# export-db plugin strings: `id = text`; ids from the English text.
+s000 = 3D 邊界框
+s001 = 欄名
+s002 = 元件
+s003 = 內容
+s004 = 資料庫 (SQLite)…
+s005 = 元素
+s006 = 元素與類型
+s007 = 整個專案
+s008 = 匯出為資料庫
+s009 = 匯出…
+s010 = 外部參照
+s011 = 格式
+s012 = 公式（文字與值）
+s013 = 樓層與房間
+s014 = 材料
+s015 = 參數與值
+s016 = 預覽 (PNG)
+s017 = 國際單位（m、m²、m³、rad）
+s018 = SQLite (.sqlite)
+s019 = 僅選取項目
+s020 = 穩定鍵（height、width…）+ 介面語言的標籤
+s021 = 僅穩定鍵
+s022 = 該檔案是唯讀快照：在資料庫中所做的變更不會回到專案中。
+s023 = 將專案匯出為唯讀 SQLite 檔案，可用任何資料庫工具查詢
+s024 = 專案單位（mm、m²、m³）
+s025 = 單位
+s026 = 視圖與圖紙
+s027 = 在作用中視圖中可見
+s028 = {n} 個表格

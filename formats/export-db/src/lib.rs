@@ -24,11 +24,11 @@ mod plugin {
             let q = |w: &str, a: &str| document::query(w, a);
             let (bytes, name, n) = crate::export(&q, &args)?;
             document::save_file(&name, &bytes);
-            Ok(format!("{n} tables"))
+            Ok(crate::tr(&q, "{n} tables", n))
         }
         fn preview(_id: String, args: String) -> String {
             let o = crate::Options::from(&args);
-            format!("{} tables", crate::table_names(&o).len())
+            crate::tr(&|w: &str, a: &str| document::query(w, a), "{n} tables", crate::table_names(&o).len())
         }
     }
     export!(ExportDb);
@@ -36,6 +36,13 @@ mod plugin {
 
 use serde_json::{Value, json};
 use sqlite::{Cell, Table};
+
+/// `text` in the interface's language (the host's catalogues, from the plugin's `lang/*.ftl`),
+/// `{n}` replaced.
+pub fn tr(query: &dyn Fn(&str, &str) -> Result<String, String>, text: &str, n: usize) -> String {
+    let t = query("tr", &json!({ "text": text }).to_string()).ok().and_then(|s| serde_json::from_str::<String>(&s).ok()).unwrap_or_else(|| text.to_owned());
+    t.replace("{n}", &n.to_string())
+}
 
 /// The schema's version, in `project.schema_version`.
 pub const SCHEMA_VERSION: i64 = 1;
@@ -107,8 +114,7 @@ pub fn manifest() -> String {
                     { "value": "all", "label": "Entire project" }, { "value": "selection", "label": "Selection only" }, { "value": "view", "label": "Visible in active view" }] },
                 { "label": "The file is a read-only snapshot: changes made in the database do not come back to the project.", "kind": "label" }
             ]
-        }],
-        "translations": include_str!("translations.json").parse::<Value>().unwrap_or(Value::Null)
+        }]
     })
     .to_string()
 }

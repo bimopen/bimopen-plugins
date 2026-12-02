@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# export-db plugin strings: `id = text`; ids from the English text.
+s000 = 三维边界框
+s001 = 列名
+s002 = 构件
+s003 = 内容
+s004 = 数据库 (SQLite)…
+s005 = 图元
+s006 = 图元和类型
+s007 = 整个项目
+s008 = 导出为数据库
+s009 = 导出…
+s010 = 外部参照
+s011 = 格式
+s012 = 公式（文本和值）
+s013 = 标高和房间
+s014 = 材质
+s015 = 参数和值
+s016 = 预览 (PNG)
+s017 = 国际单位（m、m²、m³、rad）
+s018 = SQLite (.sqlite)
+s019 = 仅选择集
+s020 = 稳定键（height、width…）+ 界面语言的标签
+s021 = 仅稳定键
+s022 = 该文件是只读快照：在数据库中所做的更改不会回到项目中。
+s023 = 将项目导出为只读 SQLite 文件，可用任何数据库工具查询
+s024 = 项目单位（mm、m²、m³）
+s025 = 单位
+s026 = 视图和图纸
+s027 = 在活动视图中可见
+s028 = {n} 个表

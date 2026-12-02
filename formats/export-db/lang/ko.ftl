@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# export-db plugin strings: `id = text`; ids from the English text.
+s000 = 3D 경계 상자
+s001 = 열 이름
+s002 = 구성요소
+s003 = 내용
+s004 = 데이터베이스(SQLite)…
+s005 = 요소
+s006 = 요소 및 유형
+s007 = 전체 프로젝트
+s008 = 데이터베이스용 내보내기
+s009 = 내보내기…
+s010 = 외부 참조
+s011 = 형식
+s012 = 수식(텍스트 및 값)
+s013 = 레벨 및 룸
+s014 = 재료
+s015 = 매개변수 및 값
+s016 = 미리 보기(PNG)
+s017 = SI 단위(m, m², m³, rad)
+s018 = SQLite (.sqlite)
+s019 = 선택 항목만
+s020 = 고정 키(height, width…) + 인터페이스 언어 레이블
+s021 = 고정 키만
+s022 = 이 파일은 읽기 전용 스냅샷입니다. 데이터베이스에서 변경한 내용은 프로젝트로 돌아오지 않습니다.
+s023 = 프로젝트를 읽기 전용 SQLite 파일로, 어떤 데이터베이스 도구로도 조회 가능
+s024 = 프로젝트 단위(mm, m², m³)
+s025 = 단위
+s026 = 뷰 및 시트
+s027 = 활성 뷰에서 보이는 항목
+s028 = 테이블 {n}개

@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# export-db plugin strings: `id = text`; ids from the English text.
+s000 = 3D バウンディングボックス
+s001 = 列名
+s002 = コンポーネント
+s003 = 内容
+s004 = データベース (SQLite)…
+s005 = 要素
+s006 = 要素とタイプ
+s007 = プロジェクト全体
+s008 = データベース用に書き出し
+s009 = 書き出し…
+s010 = 外部参照
+s011 = 形式
+s012 = 数式（テキストと値）
+s013 = レベルと部屋
+s014 = マテリアル
+s015 = パラメータと値
+s016 = プレビュー (PNG)
+s017 = SI 単位（m、m²、m³、rad）
+s018 = SQLite (.sqlite)
+s019 = 選択のみ
+s020 = 固定キー（height、width…）+ インターフェース言語のラベル
+s021 = 固定キーのみ
+s022 = このファイルは読み取り専用のスナップショットです。データベースでの変更はプロジェクトに戻りません。
+s023 = プロジェクトを読み取り専用の SQLite ファイルとして。任意のデータベースツールで照会できます
+s024 = プロジェクトの単位（mm、m²、m³）
+s025 = 単位
+s026 = ビューとシート
+s027 = アクティブビューで表示
+s028 = {n} 個のテーブル

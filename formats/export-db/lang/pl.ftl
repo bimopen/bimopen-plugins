@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# export-db plugin strings: `id = text`; ids from the English text.
+s000 = Ramki ograniczające 3D
+s001 = Nazwy kolumn
+s002 = Komponenty
+s003 = Zawartość
+s004 = Baza danych (SQLite)…
+s005 = Elementy
+s006 = Elementy i typy
+s007 = Cały projekt
+s008 = Eksport do bazy danych
+s009 = Eksportuj…
+s010 = Odniesienia zewnętrzne
+s011 = Format
+s012 = Formuły (tekst i wartość)
+s013 = Poziomy i pomieszczenia
+s014 = Materiały
+s015 = Parametry i wartości
+s016 = Podglądy (PNG)
+s017 = Jednostki SI (m, m², m³, rad)
+s018 = SQLite (.sqlite)
+s019 = Tylko zaznaczenie
+s020 = Stałe klucze (height, width…) + etykiety w języku interfejsu
+s021 = Tylko stałe klucze
+s022 = Plik jest migawką tylko do odczytu: zmiany w bazie danych nie wracają do projektu.
+s023 = Projekt jako plik SQLite tylko do odczytu, do odpytywania dowolnym narzędziem bazodanowym
+s024 = Projektu (mm, m², m³)
+s025 = Jednostki
+s026 = Widoki i arkusze
+s027 = Widoczne w aktywnym widoku
+s028 = tabele: {n}
