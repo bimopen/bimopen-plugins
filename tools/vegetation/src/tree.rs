@@ -1020,8 +1020,9 @@ pub fn greens(id: &str) -> (V, V) {
     GREENS.iter().find(|g| g.0 == id).map_or((hx("#56653a"), hx("#6b7546")), |g| (hx(g.1), hx(g.2)))
 }
 
-/// LEAF_BEGIN's colour of the card at `ip` for the seasonal look (crown centre `cc`, plant height `h`).
-fn leaf_colour(ip: V, lk: &Look, cc: V, h: f64) -> [f32; 3] {
+/// LEAF_BEGIN's colour of the card at `ip` (`ipb`: its origin in the plant, ipB) for the seasonal look
+/// (crown centre `cc`, plant height `h`).
+fn leaf_colour(ip: V, ipb: V, lk: &Look, cc: V, h: f64) -> [f32; 3] {
     let hh = h21(ip[0] * 13.1 + ip[1] * 3.7, ip[2] * 13.1 + ip[1] * 3.7);
     let h2 = h21(ip[0] * 5.3 + ip[1], ip[2] * 5.3 + ip[1]);
     let g = add(lk.g1, mul(sub(lk.g2, lk.g1), h2));
@@ -1030,8 +1031,8 @@ fn leaf_colour(ip: V, lk: &Look, cc: V, h: f64) -> [f32; 3] {
     let t = sstep(hh * 0.75 - 0.05, hh * 0.75 + 0.3, lk.aut);
     let mut c = add(g, mul(sub(a, g), t));
     c = add(c, mul(sub([c[0] * 1.15, c[1] * 1.2, c[2] * 0.85], c), lk.young));
-    let k = (ip[1] / h.max(0.1)).clamp(0.0, 1.0);
-    let d = sub(ip, cc);
+    let k = (ipb[1] / h).clamp(0.0, 1.0);
+    let d = sub(ipb, cc);
     let inner = (dot(d, d).sqrt() / (h * 0.35).max(0.3)).clamp(0.0, 1.0);
     c = mul(c, (0.55 + 0.45 * inner) * (0.8 + 0.3 * k) * (0.85 + 0.3 * h2));
     let old = (1.0 - inner) * if h21(ip[2] * 7.7, ip[1] * 7.7) >= 0.7 { 1.0 } else { 0.0 };
@@ -1090,7 +1091,7 @@ pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc
         let o = zup(v3(l.o[0], l.o[1] as f32 as f64 + y_off, l.o[2]));
         let (c0, c1, c2) = (zup(mul(l.c[0], k)), zup(mul(l.c[1], k)), zup(mul(l.c[2], k)));
         for r in 0..3 { m.inst.extend([c0[r], c1[r], c2[r], o[r]]); }
-        m.inst.extend(leaf_colour(ip, lk, cc, h));
+        m.inst.extend(leaf_colour(ip, l.o, lk, cc, h));
     }
 }
 
@@ -1190,7 +1191,7 @@ pub fn plant_parts(s: &Species, lod: u8, seed: u32, ss: &crate::season::SeasonSt
     let o = built(&sp, seed);
     let st = lod_plant(o.n, o.tall, LOD_DIST[lod.min(2) as usize]);
     let y_off = -0.15;
-    let (lk, fk, bloom) = apply_season(sp.id, &sp, ss);
+    let (lk, fk, bloom) = apply_season_g(sp.id, &sp, ss, s.leaf_colour.as_deref().zip(s.leaf_colour_2.as_deref()));
     // Twigs only at the finest level; the main branches otherwise (the mockup's far bark).
     let bark = bark_mesh(&o, if st.bark_full || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
     let mut leaves: [Mesh; 8] = std::array::from_fn(|_| empty());
@@ -1397,9 +1398,12 @@ fn warm_clamp(c: V) -> V { let h = to_hsl(c); if h[0] > 0.17 && h[0] < 0.97 { fr
 fn dry_look() -> Look { let (a, b) = (hexv("#6e5a38"), hexv("#8a7448")); Look { leaf: 1.0, aut: 0.0, young: 0.0, g1: a, g2: b, a: [a, b, [0.0; 3], [0.0; 3]] } }
 
 /// applySeason: leaf and flower looks of species (or hedge type) the species
-pub fn apply_season(id: &str, sp: &Sp, ss: &crate::season::SeasonState) -> (Look, Look, bool) {
+pub fn apply_season(id: &str, sp: &Sp, ss: &crate::season::SeasonState) -> (Look, Look, bool) { apply_season_g(id, sp, ss, None) }
+
+/// applySeason with a type's own greens `g` (addType's g1, g2 over its species').
+pub fn apply_season_g(id: &str, sp: &Sp, ss: &crate::season::SeasonState, g: Option<(&str, &str)>) -> (Look, Look, bool) {
     let row = SEASON_ROWS.iter().find(|r| r.0 == id);
-    let (g1, g2) = row.map_or(greens(id), |r| (hexv(r.1), hexv(r.2)));
+    let (g1, g2) = match g { Some((a, b)) => (hexv(a), hexv(b)), None => row.map_or(greens(id), |r| (hexv(r.1), hexv(r.2))) };
     let (a1, a2) = row.map_or((g1, g2), |r| (hexv(r.3), hexv(r.4)));
     let ever = row.is_some_and(|r| r.5);
     let lk = if ever {
@@ -1849,6 +1853,37 @@ mod port_metrics {
             let (o, d, r) = shot_metrics(&s.name, h, c);
             println!("METRIC\t{}\t{o}\t{d}\t{r:.5}", s.name);
         }
+    }
+    /// Every type's mean leaf colour (LEAF_BEGIN's vLC) at the reference date (`cargo test dump_leaf_colours -- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn dump_leaf_colours() {
+        for s in crate::season::species() {
+            let doy = std::env::var("DOY").ok().and_then(|d| d.parse().ok()).unwrap_or(298.0);
+            let p = plant_parts(&s, 0, 1, &crate::season::season_state(41.9, doy));
+            let (mut c, mut n) = ([0.0f64; 3], 0usize);
+            for m in &p.leaves { for r in m.inst.chunks_exact(15) { for k in 0..3 { c[k] += r[12 + k] as f64; } n += 1; } }
+            let n1 = n.max(1) as f64;
+            println!("C|{}|{n}|{:.5}|{:.5}|{:.5}", s.name, c[0] / n1, c[1] / n1, c[2] / n1);
+        }
+    }
+    /// Every type's mean leaf colour (vLC) on 25 October at latitude 41.9 equals the mockup's
+    /// (mockup_colours.txt: id|name|cards|r|g|b, exported from its JavaScript).
+    #[test]
+    fn mockup_colours() {
+        let all = crate::season::species();
+        let mut n = 0;
+        for l in include_str!("mockup_colours.txt").lines() {
+            let f: Vec<&str> = l.split('|').collect();
+            let s = all.iter().find(|s| s.name == f[2]).expect(f[2]);
+            let p = plant_parts(s, 0, 1, &crate::season::season_state(41.9, 298.0));
+            let (mut c, mut k) = ([0.0f64; 3], 0usize);
+            for m in &p.leaves { for r in m.inst.chunks_exact(15) { for j in 0..3 { c[j] += r[12 + j] as f64; } k += 1; } }
+            assert_eq!(k.to_string(), f[3], "{} cards", f[2]);
+            for j in 0..3 { assert!((c[j] / k.max(1) as f64 - f[4 + j].parse::<f64>().unwrap()).abs() < 2e-4, "{} channel {j}", f[2]); }
+            n += 1;
+        }
+        assert_eq!(n, 83);
     }
     /// The reference's numbers for the same shot (plant at the origin, its cards ranked alike).
     #[test]

@@ -16,6 +16,9 @@ pub struct Species {
     pub flower: Option<Flower>, pub fruit: Option<Fruit>,
     /// A type of another species (an old olive, a clipped cypress): its form, at its own size.
     #[serde(default)] pub base: Option<String>,
+    /// Such a type's own leaf greens (the old olive's).
+    #[serde(default)] pub leaf_colour: Option<String>,
+    #[serde(default)] pub leaf_colour_2: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]

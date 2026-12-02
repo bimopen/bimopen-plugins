@@ -674,8 +674,10 @@ fn plant_rows(parts: &mut crate::tree::Parts, ty: &serde_json::Value, inst: &ser
     // A type of another species compares with that species' rows (its own colours read as changed).
     let all = serde_json::from_str::<Vec<serde_json::Value>>(include_str!("species.json")).unwrap_or_default();
     let own = all.iter().find(|p| p["name"] == name).cloned().unwrap_or_default();
-    let mut d = own["base"].as_str().and_then(|b| all.iter().find(|p| p["name"] == b).cloned()).unwrap_or(own);
+    let mut d = own["base"].as_str().and_then(|b| all.iter().find(|p| p["name"] == b).cloned()).unwrap_or(own.clone());
     crate::manifest::type_rows(&mut d);
+    // (Its own leaf greens are already its leaves' colours.)
+    for k in ["leaf_colour", "leaf_colour_2"] { if own[k].is_string() { d[k] = own[k].clone(); } }
     let changed = |k: &str| ty.get(k).is_some_and(|v| *v != d[k]);
     let num = |k: &str| ty[k].as_f64().or(d[k].as_f64()).unwrap_or(0.0);
     let ratio = |k: &str| -> [f32; 3] {
