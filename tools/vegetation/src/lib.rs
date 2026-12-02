@@ -164,6 +164,19 @@ impl Guest for Site {
         let var = inst["variation"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
         // "Wind response" 0: the plant stands still.
         if inst["wind"].as_f64().is_some_and(|w| w < 0.01) { out.materials.iter_mut().for_each(|m| m.sways = false); }
+        // Each part's stand-in far from the eye: a few triangles round it (the host's "@far").
+        // The crown as one blob on its first part, the trunk as a thin one, the rest none.
+        let parts: Vec<&Mesh> = out.meshes.iter().filter(|m| m.key.starts_with(&key)).collect();
+        let crown: Vec<&Mesh> = parts.iter().copied().filter(|m| m.key.contains("/crown")).collect();
+        let fars: Vec<Mesh> = parts
+            .iter()
+            .map(|m| match () {
+                _ if m.key.ends_with("/trunk") => far_of(m, &[m]),
+                _ if crown.first().is_some_and(|c| c.key == m.key) => far_of(m, &crown),
+                _ => far_of(m, &[]),
+            })
+            .collect();
+        out.meshes.extend(fars);
         for (i, p) in pts.iter().enumerate() {
             let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
             let j = 1.0 + (crate::lawn::h21(seed as f64 * 1.37 + i as f64 * 7.1, 3.3) - 0.5) * 0.3 * var;
@@ -759,6 +772,52 @@ fn hex(c: &str) -> (f32, f32, f32) {
 
 fn mesh(key: String, m: crate::shape::Mesh, material: &str) -> Mesh {
     Mesh { key, positions: m.pos, normals: m.nrm, uvs: m.uv, sway: m.sway, colors: m.col, instances: m.inst, indices: m.idx, material: material.into() }
+}
+
+/// Mesh `m`'s stand-in far from the eye (key `<key>@far`): 20 triangles, a ten-sided double
+/// pyramid round `round` (all their instances), its normals outward, at `m`'s mean image
+/// coordinate and colour; with nothing round, none (nothing drawn far away).
+fn far_of(m: &Mesh, round: &[&Mesh]) -> Mesh {
+    let key = format!("{}@far", m.key);
+    let empty = Mesh { key: key.clone(), positions: vec![], normals: vec![], uvs: vec![], sway: vec![], colors: vec![], instances: vec![], indices: vec![], material: m.material.clone() };
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    let mut grow = |p: [f32; 3]| for k in 0..3 { lo[k] = lo[k].min(p[k]); hi[k] = hi[k].max(p[k]); };
+    for x in round {
+        let pts: Vec<[f32; 3]> = x.positions.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+        if x.instances.len() >= 15 {
+            for r in x.instances.chunks_exact(15) {
+                for p in &pts { grow(std::array::from_fn(|k| r[k * 4] * p[0] + r[k * 4 + 1] * p[1] + r[k * 4 + 2] * p[2] + r[k * 4 + 3])); }
+            }
+        } else {
+            pts.iter().for_each(|p| grow(*p));
+        }
+    }
+    if lo[0] > hi[0] { return empty; }
+    let c = std::array::from_fn::<f32, 3, _>(|k| (lo[k] + hi[k]) / 2.0);
+    // (The cards fill the crown loosely: a little inside its box.)
+    let r = std::array::from_fn::<f32, 3, _>(|k| ((hi[k] - lo[k]) / 2.0 * 0.85).max(0.01));
+    let mean = |v: &[f32], n: usize| -> Vec<f32> { let count = (v.len() / n).max(1) as f32; (0..n).map(|k| v.iter().skip(k).step_by(n).sum::<f32>() / count).collect() };
+    let (uv, col) = (mean(&m.uvs, 2), mean(&m.colors, 3));
+    let mut f = Mesh { key, positions: vec![], normals: vec![], uvs: vec![], sway: vec![], colors: vec![], instances: vec![], indices: vec![], material: m.material.clone() };
+    let mut vertex = |d: [f32; 3]| {
+        let n = [d[0] / r[0], d[1] / r[1], d[2] / r[2]];
+        let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
+        f.positions.extend([c[0] + d[0], c[1] + d[1], c[2] + d[2]]);
+        f.normals.extend(n.map(|x| x / l));
+        if !m.uvs.is_empty() { f.uvs.extend(&uv); }
+        if !m.colors.is_empty() { f.colors.extend(&col); }
+    };
+    vertex([0.0, 0.0, r[2]]);
+    vertex([0.0, 0.0, -r[2]]);
+    for i in 0..10 {
+        let a = std::f32::consts::TAU * i as f32 / 10.0;
+        vertex([r[0] * a.cos(), r[1] * a.sin(), 0.0]);
+    }
+    for i in 0..10u32 {
+        let (a, b) = (2 + i, 2 + (i + 1) % 10);
+        f.indices.extend([0, a, b, 1, b, a]);
+    }
+    f
 }
 
 fn points(data: &[u8]) -> Vec<Point2> {
