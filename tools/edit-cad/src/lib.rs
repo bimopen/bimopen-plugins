@@ -21,14 +21,14 @@ pub const CLEAN: &[(&str, &str, &str)] = &[
 /// The manifest: the command, its mode and the mode's panels.
 pub fn manifest() -> String {
     let mut commands = vec![
-        json!({ "id": "edit-cad", "label": "Edit CAD", "place": "ribbon:Collega e importa", "mode": "cad",
+        json!({ "id": "edit-cad", "icon": "icons/edit-cad.svg", "label": "Edit CAD", "place": "ribbon:Collega e importa", "mode": "cad",
                 "tip": "Opens the selected linked DWG or DXF in a 2D editing environment: layers, duplicates, Z values, polylines, texts, position" }),
-        json!({ "id": "cad-finish", "label": "Finish edit", "ends_mode": true, "tip": "Saves the file with a .bak copy and reloads the link" }),
-        json!({ "id": "cad-cancel", "label": "Cancel edit", "ends_mode": true, "tip": "Discards every change to the drawing" }),
-        json!({ "id": "cad-la", "label": "Layer", "tip": "Shows or hides a layer (LA)", "ok": "Apply", "dialog": [
+        json!({ "id": "cad-finish", "icon": "icons/cad-finish.svg", "label": "Finish edit", "ends_mode": true, "tip": "Saves the file with a .bak copy and reloads the link" }),
+        json!({ "id": "cad-cancel", "icon": "icons/cad-cancel.svg", "label": "Cancel edit", "ends_mode": true, "tip": "Discards every change to the drawing" }),
+        json!({ "id": "cad-la", "icon": "icons/cad-la.svg", "label": "Layer", "tip": "Shows or hides a layer (LA)", "ok": "Apply", "dialog": [
             { "key": "layer", "label": "Layer", "kind": "choice", "choices_from": true },
             { "key": "visible", "label": "Visible", "kind": "bool", "default": false }] }),
-        json!({ "id": "cad-al", "label": "Align to project", "tip": "Moves and rotates the drawing onto the project (AL)", "ok": "Apply", "dialog": [
+        json!({ "id": "cad-al", "icon": "icons/cad-al.svg", "label": "Align to project", "tip": "Moves and rotates the drawing onto the project (AL)", "ok": "Apply", "dialog": [
             { "key": "x", "label": "Move X (m)", "kind": "number", "default": 0.0 },
             { "key": "y", "label": "Move Y (m)", "kind": "number", "default": 0.0 },
             { "key": "rotate", "label": "Rotate (°)", "kind": "number", "default": 0.0 }] }),
@@ -42,7 +42,7 @@ pub fn manifest() -> String {
                                { "key": "height", "label": "Text height (mm)", "kind": "text", "default": "" }]),
             _ => json!([{ "label": "Delete duplicates", "kind": "label" }]),
         };
-        commands.push(json!({ "id": id, "label": label, "tip": tip, "ok": "Apply", "dialog": dialog }));
+        commands.push(json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip, "ok": "Apply", "dialog": dialog }));
     }
     json!({
         "panel": { "label": "Edit CAD" },

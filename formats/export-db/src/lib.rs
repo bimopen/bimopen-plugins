@@ -95,7 +95,7 @@ pub fn manifest() -> String {
     json!({
         "panel": { "label": "Export for database" },
         "commands": [{
-            "id": "export-db", "label": "Database (SQLite)…", "ok": "Export…", "place": "export",
+            "id": "export-db", "icon": "icons/export-db.svg", "label": "Database (SQLite)…", "ok": "Export…", "place": "export",
             "tip": "The project as a read-only SQLite file, to query with any database tool",
             "dialog": [
                 { "key": "format", "label": "Format", "kind": "choice", "default": "sqlite", "choices": [{ "value": "sqlite", "label": "SQLite (.sqlite)" }] },
