@@ -81,3 +81,4 @@ s076 = Finestra X1 (m)
 s077 = Finestra Y1 (m)
 s078 = Finestra X2 (m)
 s079 = Finestra Y2 (m)
+s080 = Seleziona un DWG o DXF collegato

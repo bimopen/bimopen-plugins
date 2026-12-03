@@ -45,7 +45,7 @@ pub const MODIFY: &[(&str, &str, &str, &str, &str)] = &[
 /// The manifest: the command, its mode, the mode's panels and aliases.
 pub fn manifest() -> String {
     let mut commands = vec![
-        json!({ "id": "edit-cad", "icon": "icons/edit-cad.svg", "label": "Edit CAD", "place": "ribbon:Collega e importa", "mode": "cad",
+        json!({ "id": "edit-cad", "icon": "icons/edit-cad.svg", "label": "Edit CAD", "place": "selection", "mode": "cad", "needs_selected": "drawing", "needs_tip": "Select a linked DWG or DXF",
                 "tip": "Opens the selected linked DWG or DXF in a 2D editing environment: layers, duplicates, Z values, polylines, texts, position" }),
         json!({ "id": "cad-finish", "icon": "icons/cad-finish.svg", "label": "Finish edit", "ends_mode": true, "tip": "Saves the file with a .bak copy and reloads the link" }),
         json!({ "id": "cad-cancel", "icon": "icons/cad-cancel.svg", "label": "Cancel edit", "ends_mode": true, "tip": "Discards every change to the drawing" }),
