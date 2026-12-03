@@ -1,1 +1,1 @@
-{ "id": "edit-cad", "version": "0.1.0", "api": "0.3", "world": "command", "name": "Edit CAD", "license": "AGPL-3.0-or-later" }
+{ "id": "edit-cad", "version": "0.1.0", "api": "0.4", "world": "command", "name": "Edit CAD", "license": "AGPL-3.0-or-later" }

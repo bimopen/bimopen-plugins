@@ -79,3 +79,11 @@ fn picker_filters_as_the_mockup_cards() {
     assert!(pick(&json!({"category": "Counter-wall"})).iter().all(|(s, _)| s.category == "Counter-wall"));
     assert!(pick(&json!({"rw": 200})).is_empty());
 }
+
+#[test]
+fn section_band_edges_match_the_mockup_thickness() {
+    let s = systems()[1].clone();
+    let e = drywall::host::band_edges(&s);
+    assert_eq!(e.len(), 6);
+    assert!((e[5] * 1000.0 - thickness(&s)).abs() < 1e-9, "{e:?}");
+}
