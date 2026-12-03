@@ -1,0 +1,29 @@
+cad-a	M4 18a9 9 0 0 1 16 0
+cad-al	M4 20h16 M4 20V4 M9 15l6-6 M11 9h4v4
+cad-br	M4 12h6 M14 12h6 M10 8v8 M14 8v8
+cad-c	M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0
+cad-cancel	M6 6l12 12 M18 6L6 18
+cad-co	M8 8h11v11H8z M5 16V5h11
+cad-dd	M4 9h12 M8 13h12 M14 5l4 4-4 4
+cad-e	M6 6l12 12 M18 6L6 18 M4 4h16
+cad-ex	M4 12h12 M20 5v14 M13 9l3 3-3 3
+cad-finish	M5 12l5 5 9-10
+cad-h	M4 4h16v16H4z M4 12l8-8 M4 20L20 4 M12 20l8-8
+cad-j	M4 18l4-10 5 6 3-8 4 12
+cad-l	M5 19L19 5
+cad-la	M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4
+cad-m	M12 3v18 M3 12h18 M12 3l-2 2 M12 3l2 2 M21 12l-2-2 M21 12l-2 2
+cad-mi	M12 3v18 M9 6L4 18h5z M15 6l5 12h-5z
+cad-o	M4 8h16 M4 16h16 M12 9v6
+cad-pl	M4 18l5-8 5 4 6-9
+cad-ro	M20 12a8 8 0 1 1-3-6.2 M20 4v4h-4
+cad-ru	M5 7h14 M9 7V5h6v2 M7 7l1 13h8l1-13 M10 11v6 M14 11v6
+cad-s	M4 16h8l4-8h4 M13 4h8v8h-8z M15 12l3 3
+cad-sc	M4 20V10h10v10z M14 10l6-6 M15 4h5v5
+cad-t	M6 6h12 M12 6v13
+cad-tr	M4 12h10 M14 5v14 M17 9l3 3-3 3
+cad-ts	M5 6V4h14v2 M12 4v16 M9 20h6
+cad-ul	M4 6h7 M4 18h7 M11 6l5 6-5 6 M16 12h4
+cad-x	M6 6h5v5H6z M13 13h5v5h-5z M11 11l2 2
+cad-z0	M12 3v12 M8 11l4 4 4-4 M4 19h16
+edit-cad	M4 20h4l10-10-4-4L4 16z M13 7l4 4 M3 3h7 M3 3v7
