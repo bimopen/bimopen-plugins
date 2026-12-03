@@ -160,7 +160,11 @@ pub fn join_polylines(d: &mut Value, tol: f64) -> usize {
                     None
                 };
                 if let Some((front, x)) = add {
-                    if front { pts.insert(0, x) } else { pts.push(x) }
+                    if front {
+                        pts.insert(0, x)
+                    } else {
+                        pts.push(x)
+                    }
                     used[j] = true;
                     joined += 1;
                     grew = true;

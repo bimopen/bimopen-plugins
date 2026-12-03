@@ -5,6 +5,7 @@
 //! `Finish edit` has the host write it back with a `.bak` copy and reload it.
 
 pub mod clean;
+pub mod layers;
 
 use serde_json::{Value, json};
 
@@ -49,9 +50,7 @@ pub fn manifest() -> String {
                 "tip": "Opens the selected linked DWG or DXF in a 2D editing environment: layers, duplicates, Z values, polylines, texts, position" }),
         json!({ "id": "cad-finish", "icon": "icons/cad-finish.svg", "label": "Finish edit", "ends_mode": true, "tip": "Saves the file with a .bak copy and reloads the link" }),
         json!({ "id": "cad-cancel", "icon": "icons/cad-cancel.svg", "label": "Cancel edit", "ends_mode": true, "tip": "Discards every change to the drawing" }),
-        json!({ "id": "cad-la", "icon": "icons/cad-la.svg", "label": "Layer", "tip": "Shows or hides a layer (LA)", "ok": "Apply", "dialog": [
-            { "key": "layer", "label": "Layer", "kind": "choice", "choices_from": true },
-            { "key": "visible", "label": "Visible", "kind": "bool", "default": false }] }),
+        json!({ "id": "cad-la", "icon": "icons/cad-la.svg", "label": "Layer", "tip": "Layer properties: on, freeze, lock, colour, linetype, lineweight, current (LA)" }),
         json!({ "id": "cad-al", "icon": "icons/cad-al.svg", "label": "Align to project", "tip": "Moves and rotates the drawing onto the project (AL)", "ok": "Apply", "dialog": [
             { "key": "x", "label": "Move X (m)", "kind": "number", "default": 0.0 },
             { "key": "y", "label": "Move Y (m)", "kind": "number", "default": 0.0 },
@@ -63,11 +62,17 @@ pub fn manifest() -> String {
         json!({ "id": "cad-x", "icon": "icons/cad-x.svg", "label": "Explode blocks", "tip": "Blocks become their objects (X)", "ok": "Apply", "dialog": [{ "label": "Explode blocks", "kind": "label" }] }),
     ];
     for (id, label, tip, tool, shape) in DRAW {
-        commands.push(json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip, "tool": tool, "shape": shape, "line_style_prefix": "CAD: " }));
+        commands.push(
+            json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip, "tool": tool, "shape": shape, "line_style_prefix": "CAD: " }),
+        );
     }
     for (id, label, tip, tool, engine) in MODIFY {
         let mut c = json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip });
-        if tool.is_empty() { c["engine"] = json!(engine) } else { c["tool"] = json!(tool) }
+        if tool.is_empty() {
+            c["engine"] = json!(engine)
+        } else {
+            c["tool"] = json!(tool)
+        }
         commands.push(c);
     }
     for (id, label, tip) in CLEAN {
@@ -83,9 +88,32 @@ pub fn manifest() -> String {
     }
     let ids = |v: &[&str]| v.iter().map(|s| json!(s)).collect::<Vec<_>>();
     let aliases: serde_json::Map<String, Value> = [
-        ("L", "cad-l"), ("PL", "cad-pl"), ("A", "cad-a"), ("C", "cad-c"), ("T", "cad-t"), ("H", "cad-h"),
-        ("M", "cad-m"), ("CO", "cad-co"), ("RO", "cad-ro"), ("MI", "cad-mi"), ("SC", "cad-sc"), ("S", "cad-s"), ("TR", "cad-tr"), ("EX", "cad-ex"), ("O", "cad-o"), ("BR", "cad-br"), ("E", "cad-e"),
-        ("RU", "cad-ru"), ("UL", "cad-ul"), ("X", "cad-x"), ("DD", "cad-dd"), ("Z0", "cad-z0"), ("J", "cad-j"), ("AL", "cad-al"), ("TS", "cad-ts"), ("LA", "cad-la"),
+        ("L", "cad-l"),
+        ("PL", "cad-pl"),
+        ("A", "cad-a"),
+        ("C", "cad-c"),
+        ("T", "cad-t"),
+        ("H", "cad-h"),
+        ("M", "cad-m"),
+        ("CO", "cad-co"),
+        ("RO", "cad-ro"),
+        ("MI", "cad-mi"),
+        ("SC", "cad-sc"),
+        ("S", "cad-s"),
+        ("TR", "cad-tr"),
+        ("EX", "cad-ex"),
+        ("O", "cad-o"),
+        ("BR", "cad-br"),
+        ("E", "cad-e"),
+        ("RU", "cad-ru"),
+        ("UL", "cad-ul"),
+        ("X", "cad-x"),
+        ("DD", "cad-dd"),
+        ("Z0", "cad-z0"),
+        ("J", "cad-j"),
+        ("AL", "cad-al"),
+        ("TS", "cad-ts"),
+        ("LA", "cad-la"),
     ]
     .iter()
     .map(|(k, v)| (k.to_string(), json!(v)))
@@ -98,8 +126,8 @@ pub fn manifest() -> String {
             "aliases": aliases,
             "keys": { "F3": "snaps", "F7": "grid", "F8": "ortho", "F9": "linear", "F10": "angular", "F11": "tracking" },
             "look": { "background": [24, 27, 33], "grid": [72, 80, 92], "step": 1.0, "crosshair": true, "axes": true, "dynamic_input": true },
-            "tint": { "keep_style_prefix": "CAD: ", "rest": [175, 175, 175] },
-            "palette": { "title": "Layer", "command": "cad-la", "key": "layer", "toggle": "visible" },
+            "tint": { "keep_style_prefix": "CAD: ", "rest": [175, 175, 175], "unpickable_from": "cad-la" },
+            "palette": { "command": "cad-la", "views": [{ "key": "layer", "label": "Layer" }, { "key": "props", "label": "Properties" }] },
             "panels": [
             { "label": "Edit CAD", "always": true, "commands": ids(&["cad-finish", "cad-cancel"]) },
             { "label": "Layer", "always": true, "commands": ids(&["cad-la"]) }],
@@ -162,7 +190,12 @@ pub fn act(id: &str, args: &Value, e: &Value) -> Result<(Value, Value, usize), S
         "cad-dd" => clean::delete_duplicates(&mut d, 0.0005),
         "cad-z0" => clean::flatten(&mut d),
         "cad-j" => clean::join_polylines(&mut d, 0.0005),
-        "cad-ts" => clean::texts(&mut d, args["find"].as_str().unwrap_or(""), args["replace"].as_str().unwrap_or(""), args["height"].as_str().and_then(|h| h.trim().parse::<f64>().ok()).map(|h| h / 1000.0)),
+        "cad-ts" => clean::texts(
+            &mut d,
+            args["find"].as_str().unwrap_or(""),
+            args["replace"].as_str().unwrap_or(""),
+            args["height"].as_str().and_then(|h| h.trim().parse::<f64>().ok()).map(|h| h / 1000.0),
+        ),
         "cad-la" => clean::layer_visible(&mut d, args["layer"].as_str().unwrap_or(""), args["visible"].as_bool().unwrap_or(false)),
         "cad-x" => 0,
         "cad-s" => {
@@ -179,9 +212,89 @@ pub fn act(id: &str, args: &Value, e: &Value) -> Result<(Value, Value, usize), S
     Ok((d, extra, n))
 }
 
+/// The looks of the selected lines (their line styles `CAD: …`).
+pub fn selection_looks(query: Query) -> Vec<layers::Look> {
+    let sel = q(query, "selection", json!({})).unwrap_or_default();
+    sel.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_u64)
+        .filter_map(|id| {
+            let e = q(query, "element", json!({ "id": id })).ok()?;
+            let st = find_u64(&e, "line_style")?;
+            let s = q(query, "element", json!({ "id": st })).ok()?;
+            layers::parse_style(find_str(&s, "name")?)
+        })
+        .collect()
+}
+
+/// The first value under `key` anywhere in `v` (element data are wrapped by kind).
+fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+    match v {
+        Value::Object(m) => m.get(key).or_else(|| m.values().find_map(|x| find(x, key))),
+        Value::Array(a) => a.iter().find_map(|x| find(x, key)),
+        _ => None,
+    }
+}
+fn find_u64(v: &Value, key: &str) -> Option<u64> {
+    find(v, key)?.as_u64()
+}
+fn find_str<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    find(v, key)?.as_str()
+}
+
+/// The palette's state.
+pub static UI: std::sync::Mutex<Option<layers::Ui>> = std::sync::Mutex::new(None);
+
+/// The palette's preview: the view asked (`palette`), or the locked layers' styles (`unpickable`).
+pub fn palette_preview(query: Query, a: &Value, e: &Value) -> Option<String> {
+    let d = &e["drawing"];
+    if a.get("unpickable").is_some() {
+        return Some(json!(layers::locked_styles(d)).to_string());
+    }
+    let view = a.get("palette")?.as_str()?;
+    let sel = selection_looks(query);
+    let mut g = UI.lock().unwrap_or_else(|e| e.into_inner());
+    let ui = g.get_or_insert_with(Default::default);
+    let mut v = if view == "props" { layers::props_view(d, e["name"].as_str().unwrap_or(""), &sel) } else { layers::layer_view(d, ui) };
+    v["counts"] = json!({ "props": sel.len() });
+    Some(v.to_string())
+}
+
+/// A palette change: the new drawing for the host's `set`, or a `restyle` of the selection.
+pub enum Change {
+    Drawing(Value, String),
+    Restyle(String, Value),
+    Nothing(String),
+}
+
+pub fn palette_change(query: Query, a: &Value, e: &Value) -> Result<Change, String> {
+    if a["view"] == "props" {
+        let f = a["field"].as_str().unwrap_or("");
+        return Ok(match layers::restyle(f, &a["value"]) {
+            Some((k, v)) => Change::Restyle(k, v),
+            None => Change::Nothing(String::new()),
+        });
+    }
+    let mut d = e["drawing"].clone();
+    let before = d.clone();
+    let sel: Vec<String> = selection_looks(query).into_iter().map(|l| l.0).collect();
+    let mut g = UI.lock().unwrap_or_else(|e| e.into_inner());
+    let msg = layers::apply(&mut d, g.get_or_insert_with(Default::default), a, &sel)?;
+    Ok(if d == before { Change::Nothing(msg) } else { Change::Drawing(d, msg) })
+}
+
 /// The layers of the drawing, as a dialog's choices.
 pub fn layer_choices(e: &Value) -> String {
-    json!(e["drawing"]["layers"].as_array().into_iter().flatten().map(|l| json!({ "value": l["name"], "label": l["name"], "on": l["visible"] != false })).collect::<Vec<_>>()).to_string()
+    json!(
+        e["drawing"]["layers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|l| json!({ "value": l["name"], "label": l["name"], "on": l["visible"] != false }))
+            .collect::<Vec<_>>()
+    )
+    .to_string()
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -213,6 +326,20 @@ mod plugin {
                     crate::set_editing(None);
                     edit(if id == "cad-finish" { "end" } else { "cancel" })
                 }
+                "cad-la" => {
+                    let a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
+                    return match crate::palette_change(&query, &a, &e)? {
+                        crate::Change::Drawing(d, msg) => {
+                            document::run("cadedit", &json!({ "id": cad, "action": "set", "drawing": d }).to_string());
+                            Ok(msg)
+                        }
+                        crate::Change::Restyle(field, value) => {
+                            document::run("cadedit", &json!({ "id": cad, "action": "restyle", "field": field, "value": value }).to_string());
+                            Ok(String::new())
+                        }
+                        crate::Change::Nothing(msg) => Ok(msg),
+                    };
+                }
                 _ => {
                     let a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
                     let (d, extra, n) = crate::act(&id, &a, &e)?;
@@ -229,6 +356,9 @@ mod plugin {
         fn preview(id: String, args: String) -> String {
             let Ok((_, e)) = crate::selected(&query) else { return String::new() };
             let a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
+            if let Some(p) = crate::palette_preview(&query, &a, &e) {
+                return p;
+            }
             if a.get("choices").is_some() {
                 return crate::layer_choices(&e);
             }
