@@ -23,7 +23,17 @@
   "Yes": "نعم",
   "No": "لا",
   "Plasterboard": "لوح جبس",
-  "Metal studs and insulation": "قوائم معدنية وعزل"
+  "Metal studs and insulation": "قوائم معدنية وعزل",
+  "Category": "الفئة",
+  "Pick a drywall system by its performance": "اختر نظامًا حسب الأداء",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "الارتفاع ≥ (م)",
+  "all": "الكل",
+  "Partition": "قاطع",
+  "Counter-wall": "جدار مبطن",
+  "Lining": "تكسية",
+  "Shaft": "بئر خدمات"
  },
  "cs": {
   "Drywall": "Sádrokarton",
@@ -49,7 +59,17 @@
   "Yes": "Ano",
   "No": "Ne",
   "Plasterboard": "Sádrokartonová deska",
-  "Metal studs and insulation": "Kovové stojky a izolace"
+  "Metal studs and insulation": "Kovové stojky a izolace",
+  "Category": "Kategorie",
+  "Pick a drywall system by its performance": "Vybrat systém podle vlastností",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Výška ≥ (m)",
+  "all": "Vše",
+  "Partition": "Příčka",
+  "Counter-wall": "Předstěna",
+  "Lining": "Obklad",
+  "Shaft": "Šachta"
  },
  "de": {
   "Drywall": "Trockenbau",
@@ -75,7 +95,17 @@
   "Yes": "Ja",
   "No": "Nein",
   "Plasterboard": "Gipsplatte",
-  "Metal studs and insulation": "Metallständer und Dämmung"
+  "Metal studs and insulation": "Metallständer und Dämmung",
+  "Category": "Kategorie",
+  "Pick a drywall system by its performance": "Trockenbausystem nach Leistung wählen",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Höhe ≥ (m)",
+  "all": "Alle",
+  "Partition": "Trennwand",
+  "Counter-wall": "Vorsatzschale",
+  "Lining": "Beplankung",
+  "Shaft": "Schachtwand"
  },
  "en-GB": {
   "Drywall": "Plasterboard",
@@ -101,7 +131,17 @@
   "Yes": "Yes",
   "No": "No",
   "Plasterboard": "Plasterboard",
-  "Metal studs and insulation": "Metal studs and insulation"
+  "Metal studs and insulation": "Metal studs and insulation",
+  "Category": "Category",
+  "Pick a drywall system by its performance": "Pick a plasterboard system by its performance",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Height ≥ (m)",
+  "all": "all",
+  "Partition": "Partition",
+  "Counter-wall": "Counter-wall",
+  "Lining": "Lining",
+  "Shaft": "Shaft"
  },
  "es": {
   "Drywall": "Placa de yeso",
@@ -127,7 +167,17 @@
   "Yes": "Sí",
   "No": "No",
   "Plasterboard": "Placa de yeso",
-  "Metal studs and insulation": "Montantes metálicos y aislante"
+  "Metal studs and insulation": "Montantes metálicos y aislante",
+  "Category": "Categoría",
+  "Pick a drywall system by its performance": "Elegir un sistema por sus prestaciones",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Altura ≥ (m)",
+  "all": "Todas",
+  "Partition": "Tabique",
+  "Counter-wall": "Trasdosado",
+  "Lining": "Revestimiento",
+  "Shaft": "Patinillo"
  },
  "fr": {
   "Drywall": "Plaque de plâtre",
@@ -153,7 +203,17 @@
   "Yes": "Oui",
   "No": "Non",
   "Plasterboard": "Plaque de plâtre",
-  "Metal studs and insulation": "Montants métalliques et isolant"
+  "Metal studs and insulation": "Montants métalliques et isolant",
+  "Category": "Catégorie",
+  "Pick a drywall system by its performance": "Choisir un système par ses performances",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Hauteur ≥ (m)",
+  "all": "Toutes",
+  "Partition": "Cloison",
+  "Counter-wall": "Contre-cloison",
+  "Lining": "Doublage",
+  "Shaft": "Gaine technique"
  },
  "ja": {
   "Drywall": "乾式間仕切",
@@ -179,7 +239,17 @@
   "Yes": "はい",
   "No": "いいえ",
   "Plasterboard": "石膏ボード",
-  "Metal studs and insulation": "軽量鉄骨スタッドと断熱材"
+  "Metal studs and insulation": "軽量鉄骨スタッドと断熱材",
+  "Category": "カテゴリ",
+  "Pick a drywall system by its performance": "性能でシステムを選ぶ",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "高さ ≥ (m)",
+  "all": "すべて",
+  "Partition": "間仕切",
+  "Counter-wall": "ふかし壁",
+  "Lining": "ボード張り",
+  "Shaft": "シャフト"
  },
  "ko": {
   "Drywall": "건식벽체",
@@ -205,7 +275,17 @@
   "Yes": "예",
   "No": "아니요",
   "Plasterboard": "석고보드",
-  "Metal studs and insulation": "경량 스터드와 단열재"
+  "Metal studs and insulation": "경량 스터드와 단열재",
+  "Category": "카테고리",
+  "Pick a drywall system by its performance": "성능으로 시스템 선택",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "높이 ≥ (m)",
+  "all": "전체",
+  "Partition": "칸막이",
+  "Counter-wall": "덧벽",
+  "Lining": "마감",
+  "Shaft": "샤프트"
  },
  "pl": {
   "Drywall": "Płyty g-k",
@@ -231,7 +311,17 @@
   "Yes": "Tak",
   "No": "Nie",
   "Plasterboard": "Płyta gipsowa",
-  "Metal studs and insulation": "Słupki stalowe i izolacja"
+  "Metal studs and insulation": "Słupki stalowe i izolacja",
+  "Category": "Kategoria",
+  "Pick a drywall system by its performance": "Wybierz system według parametrów",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Wysokość ≥ (m)",
+  "all": "Wszystkie",
+  "Partition": "Ścianka działowa",
+  "Counter-wall": "Okładzina ścienna",
+  "Lining": "Obudowa",
+  "Shaft": "Szacht"
  },
  "pt-BR": {
   "Drywall": "Drywall",
@@ -257,7 +347,17 @@
   "Yes": "Sim",
   "No": "Não",
   "Plasterboard": "Chapa de gesso",
-  "Metal studs and insulation": "Montantes metálicos e isolante"
+  "Metal studs and insulation": "Montantes metálicos e isolante",
+  "Category": "Categoria",
+  "Pick a drywall system by its performance": "Escolher um sistema pelo desempenho",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Altura ≥ (m)",
+  "all": "Todas",
+  "Partition": "Divisória",
+  "Counter-wall": "Contraparede",
+  "Lining": "Revestimento",
+  "Shaft": "Shaft"
  },
  "ru": {
   "Drywall": "Гипсокартон",
@@ -283,7 +383,17 @@
   "Yes": "Да",
   "No": "Нет",
   "Plasterboard": "Гипсокартонный лист",
-  "Metal studs and insulation": "Металлические стойки и изоляция"
+  "Metal studs and insulation": "Металлические стойки и изоляция",
+  "Category": "Категория",
+  "Pick a drywall system by its performance": "Выбрать систему по характеристикам",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Высота ≥ (м)",
+  "all": "Все",
+  "Partition": "Перегородка",
+  "Counter-wall": "Облицовка",
+  "Lining": "Обшивка",
+  "Shaft": "Шахта"
  },
  "zh-CN": {
   "Drywall": "石膏板隔墙",
@@ -309,7 +419,17 @@
   "Yes": "是",
   "No": "否",
   "Plasterboard": "石膏板",
-  "Metal studs and insulation": "轻钢龙骨与保温"
+  "Metal studs and insulation": "轻钢龙骨与保温",
+  "Category": "类别",
+  "Pick a drywall system by its performance": "按性能选择系统",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "高度 ≥ (m)",
+  "all": "全部",
+  "Partition": "隔墙",
+  "Counter-wall": "贴面墙",
+  "Lining": "饰面",
+  "Shaft": "管井"
  },
  "zh-TW": {
   "Drywall": "石膏板隔間",
@@ -335,7 +455,17 @@
   "Yes": "是",
   "No": "否",
   "Plasterboard": "石膏板",
-  "Metal studs and insulation": "輕鋼立柱與隔熱"
+  "Metal studs and insulation": "輕鋼立柱與隔熱",
+  "Category": "品類",
+  "Pick a drywall system by its performance": "依性能選擇系統",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "高度 ≥ (m)",
+  "all": "全部",
+  "Partition": "隔間",
+  "Counter-wall": "加襯牆",
+  "Lining": "面材",
+  "Shaft": "管道間"
  },
  "it": {
   "Drywall": "Cartongesso",
@@ -360,6 +490,16 @@
   "Yes": "Sì",
   "No": "No",
   "Plasterboard": "Lastra in gesso",
-  "Metal studs and insulation": "Montanti metallici e isolante"
+  "Metal studs and insulation": "Montanti metallici e isolante",
+  "Category": "Categoria",
+  "Pick a drywall system by its performance": "Scegli un sistema in cartongesso per prestazioni",
+  "Rw ≥ (dB)": "Rw ≥ (dB)",
+  "EI ≥ (min)": "EI ≥ (min)",
+  "Height ≥ (m)": "Altezza ≥ (m)",
+  "all": "Tutte",
+  "Partition": "Tramezza",
+  "Counter-wall": "Controparete",
+  "Lining": "Placcaggio",
+  "Shaft": "Cavedio"
  }
 }
