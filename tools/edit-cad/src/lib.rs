@@ -63,6 +63,7 @@ pub fn manifest() -> String {
             { "key": "x1", "label": "Window X1 (m)", "kind": "number", "default": 0.0 }, { "key": "y1", "label": "Window Y1 (m)", "kind": "number", "default": 0.0 },
             { "key": "x2", "label": "Window X2 (m)", "kind": "number", "default": 1.0 }, { "key": "y2", "label": "Window Y2 (m)", "kind": "number", "default": 1.0 },
             { "key": "dx", "label": "Move X (m)", "kind": "number", "default": 0.0 }, { "key": "dy", "label": "Move Y (m)", "kind": "number", "default": 0.0 }] }),
+        json!({ "id": "cad-id", "icon": "icons/cad-id.svg", "label": "ID point", "tip": "The X and Y of a point picked in the drawing (ID)", "pick": true }),
         json!({ "id": "cad-all", "icon": "icons/cad-all.svg", "label": "Select all", "tip": "Selects every object of the drawing not on a locked layer" }),
         json!({ "id": "cad-liso", "icon": "icons/cad-liso.svg", "label": "Isolate", "tip": "Only the selected objects' layers stay on" }),
         json!({ "id": "cad-isoff", "icon": "icons/cad-isoff.svg", "label": "All on", "tip": "Every layer on" }),
@@ -124,6 +125,7 @@ pub fn manifest() -> String {
         ("E", "cad-e"),
         ("REC", "cad-rec"),
         ("DI", "cad-di"),
+        ("ID", "cad-id"),
         ("U", "cad-u"),
         ("R", "cad-r"),
         ("RU", "cad-ru"),
@@ -154,7 +156,7 @@ pub fn manifest() -> String {
             { "label": "Edit CAD", "always": true, "commands": ids(&["cad-finish", "cad-cancel"]) },
             { "label": "Layer", "always": true, "commands": ids(&["cad-la", "cad-liso", "cad-isoff", "cad-lcurobj"]) },
             { "label": "Properties", "always": true, "commands": ids(&["cad-props"]) },
-            { "label": "Utilities", "always": true, "commands": ids(&["cad-di", "cad-all", "cad-u", "cad-r"]) }],
+            { "label": "Utilities", "always": true, "commands": ids(&["cad-di", "cad-id", "cad-all", "cad-u", "cad-r"]) }],
             "tabs": [
             { "label": "Draw", "panels": [{ "label": "Draw", "commands": DRAW.iter().map(|c| json!(c.0)).collect::<Vec<_>>() }] },
             { "label": "Modify", "panels": [{ "label": "Modify", "commands": MODIFY.iter().filter(|c| !["cad-di", "cad-u", "cad-r"].contains(&c.0)).map(|c| json!(c.0)).chain([json!("cad-s")]).collect::<Vec<_>>() }] },
@@ -267,6 +269,11 @@ fn find_str<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     find(v, key)?.as_str()
 }
 
+/// ID point's line: the point's X and Y in metres (the mockup's «X = … Y = …»).
+pub fn point_id(x: f64, y: f64) -> String {
+    format!("X = {x:.3}   Y = {y:.3}   Z = 0.000")
+}
+
 /// The palette's state.
 pub static UI: std::sync::Mutex<Option<layers::Ui>> = std::sync::Mutex::new(None);
 
@@ -365,6 +372,10 @@ mod plugin {
                 "cad-finish" | "cad-cancel" => {
                     crate::set_editing(None);
                     edit(if id == "cad-finish" { "end" } else { "cancel" })
+                }
+                "cad-id" => {
+                    let a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
+                    return Ok(crate::point_id(a["x"].as_f64().unwrap_or(0.0), a["y"].as_f64().unwrap_or(0.0)));
                 }
                 "cad-all" => {
                     document::run("cadedit", &json!({ "id": cad, "action": "select" }).to_string());

@@ -149,3 +149,6 @@ s144 = Object
 s145 = multiple selection
 s146 = 2D drawing · no selection
 s147 = Click an object to see its properties. The BIM model underneath is not picked.
+s148 = ID point
+s149 = The X and Y of a point picked in the drawing (ID)
+s150 = Pick point
