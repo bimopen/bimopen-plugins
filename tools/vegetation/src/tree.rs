@@ -1151,7 +1151,9 @@ pub fn js_shape(leaf: &str) -> &'static str {
 
 /// Representative camera distance of each LOD level.
 /// (The 3D views size and thin the cards by their own distance from the eye.)
-pub const LOD_DIST: [f64; 3] = [0.0, 10.0, 100.0];
+pub const LOD_DIST: [f64; 3] = [0.0, 10.0, FAR_D];
+/// The distance the host's far stand-in shows a plant from (lodPlant's 35–70 m band).
+pub const FAR_D: f64 = 50.0;
 
 /// Bark and leaf meshes of a species (metres, Z up, origin at the plant's ground point). LOD 0 finest .. 2 coarse.
 pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, [Mesh; 8]) {
@@ -1187,9 +1189,14 @@ fn built(sp: &Sp, seed: u32) -> std::rc::Rc<Built> {
 }
 
 pub fn plant_parts(s: &Species, lod: u8, seed: u32, ss: &crate::season::SeasonState) -> Parts {
+    plant_parts_at(s, LOD_DIST[lod.min(2) as usize], seed, ss)
+}
+
+/// The plant as lodPlant shows it from `d` metres.
+pub fn plant_parts_at(s: &Species, d: f64, seed: u32, ss: &crate::season::SeasonState) -> Parts {
     let sp = preset(s);
     let o = built(&sp, seed);
-    let st = lod_plant(o.n, o.tall, LOD_DIST[lod.min(2) as usize]);
+    let st = lod_plant(o.n, o.tall, d);
     let y_off = -0.15;
     let (lk, fk, bloom) = apply_season_g(sp.id, &sp, ss, s.leaf_colour.as_deref().zip(s.leaf_colour_2.as_deref()));
     // Twigs only at the finest level; the main branches otherwise (the mockup's far bark).
@@ -1200,7 +1207,7 @@ pub fn plant_parts(s: &Species, lod: u8, seed: u32, ss: &crate::season::SeasonSt
     leaf_instances(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off, &dry_look(), o.h);
     let mut flowers: [Mesh; 8] = std::array::from_fn(|_| empty());
     // flowers follow the leaves' keep, and vanish with the clumps
-    let fkeep = if st.im { st.keep * (1.0 - sstep(35.0 - 2.5, 35.0 + 2.5, LOD_DIST[lod.min(2) as usize])) } else { 0.0 };
+    let fkeep = if st.im { st.keep * (1.0 - sstep(35.0 - 2.5, 35.0 + 2.5, d)) } else { 0.0 };
     if bloom { leaf_instances(&mut flowers, &o.fl, fkeep, st.sz, o.cc, y_off, &fk, o.h); }
     let mut cups = empty();
     if bloom && !o.cups.is_empty() {

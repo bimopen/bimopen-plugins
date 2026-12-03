@@ -122,6 +122,9 @@ impl Guest for Site {
         let mut parts = crate::tree::plant_parts(&sp, lod, seed, &ss);
         let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
         let leaf_tex = plant_rows(&mut parts, &tyv, &inst, &sp.name, &ss);
+        // The crown far from the eye: lodPlant's cards from FAR_D metres.
+        let mut far_parts = crate::tree::plant_parts_at(&sp, crate::tree::FAR_D, seed, &ss);
+        plant_rows(&mut far_parts, &tyv, &inst, &sp.name, &ss);
         let key = format!("{}#{}#{}#{}#{}#{:x}", sp.name, lod, seed, ss.d as i32, (ss.amp * 100.0) as i32, fnv(format!("{ty}{inst}").as_bytes()));
         bark_material(&mut out, crate::tree::bark_kind(&sp));
         match leaf_tex { Some((shape, serrated)) => leaf_materials_cut(&mut out, shape, serrated), None => leaf_materials(&mut out, crate::tree::js_shape(&sp.leaf)) }
@@ -144,6 +147,7 @@ impl Guest for Site {
             }
         }
         let mut keys = leaf_meshes(&mut out, &format!("{key}/crown"), parts.leaves);
+        let far_crown: Vec<Mesh> = far_parts.leaves.into_iter().enumerate().map(|(j, m)| mesh(format!("{key}/crown{j}@far"), m, &format!("leaf{}", j % 4))).collect();
         if parts.flowers.iter().any(|m| !m.inst.is_empty()) {
             petal_materials(&mut out);
             for (j, m) in parts.flowers.into_iter().enumerate().filter(|(_, m)| !m.inst.is_empty()) {
@@ -173,15 +177,15 @@ impl Guest for Site {
         let var = inst["variation"].as_f64().unwrap_or(0.0).clamp(0.0, 1.0);
         // "Wind response" 0: the plant stands still.
         if inst["wind"].as_f64().is_some_and(|w| w < 0.01) { out.materials.iter_mut().for_each(|m| m.sways = false); }
-        // Each part's stand-in far from the eye: a few triangles round it (the host's "@far").
-        // The crown as one blob on its first part, the trunk as a thin one, the rest none.
+        // Each part's stand-in far from the eye (the host's "@far"): the crown as lodPlant's far cards,
+        // the trunk itself, the rest none.
         let parts: Vec<&Mesh> = out.meshes.iter().filter(|m| m.key.starts_with(&key)).collect();
         let crown: Vec<&Mesh> = parts.iter().copied().filter(|m| m.key.contains("/crown")).collect();
         let fars: Vec<Mesh> = parts
             .iter()
             .map(|m| match () {
                 _ if m.key.ends_with("/trunk") => Mesh { key: format!("{}@far", m.key), ..(*m).clone() },
-                _ if crown.iter().any(|c| c.key == m.key) && m.instances.len() >= 15 => far_cards(m),
+                _ if crown.iter().any(|c| c.key == m.key) => far_crown.iter().find(|f| f.key == format!("{}@far", m.key)).cloned().unwrap_or_else(|| far_of(m, &[])),
                 _ => far_of(m, &[]),
             })
             .collect();
@@ -846,16 +850,6 @@ fn mesh(key: String, m: crate::shape::Mesh, material: &str) -> Mesh {
 /// coordinate and colour; with nothing round, none (nothing drawn far away).
 /// A crown part's stand-in far from the eye: its own cards in its own material (image, cut,
 /// relief alike), one in three kept, each 1.7 times as big about its origin.
-fn far_cards(m: &Mesh) -> Mesh {
-    let mut instances = Vec::new();
-    for (_, r) in m.instances.chunks_exact(15).enumerate().filter(|(i, _)| i % 3 == 0) {
-        let mut r = r.to_vec();
-        for row in 0..3 { for k in 0..3 { r[row * 4 + k] *= 1.7; } }
-        instances.extend(r);
-    }
-    Mesh { key: format!("{}@far", m.key), instances, ..m.clone() }
-}
-
 fn far_of(m: &Mesh, round: &[&Mesh]) -> Mesh {
     let key = format!("{}@far", m.key);
     let empty = Mesh { key: key.clone(), positions: vec![], normals: vec![], uvs: vec![], sway: vec![], colors: vec![], instances: vec![], indices: vec![], material: m.material.clone() };
