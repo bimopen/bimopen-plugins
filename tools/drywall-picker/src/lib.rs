@@ -56,12 +56,10 @@ mod guest {
             }
             let a: Value = serde_json::from_str(&args).unwrap_or_default();
             let code = crate::chosen(&a).ok_or("No system with these filters.")?;
-            let elements: Value = serde_json::from_str(&document::query("elements", "{}")?).unwrap_or_default();
-            let ty = crate::type_id(&elements, &code).ok_or("The drywall types are not in this project.")?;
             let sel: Vec<u64> = serde_json::from_str(&document::query("selection", "{}")?).unwrap_or_default();
-            for w in &sel {
-                document::run("set", &json!({ "id": w, "param": "Tipo", "value": ty.to_string() }).to_string());
-            }
+            // The catalogue type joins the project when first applied.
+            let name = drywall::manifest::type_name(&drywall::system::systems().into_iter().find(|s| s.code == code).ok_or("unknown system")?);
+            document::run("hosttype", &json!({ "plugin": "drywall", "name": name, "ids": sel }).to_string());
             Ok(format!("{code}: {} walls", sel.len()))
         }
         fn preview(_id: String, args: String) -> String {

@@ -53,7 +53,7 @@ pub fn pick(args: &Value) -> Vec<(DrywallSpec, crate::bom::Perf)> {
 
 pub fn manifest() -> String {
     let mut tr: Value = serde_json::from_str(include_str!("translations.json")).expect("translations.json");
-    let types: Vec<Value> = systems().iter().map(|s| json!({ "category": "wall", "name": type_name(s), "layers": layers(s), "params": s })).collect();
+    let types: Vec<Value> = systems().iter().map(|s| json!({ "category": "wall", "name": type_name(s), "layers": layers(s), "params": s, "default": s.code.starts_with("T2 ") })).collect();
     // Each type name in every language: the family translated, the code as it is.
     for (_, t) in tr.as_object_mut().into_iter().flatten() {
         let fam = t[FAMILY].as_str().unwrap_or(FAMILY).to_owned();
