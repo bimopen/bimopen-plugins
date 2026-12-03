@@ -5,13 +5,12 @@
 
 use serde_json::{Value, json};
 
-/// The manifest: the picker command on the Model tab, its dialog, the plugin's translations.
+/// The manifest: the picker in the wall selection's «Drywall (plugin)» panel, its dialog, the plugin's translations.
 pub fn manifest() -> String {
     let mut c = drywall::manifest::picker();
-    c["place"] = json!("ribbon:Modella");
     c["ok"] = json!("Apply");
     let full: Value = serde_json::from_str(&drywall::manifest::manifest()).unwrap_or_default();
-    json!({ "id": "drywall-picker", "panel": { "label": "Drywall" }, "commands": [c], "translations": full["translations"] }).to_string()
+    json!({ "id": "drywall-picker", "panel": { "label": "Drywall (plugin)" }, "commands": [c], "translations": full["translations"] }).to_string()
 }
 
 /// The chosen code: the dialog's system when it passes the filters, else the first that does.
