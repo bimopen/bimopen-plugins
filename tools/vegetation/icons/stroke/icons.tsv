@@ -1,0 +1,8 @@
+site.plant	M7 9a6 6 0 1 0 12 0a6 6 0 1 0-12 0 M13 15v8 M10 23h6 M13 13l-2-2 M13 12l3-3
+site.lawn	M3 20h20 M5 20c0-4 1-6 2-8 M8 20c0-3 0-5 1-7 M11 20c0-4 1-7 3-9 M14 20c0-3 0-5-1-7 M17 20c0-4 1-6 2-8 M20 20c0-3 0-4-1-6
+site.hedge	M3 21h20 M4 21v-8c0-3 2-5 4-5s3 1 5 1 3-1 5-1 4 2 4 5v8 M8 13v8 M13 12v9 M18 13v8
+site.road	M8 23L11 3 M18 23L15 3 M13 21v-3 M13 14v-3 M13 7V5
+site.path	M9 23L11 3 M15 23L13 3 M12 19v-1 M12 13v-1 M12 7v-1
+site.parking	M4 21h18 M6 21V9h5v12 M14 21V9h5v12
+site.parking-area	M6 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M10 18V8h4a3 3 0 0 1 0 6h-4
+site.grading	M3 18l6-6 4 3 4-6 6 9z M3 21h20
