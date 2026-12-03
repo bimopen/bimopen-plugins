@@ -27,6 +27,7 @@ pub const DRAW: &[(&str, &str, &str, &str, &str)] = &[
     ("cad-c", "Circle", "A circle by its centre and a point (C)", "Linea di dettaglio", "circle"),
     ("cad-t", "Text", "A text (T)", "Testo", ""),
     ("cad-h", "Hatch", "A solid fill (H)", "Campitura", ""),
+    ("cad-rec", "Rectangle", "A rectangle by two corners (REC)", "Linea di dettaglio", "rect"),
 ];
 
 /// The modify commands: id, label, tip, the app's tool (by its label), engine command.
@@ -41,6 +42,9 @@ pub const MODIFY: &[(&str, &str, &str, &str, &str)] = &[
     ("cad-o", "Offset", "Offset (O)", "Scostamento", ""),
     ("cad-br", "Break", "Break (BR)", "Dividi elemento", ""),
     ("cad-e", "Erase", "Erase the selection (E)", "", "delete"),
+    ("cad-di", "Distance", "The distance between two points (DI)", "Misura tra due punti", ""),
+    ("cad-u", "Undo", "Undoes the last edit of the drawing (U)", "", "undo"),
+    ("cad-r", "Redo", "Redoes the edit undone (R)", "", "redo"),
 ];
 
 /// The manifest: the command, its mode, the mode's panels and aliases.
@@ -59,6 +63,15 @@ pub fn manifest() -> String {
             { "key": "x1", "label": "Window X1 (m)", "kind": "number", "default": 0.0 }, { "key": "y1", "label": "Window Y1 (m)", "kind": "number", "default": 0.0 },
             { "key": "x2", "label": "Window X2 (m)", "kind": "number", "default": 1.0 }, { "key": "y2", "label": "Window Y2 (m)", "kind": "number", "default": 1.0 },
             { "key": "dx", "label": "Move X (m)", "kind": "number", "default": 0.0 }, { "key": "dy", "label": "Move Y (m)", "kind": "number", "default": 0.0 }] }),
+        json!({ "id": "cad-all", "icon": "icons/cad-all.svg", "label": "Select all", "tip": "Selects every object of the drawing not on a locked layer" }),
+        json!({ "id": "cad-liso", "icon": "icons/cad-liso.svg", "label": "Isolate", "tip": "Only the selected objects' layers stay on" }),
+        json!({ "id": "cad-isoff", "icon": "icons/cad-isoff.svg", "label": "All on", "tip": "Every layer on" }),
+        json!({ "id": "cad-lcurobj", "icon": "icons/cad-lcurobj.svg", "label": "Current from object", "tip": "The selected object's layer becomes current" }),
+        json!({ "id": "cad-props", "icon": "icons/cad-props.svg", "label": "Properties", "tip": "Colour, linetype and lineweight of the selection", "ok": "Apply", "dialog": [
+            { "key": "color", "label": "Colour", "kind": "choice", "choices": [{ "value": "-", "label": "(unchanged)" }, { "value": "ByLayer", "label": "ByLayer" }, { "value": [255, 69, 69], "label": "Red" }, { "value": [255, 225, 77], "label": "Yellow" },
+              { "value": [77, 220, 106], "label": "Green" }, { "value": [79, 227, 255], "label": "Cyan" }, { "value": [90, 134, 255], "label": "Blue" }, { "value": [255, 85, 255], "label": "Magenta" }, { "value": [242, 242, 242], "label": "White" }], "default": "-" },
+            { "key": "linetype", "label": "Linetype", "kind": "choice", "choices": [{ "value": "-", "label": "(unchanged)" }, { "value": "ByLayer", "label": "ByLayer" }, { "value": "Continuous", "label": "Continuous" }, { "value": "DASHED", "label": "DASHED" }, { "value": "CENTER", "label": "CENTER" }], "default": "-" },
+            { "key": "lineweight", "label": "Lineweight", "kind": "choice", "choices": [{ "value": "-", "label": "(unchanged)" }, { "value": "ByLayer", "label": "ByLayer" }, { "value": "0.13 mm", "label": "0.13 mm" }, { "value": "0.18 mm", "label": "0.18 mm" }, { "value": "0.25 mm", "label": "0.25 mm" }, { "value": "0.35 mm", "label": "0.35 mm" }, { "value": "0.50 mm", "label": "0.50 mm" }], "default": "-" }] }),
         json!({ "id": "cad-x", "icon": "icons/cad-x.svg", "label": "Explode blocks", "tip": "Blocks become their objects (X)", "ok": "Apply", "dialog": [{ "label": "Explode blocks", "kind": "label" }] }),
     ];
     for (id, label, tip, tool, shape) in DRAW {
@@ -82,6 +95,10 @@ pub fn manifest() -> String {
             "cad-ts" => json!([{ "key": "find", "label": "Find", "kind": "text", "default": "" },
                                { "key": "replace", "label": "Replace with", "kind": "text", "default": "" },
                                { "key": "height", "label": "Text height (mm)", "kind": "text", "default": "" }]),
+            "cad-dd" => json!([{ "key": "tolerance", "label": "Tolerance (mm)", "kind": "number", "default": 0.5 }]),
+            "cad-z0" => json!([{ "key": "texts", "label": "Also blocks and texts", "kind": "bool", "default": true }]),
+            "cad-j" => json!([{ "key": "tolerance", "label": "Tolerance (cm)", "kind": "number", "default": 0.05 },
+                              { "key": "same_layer", "label": "Only lines of the same layer", "kind": "bool", "default": true }]),
             _ => json!([{ "label": label, "kind": "label" }]),
         };
         commands.push(json!({ "id": id, "icon": format!("icons/{id}.svg"), "label": label, "tip": tip, "ok": "Apply", "dialog": dialog }));
@@ -105,6 +122,10 @@ pub fn manifest() -> String {
         ("O", "cad-o"),
         ("BR", "cad-br"),
         ("E", "cad-e"),
+        ("REC", "cad-rec"),
+        ("DI", "cad-di"),
+        ("U", "cad-u"),
+        ("R", "cad-r"),
         ("RU", "cad-ru"),
         ("UL", "cad-ul"),
         ("X", "cad-x"),
@@ -123,6 +144,7 @@ pub fn manifest() -> String {
         "commands": commands,
         "modes": [{ "id": "cad", "title": "Edit CAD", "label": "Edit CAD — L PL A C T H · M CO RO MI SC TR EX O BR E · RU UL X DD Z0 J AL TS · LA",
             "sync": { "command": "cadedit", "args": { "action": "sync" } },
+            "status_from": "cad-la",
             "aliases": aliases,
             "keys": { "F3": "snaps", "F7": "grid", "F8": "ortho", "F9": "linear", "F10": "angular", "F11": "tracking" },
             "look": { "background": [24, 27, 33], "grid": [72, 80, 92], "step": 1.0, "crosshair": true, "axes": true, "dynamic_input": true },
@@ -130,10 +152,12 @@ pub fn manifest() -> String {
             "palette": { "command": "cad-la", "views": [{ "key": "layer", "label": "Layer" }, { "key": "props", "label": "Properties" }] },
             "panels": [
             { "label": "Edit CAD", "always": true, "commands": ids(&["cad-finish", "cad-cancel"]) },
-            { "label": "Layer", "always": true, "commands": ids(&["cad-la"]) }],
+            { "label": "Layer", "always": true, "commands": ids(&["cad-la", "cad-liso", "cad-isoff", "cad-lcurobj"]) },
+            { "label": "Properties", "always": true, "commands": ids(&["cad-props"]) },
+            { "label": "Utilities", "always": true, "commands": ids(&["cad-di", "cad-all", "cad-u", "cad-r"]) }],
             "tabs": [
             { "label": "Draw", "panels": [{ "label": "Draw", "commands": DRAW.iter().map(|c| json!(c.0)).collect::<Vec<_>>() }] },
-            { "label": "Modify", "panels": [{ "label": "Modify", "commands": MODIFY.iter().map(|c| json!(c.0)).chain([json!("cad-s")]).collect::<Vec<_>>() }] },
+            { "label": "Modify", "panels": [{ "label": "Modify", "commands": MODIFY.iter().filter(|c| !["cad-di", "cad-u", "cad-r"].contains(&c.0)).map(|c| json!(c.0)).chain([json!("cad-s")]).collect::<Vec<_>>() }] },
             { "label": "Clean", "panels": [
                 { "label": "Clean", "commands": CLEAN.iter().map(|c| json!(c.0)).chain([json!("cad-x")]).collect::<Vec<_>>() },
                 { "label": "Position", "commands": ids(&["cad-al"]) }] }] }]
@@ -187,9 +211,9 @@ pub fn act(id: &str, args: &Value, e: &Value) -> Result<(Value, Value, usize), S
     let n = match id {
         "cad-ru" => clean::purge_layers(&mut d),
         "cad-ul" => clean::merge_layers(&mut d, args["source"].as_str().unwrap_or(""), args["target"].as_str().unwrap_or("")),
-        "cad-dd" => clean::delete_duplicates(&mut d, 0.0005),
-        "cad-z0" => clean::flatten(&mut d),
-        "cad-j" => clean::join_polylines(&mut d, 0.0005),
+        "cad-dd" => clean::delete_duplicates(&mut d, args["tolerance"].as_f64().unwrap_or(0.5) / 1000.0),
+        "cad-z0" => clean::flatten_on(&mut d, args["texts"].as_bool().unwrap_or(true)),
+        "cad-j" => clean::join_polylines_on(&mut d, args["tolerance"].as_f64().unwrap_or(0.05) / 100.0, args["same_layer"].as_bool().unwrap_or(true)),
         "cad-ts" => clean::texts(
             &mut d,
             args["find"].as_str().unwrap_or(""),
@@ -252,17 +276,30 @@ pub fn palette_preview(query: Query, a: &Value, e: &Value) -> Option<String> {
     if a.get("unpickable").is_some() {
         return Some(json!(layers::locked_styles(d)).to_string());
     }
-    let view = a.get("palette")?.as_str()?;
+    let view = a.get("palette").and_then(Value::as_str).or(a.get("status").map(|_| ""))?;
     let sel = selection_looks(query);
     let mut g = UI.lock().unwrap_or_else(|e| e.into_inner());
     let ui = g.get_or_insert_with(Default::default);
-    let mut v = if view == "props" { layers::props_view(d, e["name"].as_str().unwrap_or(""), &sel) } else { layers::layer_view(d, ui) };
+    if a.get("status").is_some() {
+        return Some(json!(format!("{} {} · {}", tr(query, "Layer:", 0), layers::current(d), tr(query, "Selection: {n}", sel.len()))).to_string());
+    }
+    let mut v = if view == "props" {
+        layers::props_view_scaled(d, e["name"].as_str().unwrap_or(""), &sel, e["scale"].as_f64().unwrap_or(1.0))
+    } else {
+        layers::layer_view(d, ui)
+    };
     v["counts"] = json!({ "props": sel.len() });
+    for k in ["title", "subtitle", "note"] {
+        if let Some(t) = v[k].as_str().map(str::to_owned) {
+            v[k] = json!(tr(query, &t, 0));
+        }
+    }
     Some(v.to_string())
 }
 
 /// A palette change: the new drawing for the host's `set`, or a `restyle` of the selection.
 pub enum Change {
+    Select(String),
     Drawing(Value, String),
     Restyle(String, Value),
     Nothing(String),
@@ -275,6 +312,9 @@ pub fn palette_change(query: Query, a: &Value, e: &Value) -> Result<Change, Stri
             Some((k, v)) => Change::Restyle(k, v),
             None => Change::Nothing(String::new()),
         });
+    }
+    if a["button"] == "select" {
+        return Ok(Change::Select(layers::current(&e["drawing"])));
     }
     let mut d = e["drawing"].clone();
     let before = d.clone();
@@ -326,8 +366,24 @@ mod plugin {
                     crate::set_editing(None);
                     edit(if id == "cad-finish" { "end" } else { "cancel" })
                 }
-                "cad-la" => {
+                "cad-all" => {
+                    document::run("cadedit", &json!({ "id": cad, "action": "select" }).to_string());
+                    return Ok(String::new());
+                }
+                "cad-props" => {
                     let a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
+                    for f in ["color", "linetype", "lineweight"].into_iter().filter(|f| a[*f] != "-") {
+                        if let Some((field, value)) = crate::layers::restyle(f, &a[f]) {
+                            document::run("cadedit", &json!({ "id": cad, "action": "restyle", "field": field, "value": value }).to_string());
+                        }
+                    }
+                    return Ok(String::new());
+                }
+                "cad-la" | "cad-liso" | "cad-isoff" | "cad-lcurobj" => {
+                    let mut a: Value = serde_json::from_str(&args).unwrap_or(Value::Null);
+                    if id != "cad-la" {
+                        a = json!({ "view": "layer", "button": match id.as_str() { "cad-liso" => "isolate", "cad-isoff" => "allon", _ => "curobj" } });
+                    }
                     return match crate::palette_change(&query, &a, &e)? {
                         crate::Change::Drawing(d, msg) => {
                             document::run("cadedit", &json!({ "id": cad, "action": "set", "drawing": d }).to_string());
@@ -338,6 +394,10 @@ mod plugin {
                             Ok(String::new())
                         }
                         crate::Change::Nothing(msg) => Ok(msg),
+                        crate::Change::Select(layer) => {
+                            document::run("cadedit", &json!({ "id": cad, "action": "select", "layer": layer }).to_string());
+                            Ok(String::new())
+                        }
                     };
                 }
                 _ => {

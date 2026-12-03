@@ -48,6 +48,11 @@ fn layer_table_and_its_changes() {
     layers::apply(&mut d, &mut ui, &b("purge"), &[]).unwrap();
     assert_eq!(d["layers"].as_array().unwrap().len(), 2, "0 and the current MURI_EST (set by Isolate) stay");
     assert_eq!(d["items"][0]["layer"], 1);
+    layers::apply(&mut d, &mut ui, &b("new"), &[]).unwrap();
+    layers::apply(&mut d, &mut ui, &cell("cur", "0", json!(true)), &[]).unwrap();
+    layers::apply(&mut d, &mut ui, &cell("name", "LAYER1", json!("")), &[]).unwrap();
+    assert!(layers::apply(&mut d, &mut ui, &cell("name", "MURI_EST", json!("")), &[]).is_err(), "a used layer stays");
+    assert_eq!(d["layers"].as_array().unwrap().len(), 2, "the empty one deleted by clearing its name");
     layers::apply(&mut d, &mut ui, &json!({ "view": "layer", "field": "filter", "value": "mur" }), &[]).unwrap();
     assert_eq!(layers::layer_view(&d, &ui)["rows"].as_array().unwrap().len(), 1);
 }
@@ -64,5 +69,6 @@ fn properties_of_the_selection() {
     assert_eq!(two["fields"][4]["value"], "*varies*");
     assert_eq!(layers::restyle("lineweight", &json!("0.25 mm")), Some(("lineweight".into(), json!(25))));
     assert_eq!(layers::restyle("layer", &json!("*varies*")), None);
-    assert_eq!(layers::props_view(&d, "x.dxf", &[])["fields"][0]["value"], "1");
+    let none = layers::props_view(&d, "x.dxf", &[]);
+    assert_eq!((none["fields"][0]["label"].clone(), none["fields"][1]["value"].clone()), (json!("Units"), json!("1")));
 }

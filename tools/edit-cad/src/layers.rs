@@ -103,6 +103,7 @@ pub fn layer_view(d: &Value, ui: &Ui) -> Value {
             { "id": "isolate", "label": "Isolate" },
             { "id": if ui.isolated.is_some() { "unisolate" } else { "allon" }, "label": if ui.isolated.is_some() { "End isolation" } else { "All on" } },
             { "id": "curobj", "label": "Current from object" },
+            { "id": "select", "label": "Select objects" },
             { "id": "purge", "label": "Delete empty layers", "enabled": ls.iter().enumerate().any(|(i, l)| cnt[i] == 0 && name(l) != "0" && name(l) != cur) }
         ],
         "note": format!("Current: {cur} · {} layers · {used} used", ls.len())
@@ -136,10 +137,16 @@ pub fn parse_style(s: &str) -> Option<Look> {
 /// The Properties view (objProps): the drawing without a selection, else the selection's layer,
 /// colour, linetype and lineweight, editable («*varies*» when they differ).
 pub fn props_view(d: &Value, file: &str, sel: &[Look]) -> Value {
+    props_view_scaled(d, file, sel, 1.0)
+}
+
+/// As [`props_view`], with the drawing's scale for the Units row.
+pub fn props_view_scaled(d: &Value, file: &str, sel: &[Look], scale: f64) -> Value {
     let layers: Vec<Value> = d["layers"].as_array().into_iter().flatten().map(|l| json!(name(l))).collect();
     if sel.is_empty() {
         return json!({ "title": file, "subtitle": "2D drawing · no selection",
             "fields": [
+                { "key": "-", "label": "Units", "kind": "info", "value": format!("m (from the file) × {scale}") },
                 { "key": "-", "label": "Objects", "kind": "info", "value": d["items"].as_array().map_or(0, Vec::len).to_string() },
                 { "key": "-", "label": "Layers", "kind": "info", "value": layers.len().to_string() },
                 { "key": "-", "label": "Current layer", "kind": "info", "value": current(d) }],
@@ -287,7 +294,16 @@ pub fn apply(d: &mut Value, ui: &mut Ui, a: &Value, sel_layers: &[String]) -> Re
         "lineweight" => l["lineweight"] = json!(lw_value(v.as_str().unwrap_or("")).unwrap_or(-3)),
         "name" => {
             let nn = v.as_str().unwrap_or("").trim().to_uppercase().split_whitespace().collect::<Vec<_>>().join("_");
-            if nn.is_empty() || idx(d, &nn).is_some() {
+            if nn.is_empty() {
+                // A name cleared: the layer deleted, when empty, not «0» and not current.
+                if counts(d)[i] > 0 || row == "0" || row == cur {
+                    return Err("Only empty layers that are not current are deleted".into());
+                }
+                let keep: Vec<bool> = (0..counts(d).len()).map(|j| j != i).collect();
+                remove_layers(d, &keep);
+                return Ok(format!("Layer {row} deleted"));
+            }
+            if idx(d, &nn).is_some() {
                 return Err(format!("Layer {nn} exists"));
             }
             d["layers"][i]["name"] = json!(nn);
