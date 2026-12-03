@@ -72,7 +72,7 @@ pub const LOCAL_CATALOG: &str = "bimopen-component";
 
 /// Components loaded into the project in this session.
 pub static LOADED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-/// Folders added with «Add folder…».
+/// Folders added with "Add folder…".
 pub static FOLDERS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Where the catalogue is looked for, in order: `BIMOPEN_CATALOG`, the local folder, the site.
