@@ -70,6 +70,17 @@ fn host_drawing_has_a_box_per_stud_and_plan_symbols_at_the_cut() {
 }
 
 #[test]
+fn picker_filters_as_the_mockup_cards() {
+    use drywall::manifest::pick;
+    use serde_json::json;
+    assert_eq!(pick(&json!({})).len(), 11);
+    let fire = pick(&json!({"ei": 90}));
+    assert!(!fire.is_empty() && fire.iter().all(|(s, p)| p.ei >= 90 && s.layers.iter().any(|l| l.board.starts_with("GKF"))));
+    assert!(pick(&json!({"category": "Counter-wall"})).iter().all(|(s, _)| s.category == "Counter-wall"));
+    assert!(pick(&json!({"rw": 200})).is_empty());
+}
+
+#[test]
 fn section_band_edges_match_the_mockup_thickness() {
     let s = systems()[1].clone();
     let e = drywall::host::band_edges(&s);

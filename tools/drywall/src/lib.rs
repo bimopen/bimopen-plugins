@@ -75,7 +75,7 @@ pub fn host_fields(category: &str, ty: &str, shape: &str) -> String {
     fields(&spec, &shape_of(&s)).to_string()
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "guest"))]
 mod guest {
     wit_bindgen::generate!({ path: "../../crates/plugin/api/wit", world: "plugin" });
 
