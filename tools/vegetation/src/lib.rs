@@ -30,6 +30,7 @@ impl Guest for Site {
     }
     fn upgrade(_kind: String, _schema: u32, data: Vec<u8>) -> Vec<u8> { data }
     fn host_fields(_category: String, _ty: String, _shape: String) -> String { "[]".into() }
+    fn symbol3(_ctx: Context, _kind: String, _ty: String, _data: Vec<u8>, _v: ViewKind, _d: Detail) -> Vec<Polyline3> { Vec::new() }
     fn regen(ctx: Context, kind: String, ty: String, data: Vec<u8>, lod: u8) -> Output {
         let pts = points(&data);
         let mut out = Output { meshes: vec![], materials: vec![], instances: vec![], outline: pts.clone() };

@@ -119,6 +119,13 @@ mod guest {
                 (_, d) => crate::host::elevation_lines(&spec, &w, d == Detail::Fine).into_iter().map(|(p, c)| pl(p, c)).collect(),
             }
         }
+        fn symbol3(_ctx: Context, kind: String, ty: String, data: Vec<u8>, view: ViewKind, detail: Detail) -> Vec<Polyline3> {
+            let Some((spec, w, f)) = crate::host_input(&kind, &ty, &data) else { return Vec::new() };
+            if view != ViewKind::Section || detail == Detail::Coarse {
+                return Vec::new();
+            }
+            crate::host::section_lines(&spec, &w, &f).into_iter().map(|p| Polyline3 { points: p.into_iter().map(|q| Point3 { x: q[0], y: q[1], z: q[2] }).collect(), closed: true, fill: None, weight: 1 }).collect()
+        }
         fn host_fields(category: String, ty: String, shape: String) -> String {
             crate::host_fields(&category, &ty, &shape)
         }

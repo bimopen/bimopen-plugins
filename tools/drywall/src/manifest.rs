@@ -32,5 +32,5 @@ pub fn manifest() -> String {
             t[type_name(&s)] = json!(format!("{fam} - {}", s.code));
         }
     }
-    json!({ "id": "drywall", "api": "0.3", "name": FAMILY, "panel": { "label": FAMILY }, "kinds": [], "commands": [], "host_types": types, "translations": tr }).to_string()
+    json!({ "id": "drywall", "api": "0.4", "name": FAMILY, "panel": { "label": FAMILY }, "kinds": [], "commands": [], "host_types": types, "translations": tr }).to_string()
 }
