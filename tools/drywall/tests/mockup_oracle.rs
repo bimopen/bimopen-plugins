@@ -68,3 +68,11 @@ fn host_drawing_has_a_box_per_stud_and_plan_symbols_at_the_cut() {
     assert!(plan.iter().flatten().all(|p| p[1] <= 0.0625 + 1e-9 && p[1] >= -0.0625 - 1e-9));
     assert!(elevation_lines(&s, &wall(), true).len() > elevation_lines(&s, &wall(), false).len());
 }
+
+#[test]
+fn section_band_edges_match_the_mockup_thickness() {
+    let s = systems()[1].clone();
+    let e = drywall::host::band_edges(&s);
+    assert_eq!(e.len(), 6);
+    assert!((e[5] * 1000.0 - thickness(&s)).abs() < 1e-9, "{e:?}");
+}

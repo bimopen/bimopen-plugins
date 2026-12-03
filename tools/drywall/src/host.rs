@@ -135,3 +135,46 @@ pub fn elevation_lines(spec: &DrywallSpec, w: &WallShape, fine: bool) -> Vec<(Ve
     }
     out
 }
+
+/// The across boundaries (m from the exterior face) of the layers, A outer first (JS `bands`).
+pub fn band_edges(spec: &DrywallSpec) -> Vec<f64> {
+    let mut t: Vec<f64> = spec.layers.iter().filter(|l| l.side == Side::A).rev().map(|l| l.t).collect();
+    let n = spec.frame.count();
+    if spec.frame == FrameKind::Staggered {
+        t.push(spec.prof + 25.0);
+    } else {
+        for i in 0..n {
+            t.push(spec.prof);
+            if i + 1 < n {
+                if spec.frame == FrameKind::Triple && i == 0 {
+                    t.push(12.5);
+                }
+                t.push(spec.gap);
+            }
+        }
+    }
+    t.extend(spec.layers.iter().filter(|l| l.side == Side::B).map(|l| l.t));
+    let mut y = 0.0;
+    let mut out = vec![0.0];
+    for v in t {
+        y += v / 1000.0;
+        out.push(y);
+    }
+    out
+}
+
+/// Section lines in world space (JS `renderSec`): each layer boundary as a vertical sheet the
+/// length of the wall, which a cut across the wall shows as a line.
+pub fn section_lines(spec: &DrywallSpec, w: &WallShape, f: &Frame) -> Vec<Vec<[f64; 3]>> {
+    let top = w.outer_pts().iter().map(|q| q[1]).fold(0.0, f64::max);
+    band_edges(spec)
+        .into_iter()
+        .map(|y| {
+            let p = |x: f64, z: f64| {
+                let q = f.plan(x, y);
+                [q[0], q[1], f.z0 + z]
+            };
+            vec![p(0.0, 0.0), p(w.l, 0.0), p(w.l, top), p(0.0, top)]
+        })
+        .collect()
+}
