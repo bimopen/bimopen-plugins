@@ -154,3 +154,44 @@ pub fn quantities(spec: &DrywallSpec, w: &WallShape) -> Quantities {
         compound: r2(compound),
     }
 }
+
+/// A check: passed, and its message key (JS `renderChk`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Check {
+    /// True when it passes.
+    pub ok: bool,
+    /// What it says (English, translated by the host).
+    pub text: String,
+}
+
+/// The checks of a drywall wall (JS `renderChk`): height, joints on studs, joints at jambs.
+pub fn checks(spec: &DrywallSpec, w: &WallShape) -> Vec<Check> {
+    let h = w.outer_pts().iter().map(|q| q[1]).fold(0.0, f64::max);
+    let a = [Side::A, Side::B].map(|s| spec.layers.iter().filter(|l| l.side == s).count()).into_iter().max().unwrap_or(0);
+    let hm = hmax(spec.prof, spec.spacing, a, spec.frame);
+    let s = spec.spacing / 1000.0;
+    let joints = spec.layers.iter().any(|l| (l.w / 1000.0 / s - (l.w / 1000.0 / s).round()).abs() > 1e-6);
+    let mut idx = [0usize; 2];
+    let dj = spec.layers.iter().any(|l| {
+        let k = (l.side == Side::B) as usize;
+        let i = idx[k];
+        idx[k] += 1;
+        geom::boards(spec, l, i, w).iter().any(|p| p.y == 0.0 && w.doors.iter().any(|d| (p.x + p.w - d.x).abs() < 0.001 || (p.x - d.x - d.w).abs() < 0.001))
+    });
+    vec![
+        Check { ok: h <= hm, text: if h > hm { format!("Height {} m over the maximum {hm} m", r2(h)) } else { format!("Height {} m within the maximum {hm} m", r2(h)) } },
+        Check { ok: !joints, text: if joints { "Board width not a multiple of the spacing: some joints miss a stud".into() } else { "Every vertical joint is on a stud".into() } },
+        Check { ok: !dj, text: if dj { "Joint aligned with a jamb: prefer L-cut boards around the opening".into() } else { "No joint aligned with a jamb".into() } },
+    ]
+}
+
+/// The studs by profile (JS `bom` stud rows `C75 · …`), a line given another profile counted under it.
+pub fn profiles(spec: &DrywallSpec, w: &WallShape) -> String {
+    let mut n: std::collections::BTreeMap<String, usize> = Default::default();
+    for s in geom::frames(spec, w, &[]).iter().flatten() {
+        let p = w.profiles.iter().find(|(at, _)| (at - s.x).abs() < 0.01).map(|(_, p)| p.clone());
+        let p = p.unwrap_or_else(|| if s.kind == StudKind::Jamb && spec.jamb_ua { format!("UA{}", spec.prof) } else { format!("C{}", spec.prof) });
+        *n.entry(p).or_default() += 1;
+    }
+    n.into_iter().map(|(p, k)| format!("{p} × {k}")).collect::<Vec<_>>().join("; ")
+}

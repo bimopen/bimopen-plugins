@@ -15,10 +15,10 @@ pub fn type_name(s: &DrywallSpec) -> String {
 
 /// The wall layers of system `s`: side A outermost first, the frame, side B.
 pub fn layers(s: &DrywallSpec) -> Value {
-    let board = |t: f64| json!({ "function": "Finish", "material": "Plasterboard", "mm": t });
-    let mut v: Vec<Value> = s.layers.iter().filter(|l| l.side == Side::A).rev().map(|l| board(l.t)).collect();
+    let board = |l: &crate::system::BoardLayer| json!({ "function": "Finish", "material": format!("Plasterboard {}", l.board), "mm": l.t });
+    let mut v: Vec<Value> = s.layers.iter().filter(|l| l.side == Side::A).rev().map(board).collect();
     v.push(json!({ "function": "Structure", "material": "Metal studs and insulation", "mm": crate::geom::depth(s) }));
-    v.extend(s.layers.iter().filter(|l| l.side == Side::B).map(|l| board(l.t)));
+    v.extend(s.layers.iter().filter(|l| l.side == Side::B).map(board));
     json!(v)
 }
 
@@ -51,6 +51,21 @@ pub fn pick(args: &Value) -> Vec<(DrywallSpec, crate::bom::Perf)> {
         .collect()
 }
 
+/// The type's editable rows (JS `syncForm`: frames, profile, spacing, justification, gap, jamb, wool).
+pub fn type_schema() -> Value {
+    json!([
+        { "key": "frame", "label": "Frames", "kind": "text", "choices": ["Single", "Staggered", "Double", "Triple"] },
+        { "key": "prof", "label": "Stud profile (mm)", "kind": "number" },
+        { "key": "spacing", "label": "Stud spacing (mm)", "kind": "number" },
+        { "key": "just", "label": "Justification", "kind": "text", "choices": ["Start", "Centre", "End"] },
+        { "key": "gap", "label": "Gap between frames (mm)", "kind": "number" },
+        { "key": "jamb_ua", "label": "UA jambs", "kind": "bool" },
+        { "key": "show", "label": "Board layout", "kind": "text", "choices": ["", "A1", "A2", "A3", "B1", "B2", "B3"] },
+        { "key": "wool", "label": "Insulation thickness (mm)", "kind": "number" },
+        { "key": "density", "label": "Insulation density (kg/m³)", "kind": "number" }
+    ])
+}
+
 pub fn manifest() -> String {
     let mut tr: Value = serde_json::from_str(include_str!("translations.json")).expect("translations.json");
     let types: Vec<Value> = systems().iter().map(|s| json!({ "category": "wall", "name": type_name(s), "layers": layers(s), "params": s, "default": s.code.starts_with("T2 ") })).collect();
@@ -61,5 +76,5 @@ pub fn manifest() -> String {
             t[type_name(&s)] = json!(format!("{fam} - {}", s.code));
         }
     }
-    json!({ "id": "drywall", "api": "0.4", "name": FAMILY, "panel": { "label": FAMILY }, "kinds": [], "commands": [], "host_types": types, "translations": tr }).to_string()
+    json!({ "id": "drywall", "api": "0.4", "name": FAMILY, "panel": { "label": FAMILY }, "kinds": [], "commands": [], "host_types": types, "host_type_schema": { "wall": type_schema() }, "translations": tr }).to_string()
 }

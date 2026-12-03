@@ -92,6 +92,9 @@ pub struct DrywallSpec {
     pub density: f64,
     /// Board layers, side A first, each side from the frame outwards.
     pub layers: Vec<BoardLayer>,
+    /// The board layer the elevation shows at fine detail (JS `S.show`: "A1".."B2"; empty: outermost of A).
+    #[serde(default)]
+    pub show: String,
 }
 
 /// Board weights (kg/m² at 12.5 mm).
@@ -122,6 +125,7 @@ fn mk(category: &str, code: &str, frame: FrameKind, prof: f64, a: usize, b: usiz
         wool: 60.0,
         density: 40.0,
         layers,
+        show: String::new(),
     }
 }
 

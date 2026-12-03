@@ -9,6 +9,7 @@ pub mod geom;
 pub mod host;
 pub mod manifest;
 pub mod system;
+pub mod tools;
 
 use serde_json::{Value, json};
 
@@ -26,6 +27,11 @@ pub fn shape_of(v: &Value) -> geom::WallShape {
             .flatten()
             .filter_map(|d| Some(geom::Door { x: d["x"].as_f64()?, w: d["w"].as_f64()?, h: d["h"].as_f64()? }))
             .collect(),
+        added: v["data"]["grid"].as_array().into_iter().flatten().filter_map(|g| g["at"].as_f64()).collect(),
+        removed: v["data"]["removed"].as_array().into_iter().flatten().filter_map(|x| x.as_f64()).map(|x| (x * 1000.0).round() as i64).collect(),
+        cuts: v["data"]["cuts"].as_array().into_iter().flatten().filter_map(|c| Some((c["at"].as_f64()?, c["along"].as_f64()?))).collect(),
+        profiles: v["data"]["profiles"].as_array().into_iter().flatten().filter_map(|c| Some((c["at"].as_f64()?, c["profile"].as_str()?.to_owned()))).collect(),
+        joins: v["joins"].as_array().into_iter().flatten().filter_map(|j| Some((j["s"].as_f64()?, j["kind"] == "L"))).collect(),
     }
 }
 
@@ -49,12 +55,60 @@ pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
         row("Seal tape (m)", "number", json!(q.seal_tape)),
         row("Joint tape (m)", "number", json!(q.joint_tape)),
         row("Compound (kg)", "number", json!(q.compound)),
+        row("@grid", "data", grid(spec, w)),
+        row("Stud profiles", "text", json!(bom::profiles(spec, w))),
         row("Rw (dB)", "number", json!(p.rw)),
         row("EI (min)", "number", json!(p.ei)),
         row("Weight (kg/m²)", "number", json!(p.kg)),
         row("Maximum height", "length", json!(p.hmax)),
         row("Taller than the maximum height", "text", json!(if w.outer_pts().iter().map(|q| q[1]).fold(0.0, f64::max) > p.hmax + 0.005 { "Yes" } else { "No" })),
+        row("Checks", "text", json!(bom::checks(spec, w).iter().filter(|c| !c.ok).map(|c| c.text.clone()).collect::<Vec<_>>().join("; "))),
     ])
+}
+
+/// The studs as grid lines for the curtain-grid tools: `u` the studs of the first frame, `v` base and top.
+pub fn grid(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
+    let top = w.outer_pts().iter().map(|q| q[1]).fold(0.0, f64::max);
+    let mut u: Vec<f64> = vec![0.0, w.l];
+    u.extend(geom::frames(spec, w, &[]).first().into_iter().flatten().map(|s| bom::r2(s.x * 10.0) / 10.0));
+    u.sort_by(f64::total_cmp);
+    u.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    // Each stud line's Properties (JS `renderSel` stud: profile, length, pinned).
+    let fr = geom::frames(spec, w, &[]);
+    let u_rows: Vec<Value> = u.iter().filter_map(|&at| {
+        let ss: Vec<_> = fr.first()?.iter().filter(|s| (s.x - at).abs() < 0.002).collect();
+        let s0 = ss.first()?;
+        let prof = w.profiles.iter().find(|(a, _)| (a - at).abs() < 0.01).map(|(_, p)| p.clone())
+            .unwrap_or_else(|| if s0.kind == geom::StudKind::Jamb && spec.jamb_ua { format!("UA{}", spec.prof) } else { format!("C{}", spec.prof) });
+        let len: f64 = ss.iter().map(|s| s.y1 - s.y0).sum();
+        let kind = match s0.kind { geom::StudKind::Jamb => "Jamb", geom::StudKind::Cripple => "Cripple", geom::StudKind::End => "End stud", geom::StudKind::Stud => "Stud" };
+        Some(json!({ "at": at, "rows": [["Part", kind], ["Profile", prof], ["Length", format!("{:.2} m", len)], ["Pinned", if w.added.iter().any(|a| (a - at).abs() < 0.002) { "Yes" } else { "No" }]] }))
+    }).collect();
+    json!({ "length": w.l, "height": top, "u": u, "v": [0.0, top], "u_rows": u_rows })
+}
+
+/// The board layers as the wall type holds them («Edit Structure», JS `renderLayers`): those outside the
+/// structure on side A, those inside on side B; the board from the material's name.
+pub fn with_type_layers(mut spec: system::DrywallSpec, v: &Value) -> system::DrywallSpec {
+    let Some(ls) = v["layers"].as_array().filter(|l| !l.is_empty()) else { return spec };
+    let Some(core) = ls.iter().position(|l| l["function"] == "Structure") else { return spec };
+    let old = spec.layers.clone();
+    let board = |l: &Value, side: system::Side, i: usize| {
+        let m = l["material"].as_str().unwrap_or_default();
+        let known = ["GKFI", "GKF", "GKI", "GKB", "Acoustic", "High hardness"].into_iter().find(|k| m.contains(k));
+        let prev = old.iter().filter(|x| x.side == side).nth(i);
+        system::BoardLayer {
+            side,
+            board: known.map(str::to_owned).or(prev.map(|p| p.board.clone())).unwrap_or_else(|| "GKB".into()),
+            t: l["mm"].as_f64().unwrap_or(12.5),
+            w: prev.map_or(1200.0, |p| p.w),
+            len: prev.map_or(2700.0, |p| p.len),
+        }
+    };
+    let a: Vec<_> = ls[..core].iter().rev().enumerate().map(|(i, l)| board(l, system::Side::A, i)).collect();
+    let b: Vec<_> = ls[core + 1..].iter().enumerate().map(|(i, l)| board(l, system::Side::B, i)).collect();
+    spec.layers = a.into_iter().chain(b).collect();
+    spec
 }
 
 /// The system, the wall and where it stands, for kind `host:wall` (data: the host's shape JSON).
@@ -63,7 +117,7 @@ pub fn host_input(kind: &str, ty: &str, data: &[u8]) -> Option<(system::DrywallS
         return None;
     }
     let v: Value = serde_json::from_slice(data).ok()?;
-    Some((serde_json::from_str(ty).ok()?, shape_of(&v), host::Frame::of(&v)?))
+    Some((with_type_layers(serde_json::from_str(ty).ok()?, &v), shape_of(&v), host::Frame::of(&v)?))
 }
 
 /// `host-fields` for JSON texts.
@@ -72,7 +126,7 @@ pub fn host_fields(category: &str, ty: &str, shape: &str) -> String {
     if category != "wall" {
         return "[]".into();
     }
-    fields(&spec, &shape_of(&s)).to_string()
+    fields(&with_type_layers(spec, &s), &shape_of(&s)).to_string()
 }
 
 #[cfg(all(target_arch = "wasm32", feature = "guest"))]
@@ -107,6 +161,18 @@ mod guest {
                 out.meshes.push(unit_cube(key));
                 out.instances.extend(list.into_iter().map(|t| Instance { mesh: key.into(), transform: t, tint: (1.0, 1.0, 1.0) }));
             }
+            // Fine (lod 0): boards (side A cut away on the last third) and wool.
+            if lod == 0 {
+                for (board, t) in crate::host::board_boxes(&spec, &w, &f) {
+                    let key = format!("drywall-{board}");
+                    if !out.materials.iter().any(|m| m.id == key) {
+                        let (r, g, b) = if board == "wool" { (0.93, 0.80, 0.45) } else { crate::host::board_col(&board) };
+                        out.materials.push(Material { id: key.clone(), base_color: (r, g, b, 1.0), texture: None, image: None, roughness: 0.8, sways: false, casts_shadow: true });
+                        out.meshes.push(unit_cube(&key));
+                    }
+                    out.instances.push(Instance { mesh: key, transform: t, tint: (1.0, 1.0, 1.0) });
+                }
+            }
             out
         }
         fn symbol(_ctx: Context, kind: String, ty: String, data: Vec<u8>, view: ViewKind, detail: Detail) -> Vec<Polyline> {
@@ -116,8 +182,15 @@ mod guest {
                 (_, Detail::Coarse) => Vec::new(),
                 (ViewKind::Plan, d) => crate::host::plan_lines(&spec, &w, &f, d == Detail::Fine).into_iter().map(|p| pl(p, true)).collect(),
                 (ViewKind::ThreeD, _) => Vec::new(),
-                (_, d) => crate::host::elevation_lines(&spec, &w, d == Detail::Fine).into_iter().map(|(p, c)| pl(p, c)).collect(),
+                (_, d) => crate::host::elevation_lines(&spec, &w, d == Detail::Fine).into_iter().map(|(p, c, fill)| Polyline { fill, ..pl(p, c) }).collect(),
             }
+        }
+        fn labels(_ctx: Context, kind: String, ty: String, data: Vec<u8>, view: ViewKind, detail: Detail) -> Vec<Label> {
+            let Some((spec, w, _)) = crate::host_input(&kind, &ty, &data) else { return Vec::new() };
+            if detail != Detail::Fine || matches!(view, ViewKind::Plan | ViewKind::ThreeD) {
+                return Vec::new();
+            }
+            crate::host::board_labels(&spec, &w).into_iter().map(|(p, text)| Label { at: Point2 { x: p[0], y: p[1] }, height: 0.7, text }).collect()
         }
         fn symbol3(_ctx: Context, kind: String, ty: String, data: Vec<u8>, view: ViewKind, detail: Detail) -> Vec<Polyline3> {
             let Some((spec, w, f)) = crate::host_input(&kind, &ty, &data) else { return Vec::new() };
