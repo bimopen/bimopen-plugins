@@ -269,7 +269,7 @@ fn find_str<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     find(v, key)?.as_str()
 }
 
-/// ID point's line: the point's X and Y in metres (the mockup's «X = … Y = …»).
+/// ID point's line: the point's X and Y in metres (the mockup's "X = … Y = …").
 pub fn point_id(x: f64, y: f64) -> String {
     format!("X = {x:.3}   Y = {y:.3}   Z = 0.000")
 }

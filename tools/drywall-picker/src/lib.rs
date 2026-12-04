@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-/// The manifest: the picker in the wall selection's «Drywall (plugin)» panel, its dialog, the plugin's translations.
+/// The manifest: the picker in the wall selection's "Drywall (plugin)" panel, its dialog, the plugin's translations.
 pub fn manifest() -> String {
     let mut c = drywall::manifest::picker();
     c["ok"] = json!("Apply");

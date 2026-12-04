@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-/// Linetypes offered (the mockup's «Continuous, Dashed, Center»).
+/// Linetypes offered (the mockup's "Continuous, Dashed, Center").
 pub const LINETYPES: &[&str] = &["Continuous", "DASHED", "CENTER"];
 /// Lineweights offered, hundredths of a mm (-3: default).
 pub const LINEWEIGHTS: &[i64] = &[-3, 13, 18, 25, 35, 50];
@@ -135,7 +135,7 @@ pub fn parse_style(s: &str) -> Option<Look> {
 }
 
 /// The Properties view (objProps): the drawing without a selection, else the selection's layer,
-/// colour, linetype and lineweight, editable («*varies*» when they differ).
+/// colour, linetype and lineweight, editable ("*varies*" when they differ).
 pub fn props_view(d: &Value, file: &str, sel: &[Look]) -> Value {
     props_view_scaled(d, file, sel, 1.0)
 }
@@ -184,7 +184,7 @@ pub fn props_view_scaled(d: &Value, file: &str, sel: &[Look], scale: f64) -> Val
     })
 }
 
-/// A Properties change as the host's `restyle {field, value}`; `None` for «*varies*» or a no-op.
+/// A Properties change as the host's `restyle {field, value}`; `None` for "*varies*" or a no-op.
 pub fn restyle(field: &str, v: &Value) -> Option<(String, Value)> {
     if v.as_str() == Some("*varies*") {
         return None;

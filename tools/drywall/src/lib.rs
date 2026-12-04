@@ -87,7 +87,7 @@ pub fn grid(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
     json!({ "length": w.l, "height": top, "u": u, "v": [0.0, top], "u_rows": u_rows })
 }
 
-/// The board layers as the wall type holds them («Edit Structure», JS `renderLayers`): those outside the
+/// The board layers as the wall type holds them ("Edit Structure", JS `renderLayers`): those outside the
 /// structure on side A, those inside on side B; the board from the material's name.
 pub fn with_type_layers(mut spec: system::DrywallSpec, v: &Value) -> system::DrywallSpec {
     let Some(ls) = v["layers"].as_array().filter(|l| !l.is_empty()) else { return spec };
