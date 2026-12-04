@@ -164,10 +164,10 @@ impl WallShape {
     pub fn holes_of(&self) -> Vec<Vec<P>> {
         self.holes.iter().map(|h| cw(h)).collect()
     }
-    fn x_min(&self) -> f64 {
+    pub fn x_min(&self) -> f64 {
         bbox(&self.outer_pts()).0
     }
-    fn x_max(&self) -> f64 {
+    pub fn x_max(&self) -> f64 {
         let b = bbox(&self.outer_pts());
         b.0 + b.2
     }

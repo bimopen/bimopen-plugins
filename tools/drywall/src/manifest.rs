@@ -22,19 +22,49 @@ pub fn layers(s: &DrywallSpec) -> Value {
     json!(v)
 }
 
-/// The system picker (command world dialog): category, Rw ≥, EI ≥, height ≥, then the system.
+/// The system picker (JS `renderCards`): category, Rw ≥, EI ≥, height ≥ on top, the cards below.
 pub fn picker() -> Value {
     let cats = ["all", "Partition", "Counter-wall", "Lining", "Shaft"];
     json!({
         "id": "drywall.pick", "label": "Drywall system", "tip": "Pick a drywall system by its performance", "place": "context:wall",
+        "layout": { "size": [1100, 640], "top": ["category", "rw", "ei", "height"], "columns": [{ "keys": ["system"] }], "status": "status" },
         "dialog": [
-            { "key": "category", "label": "Category", "kind": "choice", "choices": cats.iter().map(|c| json!({ "value": c, "label": c })).collect::<Vec<_>>(), "default": "all" },
+            { "key": "category", "label": "Category", "kind": "segmented", "choices": cats.iter().map(|c| json!({ "value": c, "label": if *c == "all" { "All" } else { c } })).collect::<Vec<_>>(), "default": "all" },
             { "key": "rw", "label": "Rw ≥ (dB)", "kind": "number", "default": 0 },
             { "key": "ei", "label": "EI ≥ (min)", "kind": "number", "default": 0 },
             { "key": "height", "label": "Height ≥ (m)", "kind": "number", "default": 0 },
-            { "key": "system", "label": "Drywall system", "kind": "choice", "choices": systems().iter().map(|s| json!({ "value": s.code, "label": s.code })).collect::<Vec<_>>(), "default": "T2 · single 2+2" }
+            { "key": "system", "kind": "cards", "choices_from": true, "default": "T2 · single 2+2" },
+            { "key": "status", "kind": "text-out", "choices_from": true }
         ]
     })
+}
+
+/// The cards of the systems passing the filters (JS `renderCards`), or the empty line.
+pub fn cards(args: &Value) -> Value {
+    let found = pick(args);
+    if found.is_empty() {
+        return json!([{ "empty": "No system with these filters." }]);
+    }
+    json!(found.iter().map(|(s, p)| {
+        let th: f64 = s.layers.iter().map(|l| l.t).sum::<f64>() + s.prof * s.frame.count() as f64;
+        json!({ "value": s.code, "title": s.code, "thumb": true, "badge": "not tested",
+                "subtitle": format!("{} · C{} · {th} mm · Rw {} dB · EI {} · {} kg/m² · H max {} m", s.category, s.prof, p.rw, p.ei, p.kg, p.hmax) })
+    }).collect::<Vec<_>>())
+}
+
+/// A card's thumbnail (JS `sectionSvg`): the section's layers as boxes, boards in their colours, the cavity as wool.
+pub fn thumb(code: &str) -> Value {
+    let Some(s) = systems().into_iter().find(|s| s.code == code) else { return json!([]) };
+    let e = crate::host::band_edges(&s);
+    let na = s.layers.iter().filter(|l| l.side == Side::A).count();
+    let nb = s.layers.len() - na;
+    let n = e.len() - 1;
+    let colour = |i: usize| -> [f32; 3] {
+        let board = if i < na { s.layers.iter().filter(|l| l.side == Side::A).rev().nth(i).map(|l| l.board.clone()) } else if i >= n - nb { s.layers.iter().filter(|l| l.side == Side::B).nth(i + nb - n).map(|l| l.board.clone()) } else { None };
+        match board { Some(b) => { let c = crate::host::board_col(&b); [c.0 * 255.0, c.1 * 255.0, c.2 * 255.0] } None => [236.0, 204.0, 115.0] }
+    };
+    let quad = |x0: f64, x1: f64, h: f64| -> Vec<[f64; 9]> { vec![[x0, 0.0, 0.0, x1, 0.0, 0.0, x1, 0.0, h], [x0, 0.0, 0.0, x1, 0.0, h, x0, 0.0, h]] };
+    json!((0..n).map(|i| json!({ "c": colour(i), "t": quad(e[i] * 4.0, e[i + 1] * 4.0, 0.6) })).collect::<Vec<_>>())
 }
 
 /// The systems the picker shows for its filters (the mockup's cards), with their performance.
@@ -60,6 +90,10 @@ pub fn type_schema() -> Value {
         { "key": "just", "label": "Justification", "kind": "text", "choices": ["Start", "Centre", "End"] },
         { "key": "gap", "label": "Gap between frames (mm)", "kind": "number" },
         { "key": "jamb_ua", "label": "UA jambs", "kind": "bool" },
+        { "key": "board_w", "label": "Board width (mm)", "kind": "number" },
+        { "key": "board_len", "label": "Board length (mm)", "kind": "number" },
+        { "key": "board_w_b", "label": "Board width side B (mm)", "kind": "number" },
+        { "key": "board_len_b", "label": "Board length side B (mm)", "kind": "number" },
         { "key": "show", "label": "Board layout", "kind": "text", "choices": ["", "A1", "A2", "A3", "B1", "B2", "B3"] },
         { "key": "wool", "label": "Insulation thickness (mm)", "kind": "number" },
         { "key": "density", "label": "Insulation density (kg/m³)", "kind": "number" }

@@ -145,6 +145,16 @@ fn board_layers_follow_the_wall_type_structure() {
 }
 
 #[test]
+fn type_board_size_rows_set_every_layer() {
+    let s = drywall::with_board_size(systems()[1].clone(), r#"{"board_w":625,"board_len":3000}"#);
+    assert!(s.layers.iter().all(|l| l.w == 625.0 && l.len == 3000.0));
+    let p = drywall::with_board_size(systems()[1].clone(), r#"{"board_w":625,"board_w_b":900}"#);
+    assert!(p.layers.iter().all(|l| l.w == if l.side == drywall::system::Side::B { 900.0 } else { 625.0 }));
+    let k = drywall::with_board_size(systems()[1].clone(), "{}");
+    assert!(k.layers.iter().zip(&systems()[1].layers).all(|(a, b)| a.w == b.w && a.len == b.len));
+}
+
+#[test]
 fn fine_3d_has_boards_cut_away_and_wool() {
     use drywall::host::{Frame, board_boxes};
     let f = Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
@@ -158,4 +168,34 @@ fn offcut_numbers_on_the_board_layout() {
     s.show = "A1".into();
     let l = drywall::host::board_labels(&s, &wall());
     assert!(l.iter().any(|x| x.1 == "A1-1") && l.iter().any(|x| x.1.contains('×')), "{l:?}");
+}
+
+#[test]
+fn plan_fine_fills_boards_and_wool() {
+    let f = drywall::host::Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let p = drywall::host::plan_fills(&systems()[1], &wall(), &f);
+    // Two runs (the door cuts the wall), four boards and one wave each.
+    assert_eq!(p.iter().filter(|x| x.2.is_some()).count(), 8);
+    assert_eq!(p.iter().filter(|x| !x.1).count(), 2);
+}
+
+#[test]
+fn section_fills_boards_wool_and_tracks() {
+    use drywall::host::{Frame, section_fills};
+    let f = Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let s = &systems()[1];
+    let fine = section_fills(s, &wall(), &f, true);
+    let boards = fine.iter().filter(|x| x.1 && x.2.is_some()).count();
+    assert_eq!(boards, s.layers.len());
+    assert!(fine.iter().any(|x| x.3 == 3), "U tracks at fine");
+    assert!(section_fills(s, &wall(), &f, false).iter().all(|x| x.3 == 1));
+}
+
+#[test]
+fn performance_rows_carry_not_tested_badge() {
+    let spec = systems().into_iter().next().unwrap();
+    let w = drywall::geom::WallShape::rect(4.0, 2.7);
+    let f = drywall::fields(&spec, &w);
+    let r = f.as_array().unwrap().iter().find(|r| r["name"] == "Performance data").unwrap();
+    assert_eq!((r["value"].as_str(), r["group"].as_str()), (Some("Generic, not tested"), Some("Performance")));
 }

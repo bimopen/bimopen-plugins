@@ -62,7 +62,13 @@ mod guest {
             Ok(format!("{code}: {} walls", sel.len()))
         }
         fn preview(_id: String, args: String) -> String {
-            crate::preview(&serde_json::from_str(&args).unwrap_or_default())
+            let a: Value = serde_json::from_str(&args).unwrap_or_default();
+            match a["choices"].as_str() {
+                Some("system") => drywall::manifest::cards(&a).to_string(),
+                Some("system:thumb") => drywall::manifest::thumb(a["value"].as_str().unwrap_or("")).to_string(),
+                Some("status") => json!({ "text": crate::preview(&a) }).to_string(),
+                _ => crate::preview(&a),
+            }
         }
     }
 

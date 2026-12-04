@@ -39,7 +39,16 @@ pub fn shape_of(v: &Value) -> geom::WallShape {
 pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
     let q = bom::quantities(spec, w);
     let p = bom::perf(spec);
-    let row = |name: &str, unit: &str, value: Value| json!({ "name": name, "unit": unit, "value": value });
+    // Properties groups as the mockup's (JS renderSel): Identity, Frame, Quantities, Performance.
+    let row = |name: &str, unit: &str, value: Value| {
+        let group = match name {
+            "Drywall system" => "Identity",
+            "Stud profiles" | "Studs (no.)" | "Studs (m)" | "Tracks (m)" => "Frame",
+            n if n.starts_with("Rw") || n.starts_with("EI") || n.starts_with("Weight") || n.contains("aximum height") || n == "Checks" || n == "Performance data" => "Performance",
+            _ => "Quantities",
+        };
+        json!({ "name": name, "unit": unit, "value": value, "group": group })
+    };
     json!([
         row("Drywall system", "text", json!(spec.code)),
         row("Studs (no.)", "number", json!(q.studs)),
@@ -57,6 +66,7 @@ pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
         row("Compound (kg)", "number", json!(q.compound)),
         row("@grid", "data", grid(spec, w)),
         row("Stud profiles", "text", json!(bom::profiles(spec, w))),
+        row("Performance data", "text", json!("Generic, not tested")),
         row("Rw (dB)", "number", json!(p.rw)),
         row("EI (min)", "number", json!(p.ei)),
         row("Weight (kg/m²)", "number", json!(p.kg)),
@@ -111,13 +121,25 @@ pub fn with_type_layers(mut spec: system::DrywallSpec, v: &Value) -> system::Dry
     spec
 }
 
+/// The type's «Board width» / «Board length» rows (JS `renderLayers` w, len) on every board layer.
+pub fn with_board_size(mut spec: system::DrywallSpec, ty: &str) -> system::DrywallSpec {
+    let v: Value = serde_json::from_str(ty).unwrap_or_default();
+    let num = |k: &str| v[k].as_f64().filter(|x| *x > 0.0);
+    for l in &mut spec.layers {
+        let b = l.side == system::Side::B;
+        l.w = b.then(|| num("board_w_b")).flatten().or(num("board_w")).unwrap_or(l.w);
+        l.len = b.then(|| num("board_len_b")).flatten().or(num("board_len")).unwrap_or(l.len);
+    }
+    spec
+}
+
 /// The system, the wall and where it stands, for kind `host:wall` (data: the host's shape JSON).
 pub fn host_input(kind: &str, ty: &str, data: &[u8]) -> Option<(system::DrywallSpec, geom::WallShape, host::Frame)> {
     if kind != "host:wall" {
         return None;
     }
     let v: Value = serde_json::from_slice(data).ok()?;
-    Some((with_type_layers(serde_json::from_str(ty).ok()?, &v), shape_of(&v), host::Frame::of(&v)?))
+    Some((with_board_size(with_type_layers(serde_json::from_str(ty).ok()?, &v), ty), shape_of(&v), host::Frame::of(&v)?))
 }
 
 /// `host-fields` for JSON texts.
@@ -126,7 +148,7 @@ pub fn host_fields(category: &str, ty: &str, shape: &str) -> String {
     if category != "wall" {
         return "[]".into();
     }
-    fields(&with_type_layers(spec, &s), &shape_of(&s)).to_string()
+    fields(&with_board_size(with_type_layers(spec, &s), ty), &shape_of(&s)).to_string()
 }
 
 #[cfg(all(target_arch = "wasm32", feature = "guest"))]
@@ -180,7 +202,10 @@ mod guest {
             let pl = |points: Vec<[f64; 2]>, closed: bool| Polyline { points: points.into_iter().map(|q| Point2 { x: q[0], y: q[1] }).collect(), closed, fill: None, weight: 1 };
             match (view, detail) {
                 (_, Detail::Coarse) => Vec::new(),
-                (ViewKind::Plan, d) => crate::host::plan_lines(&spec, &w, &f, d == Detail::Fine).into_iter().map(|p| pl(p, true)).collect(),
+                (ViewKind::Plan, d) => {
+                    let fills = if d == Detail::Fine { crate::host::plan_fills(&spec, &w, &f) } else { Vec::new() };
+                    fills.into_iter().map(|(p, c, fill)| Polyline { fill, ..pl(p, c) }).chain(crate::host::plan_lines(&spec, &w, &f, d == Detail::Fine).into_iter().map(|p| pl(p, true))).collect()
+                }
                 (ViewKind::ThreeD, _) => Vec::new(),
                 (_, d) => crate::host::elevation_lines(&spec, &w, d == Detail::Fine).into_iter().map(|(p, c, fill)| Polyline { fill, ..pl(p, c) }).collect(),
             }
@@ -197,7 +222,7 @@ mod guest {
             if view != ViewKind::Section || detail == Detail::Coarse {
                 return Vec::new();
             }
-            crate::host::section_lines(&spec, &w, &f).into_iter().map(|p| Polyline3 { points: p.into_iter().map(|q| Point3 { x: q[0], y: q[1], z: q[2] }).collect(), closed: true, fill: None, weight: 1 }).collect()
+            crate::host::section_fills(&spec, &w, &f, detail == Detail::Fine).into_iter().map(|(p, closed, fill, weight)| Polyline3 { points: p.into_iter().map(|q| Point3 { x: q[0], y: q[1], z: q[2] }).collect(), closed, fill, weight }).collect()
         }
         fn host_fields(category: String, ty: String, shape: String) -> String {
             crate::host_fields(&category, &ty, &shape)

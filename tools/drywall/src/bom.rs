@@ -195,3 +195,53 @@ pub fn profiles(spec: &DrywallSpec, w: &WallShape) -> String {
     }
     n.into_iter().map(|(p, k)| format!("{p} × {k}")).collect::<Vec<_>>().join("; ")
 }
+
+/// The bill of materials' rows (JS `bom`): frame, boards, insulation, consumables, each `[item, quantity, unit]`
+/// (boards: `[layer, pieces, full boards, m², waste]`).
+pub fn bom_rows(spec: &DrywallSpec, w: &WallShape) -> [Vec<Vec<String>>; 4] {
+    let an = w.net_area();
+    let fr = geom::frames(spec, w, &[]);
+    let mut studs: Vec<(String, usize)> = Vec::new();
+    for s in fr.iter().flatten() {
+        let prof = if s.kind == StudKind::Jamb && spec.jamb_ua { format!("UA{}", spec.prof) } else { format!("C{}", spec.prof) };
+        let k = format!("{prof} · {:.2} m", r2(s.y1 - s.y0));
+        let n = if s.kind == StudKind::Jamb && !spec.jamb_ua { 2 } else { 1 };
+        match studs.iter_mut().find(|x| x.0 == k) {
+            Some(x) => x.1 += n,
+            None => studs.push((k, n)),
+        }
+    }
+    let q = quantities(spec, w);
+    let track = if spec.frame == FrameKind::Staggered { spec.prof + 25.0 } else { spec.prof };
+    let row = |a: String, b: String, c: &str| vec![a, b, c.to_string()];
+    let mut frame: Vec<Vec<String>> = studs.iter().map(|(k, n)| row(k.clone(), n.to_string(), "pcs")).collect();
+    frame.push(row(format!("Track U{track} (floor, ceiling, header)"), format!("{}", q.track_m), "m"));
+    frame.push(row("Track bars 3 m".into(), format!("{}", (q.track_m * 1.05 / 3.0).ceil()), "pcs"));
+    frame.push(row("Studs total".into(), format!("{}", q.stud_m), "m"));
+    frame.push(row("Stud bars 3 m".into(), format!("{}", (q.stud_m * 1.05 / 3.0).ceil()), "pcs"));
+    let mut boards = Vec::new();
+    let mut idx = [0usize; 2];
+    for l in &spec.layers {
+        let si = usize::from(l.side == Side::B);
+        let i = idx[si];
+        idx[si] += 1;
+        let pcs = geom::boards(spec, l, i, w);
+        let n = geom::pack(&pcs, l.w / 1000.0, l.len / 1000.0);
+        let area: f64 = pcs.iter().map(|p| p.area).sum();
+        let full = n as f64 * l.w * l.len / 1e6;
+        let key = format!("{}{}", if si == 0 { "A" } else { "B" }, i + 1);
+        boards.push(vec![format!("{key} · {} {} × {} × {}", l.board, l.t, l.w, l.len), pcs.len().to_string(), n.to_string(), format!("{}", r2(full)), format!("{} %", ((full / area.max(1e-9) - 1.0) * 100.0).round())]);
+    }
+    let ins = if spec.wool > 0.0 { vec![row(format!("Mineral wool {} mm {} kg/m³", spec.wool, spec.density), format!("{}", q.insulation), "m²")] } else { vec![row("Air (no insulation)".into(), "0".into(), "")] };
+    let cons = vec![
+        row("Screws".into(), q.screws.to_string(), "pcs"),
+        row("Profile screws/punching".into(), q.profile_screws.to_string(), "pcs"),
+        row("Anchors (0.8 m spacing)".into(), q.anchors.to_string(), "pcs"),
+        row("Acoustic tape".into(), format!("{}", q.seal_tape), "m"),
+        row("Joint tape".into(), format!("{}", q.joint_tape), "m"),
+        row("Compound".into(), format!("{}", q.compound), "kg"),
+        row("Corner beads".into(), "0".into(), "m (jambs covered by the door frame)"),
+    ];
+    let _ = an;
+    [frame, boards, ins, cons]
+}
