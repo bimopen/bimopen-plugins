@@ -188,3 +188,12 @@ fn section_fills_boards_wool_and_tracks() {
     assert!(fine.iter().any(|x| x.3 == 3), "U tracks at fine");
     assert!(section_fills(s, &wall(), &f, false).iter().all(|x| x.3 == 1));
 }
+
+#[test]
+fn performance_rows_carry_not_tested_badge() {
+    let spec = systems().into_iter().next().unwrap();
+    let w = drywall::geom::WallShape::rect(4.0, 2.7);
+    let f = drywall::fields(&spec, &w);
+    let r = f.as_array().unwrap().iter().find(|r| r["name"] == "Performance data").unwrap();
+    assert_eq!((r["value"].as_str(), r["group"].as_str()), (Some("Generic, not tested"), Some("Performance")));
+}

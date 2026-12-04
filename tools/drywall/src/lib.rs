@@ -44,7 +44,7 @@ pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
         let group = match name {
             "Drywall system" => "Identity",
             "Stud profiles" | "Studs (no.)" | "Studs (m)" | "Tracks (m)" => "Frame",
-            n if n.starts_with("Rw") || n.starts_with("EI") || n.starts_with("Weight") || n.contains("aximum height") || n == "Checks" => "Performance",
+            n if n.starts_with("Rw") || n.starts_with("EI") || n.starts_with("Weight") || n.contains("aximum height") || n == "Checks" || n == "Performance data" => "Performance",
             _ => "Quantities",
         };
         json!({ "name": name, "unit": unit, "value": value, "group": group })
@@ -66,6 +66,7 @@ pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
         row("Compound (kg)", "number", json!(q.compound)),
         row("@grid", "data", grid(spec, w)),
         row("Stud profiles", "text", json!(bom::profiles(spec, w))),
+        row("Performance data", "text", json!("Generic, not tested")),
         row("Rw (dB)", "number", json!(p.rw)),
         row("EI (min)", "number", json!(p.ei)),
         row("Weight (kg/m²)", "number", json!(p.kg)),
