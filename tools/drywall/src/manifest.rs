@@ -92,6 +92,8 @@ pub fn type_schema() -> Value {
         { "key": "jamb_ua", "label": "UA jambs", "kind": "bool" },
         { "key": "board_w", "label": "Board width (mm)", "kind": "number" },
         { "key": "board_len", "label": "Board length (mm)", "kind": "number" },
+        { "key": "board_w_b", "label": "Board width side B (mm)", "kind": "number" },
+        { "key": "board_len_b", "label": "Board length side B (mm)", "kind": "number" },
         { "key": "show", "label": "Board layout", "kind": "text", "choices": ["", "A1", "A2", "A3", "B1", "B2", "B3"] },
         { "key": "wool", "label": "Insulation thickness (mm)", "kind": "number" },
         { "key": "density", "label": "Insulation density (kg/m³)", "kind": "number" }

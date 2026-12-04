@@ -148,6 +148,8 @@ fn board_layers_follow_the_wall_type_structure() {
 fn type_board_size_rows_set_every_layer() {
     let s = drywall::with_board_size(systems()[1].clone(), r#"{"board_w":625,"board_len":3000}"#);
     assert!(s.layers.iter().all(|l| l.w == 625.0 && l.len == 3000.0));
+    let p = drywall::with_board_size(systems()[1].clone(), r#"{"board_w":625,"board_w_b":900}"#);
+    assert!(p.layers.iter().all(|l| l.w == if l.side == drywall::system::Side::B { 900.0 } else { 625.0 }));
     let k = drywall::with_board_size(systems()[1].clone(), "{}");
     assert!(k.layers.iter().zip(&systems()[1].layers).all(|(a, b)| a.w == b.w && a.len == b.len));
 }
