@@ -16,7 +16,7 @@ pub fn manifest() -> String {
             { "id": "drywall-insulation", "label": "Insulation", "tip": "Type Properties: the cavity fill and its density", "place": "context:wall", "type_dialog": true },
             { "id": "drywall-checks", "label": "Checks", "tip": "Checks of the selected drywall walls", "place": "context:wall", "ok": "Close",
               "dialog": [
-                { "key": "height", "label": "Wall height (m)", "kind": "number", "default": 0 },
+                { "key": "height", "label": "Wall height (m)", "kind": "number", "default": 0, "default_from": true },
                 { "key": "result", "kind": "text-out", "choices_from": true }
               ] },
             { "id": "drywall-bom", "label": "Bill of materials", "tip": "Frame, boards, insulation and consumables of the selected drywall wall", "place": "context:wall", "ok": "Close",
@@ -103,8 +103,9 @@ mod guest {
         fn preview(id: String, args: String) -> String {
             let a: serde_json::Value = serde_json::from_str(&args).unwrap_or_default();
             let sel: Vec<u64> = document::query("selection", "{}").ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-            let host = sel.first().and_then(|i| document::query("host_type", &serde_json::json!({ "id": i }).to_string()).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+            let host: serde_json::Value = sel.first().and_then(|i| document::query("host_type", &serde_json::json!({ "id": i }).to_string()).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
             match (id.as_str(), a["choices"].as_str()) {
+                ("drywall-checks", Some("height")) => host["shape"]["h"].as_f64().map(|h| ((h * 100.0).round() / 100.0).to_string()).unwrap_or_default(),
                 ("drywall-checks", Some("result")) => crate::tools::check_lines(&host, a["height"].as_f64().unwrap_or(0.0)).to_string(),
                 ("drywall-bom", Some("rows")) => crate::tools::bom_lines(&host, a["tab"].as_str().unwrap_or("frame")).to_string(),
                 _ => String::new(),
