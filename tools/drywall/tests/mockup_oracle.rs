@@ -176,3 +176,15 @@ fn plan_fine_fills_boards_and_wool() {
     assert_eq!(p.iter().filter(|x| x.2.is_some()).count(), 8);
     assert_eq!(p.iter().filter(|x| !x.1).count(), 2);
 }
+
+#[test]
+fn section_fills_boards_wool_and_tracks() {
+    use drywall::host::{Frame, section_fills};
+    let f = Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let s = &systems()[1];
+    let fine = section_fills(s, &wall(), &f, true);
+    let boards = fine.iter().filter(|x| x.1 && x.2.is_some()).count();
+    assert_eq!(boards, s.layers.len());
+    assert!(fine.iter().any(|x| x.3 == 3), "U tracks at fine");
+    assert!(section_fills(s, &wall(), &f, false).iter().all(|x| x.3 == 1));
+}

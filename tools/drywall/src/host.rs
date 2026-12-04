@@ -264,21 +264,6 @@ pub fn band_edges(spec: &DrywallSpec) -> Vec<f64> {
     out
 }
 
-/// Section lines in world space (JS `renderSec`): each layer boundary as a vertical sheet the
-/// length of the wall, which a cut across the wall shows as a line.
-pub fn section_lines(spec: &DrywallSpec, w: &WallShape, f: &Frame) -> Vec<Vec<[f64; 3]>> {
-    let top = w.outer_pts().iter().map(|q| q[1]).fold(0.0, f64::max);
-    band_edges(spec)
-        .into_iter()
-        .map(|y| {
-            let p = |x: f64, z: f64| {
-                let q = f.plan(x, y);
-                [q[0], q[1], f.z0 + z]
-            };
-            vec![p(0.0, 0.0), p(w.l, 0.0), p(w.l, top), p(0.0, top)]
-        })
-        .collect()
-}
 
 /// The board pieces' numbers on a board layout (JS `renderElev`: key-number and size), each in the
 /// widest free bay of its piece between studs, the size on a second line.
@@ -338,6 +323,52 @@ pub fn plan_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame) -> Vec<(Vec<[f64
             }).collect();
             out.push((wave, false, None));
         }
+    }
+    out
+}
+
+/// The section's bands (JS `renderSec`): boards filled with their colour, the cavity's wool as a hatch,
+/// at fine the U tracks top and bottom and the seal tape under the wall; drawn across the wall at mid length.
+pub fn section_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame, fine: bool) -> Vec<(Vec<[f64; 3]>, bool, Option<(f32, f32, f32)>, u8)> {
+    let top = w.outer_pts().iter().map(|q| q[1]).fold(0.0, f64::max);
+    let x = w.l / 2.0;
+    let p = |y: f64, z: f64| {
+        let q = f.plan(x, y);
+        [q[0], q[1], f.z0 + z]
+    };
+    let e = band_edges(spec);
+    let a: Vec<_> = spec.layers.iter().filter(|l| l.side == Side::A).rev().collect();
+    let b: Vec<_> = spec.layers.iter().filter(|l| l.side == Side::B).collect();
+    let n = e.len() - 1;
+    let rect = |y0: f64, y1: f64, z0: f64, z1: f64| vec![p(y0, z0), p(y1, z0), p(y1, z1), p(y0, z1)];
+    let mut out = Vec::new();
+    for (i, l) in a.iter().enumerate() {
+        out.push((rect(e[i], e[i + 1], 0.0, top), true, Some(board_col(&l.board)), 1));
+    }
+    for (k, l) in b.iter().enumerate() {
+        let i = n - b.len() + k;
+        out.push((rect(e[i], e[i + 1], 0.0, top), true, Some(board_col(&l.board)), 1));
+    }
+    let (y0, y1) = (e[a.len()], e[n - b.len()]);
+    if spec.wool > 0.0 && y1 > y0 {
+        // Wool hatch: diagonals every 50 mm up the cavity.
+        let mut z = 0.0;
+        while z < top {
+            out.push((vec![p(y0, z), p(y1, (z + (y1 - y0)).min(top))], false, None, 1));
+            z += 0.05;
+        }
+    }
+    if fine {
+        let u = 0.012;
+        for i in a.len()..n - b.len() {
+            let (c0, c1) = (e[i], e[i + 1]);
+            if c1 - c0 < 0.03 {
+                continue;
+            }
+            out.push((vec![p(c0, u), p(c0, 0.0), p(c1, 0.0), p(c1, u)], false, None, 3));
+            out.push((vec![p(c0, top - u), p(c0, top), p(c1, top), p(c1, top - u)], false, None, 3));
+        }
+        out.push((vec![p(e[0] - 0.01, -0.003), p(e[n] + 0.01, -0.003)], false, Some((0.85, 0.3, 0.1)), 3));
     }
     out
 }

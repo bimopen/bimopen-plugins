@@ -219,7 +219,7 @@ mod guest {
             if view != ViewKind::Section || detail == Detail::Coarse {
                 return Vec::new();
             }
-            crate::host::section_lines(&spec, &w, &f).into_iter().map(|p| Polyline3 { points: p.into_iter().map(|q| Point3 { x: q[0], y: q[1], z: q[2] }).collect(), closed: true, fill: None, weight: 1 }).collect()
+            crate::host::section_fills(&spec, &w, &f, detail == Detail::Fine).into_iter().map(|(p, closed, fill, weight)| Polyline3 { points: p.into_iter().map(|q| Point3 { x: q[0], y: q[1], z: q[2] }).collect(), closed, fill, weight }).collect()
         }
         fn host_fields(category: String, ty: String, shape: String) -> String {
             crate::host_fields(&category, &ty, &shape)
