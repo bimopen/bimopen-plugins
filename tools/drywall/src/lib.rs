@@ -180,7 +180,10 @@ mod guest {
             let pl = |points: Vec<[f64; 2]>, closed: bool| Polyline { points: points.into_iter().map(|q| Point2 { x: q[0], y: q[1] }).collect(), closed, fill: None, weight: 1 };
             match (view, detail) {
                 (_, Detail::Coarse) => Vec::new(),
-                (ViewKind::Plan, d) => crate::host::plan_lines(&spec, &w, &f, d == Detail::Fine).into_iter().map(|p| pl(p, true)).collect(),
+                (ViewKind::Plan, d) => {
+                    let fills = if d == Detail::Fine { crate::host::plan_fills(&spec, &w, &f) } else { Vec::new() };
+                    fills.into_iter().map(|(p, c, fill)| Polyline { fill, ..pl(p, c) }).chain(crate::host::plan_lines(&spec, &w, &f, d == Detail::Fine).into_iter().map(|p| pl(p, true))).collect()
+                }
                 (ViewKind::ThreeD, _) => Vec::new(),
                 (_, d) => crate::host::elevation_lines(&spec, &w, d == Detail::Fine).into_iter().map(|(p, c, fill)| Polyline { fill, ..pl(p, c) }).collect(),
             }

@@ -159,3 +159,12 @@ fn offcut_numbers_on_the_board_layout() {
     let l = drywall::host::board_labels(&s, &wall());
     assert!(l.iter().any(|x| x.1 == "A1-1") && l.iter().any(|x| x.1.contains('×')), "{l:?}");
 }
+
+#[test]
+fn plan_fine_fills_boards_and_wool() {
+    let f = drywall::host::Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let p = drywall::host::plan_fills(&systems()[1], &wall(), &f);
+    // Two runs (the door cuts the wall), four boards and one wave each.
+    assert_eq!(p.iter().filter(|x| x.2.is_some()).count(), 8);
+    assert_eq!(p.iter().filter(|x| !x.1).count(), 2);
+}

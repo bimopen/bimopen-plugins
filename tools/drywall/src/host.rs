@@ -305,3 +305,39 @@ pub fn board_labels(spec: &DrywallSpec, w: &WallShape) -> Vec<([f64; 2], String)
     out
 }
 
+
+/// The plan cut's layers at fine (JS `renderPlan`): each board layer filled with its colour and the
+/// cavity's wool as a wave, on the wall's runs at the cut height (doors cut them).
+pub fn plan_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame) -> Vec<(Vec<[f64; 2]>, bool, Option<(f32, f32, f32)>)> {
+    let e = band_edges(spec);
+    let a: Vec<_> = spec.layers.iter().filter(|l| l.side == Side::A).rev().collect();
+    let b: Vec<_> = spec.layers.iter().filter(|l| l.side == Side::B).collect();
+    let n = e.len() - 1;
+    // Runs along the wall at the cut: inside the outline, out of the doors.
+    let mut runs = vec![(w.x_min(), w.x_max())];
+    for d in &w.doors {
+        runs = runs.into_iter().flat_map(|(p, q)| [(p, q.min(d.x)), (p.max(d.x + d.w), q)]).filter(|(p, q)| q - p > 1e-3).collect();
+    }
+    let mut out = Vec::new();
+    for (x0, x1) in runs {
+        let rect = |y0: f64, y1: f64| vec![f.plan(x0, y0), f.plan(x1, y0), f.plan(x1, y1), f.plan(x0, y1)];
+        for (i, l) in a.iter().enumerate() {
+            out.push((rect(e[i], e[i + 1]), true, Some(board_col(&l.board))));
+        }
+        for (k, l) in b.iter().enumerate() {
+            let i = n - b.len() + k;
+            out.push((rect(e[i], e[i + 1]), true, Some(board_col(&l.board))));
+        }
+        if spec.wool > 0.0 && n > a.len() + b.len() {
+            let (y0, y1) = (e[a.len()], e[n - b.len()]);
+            let (mid, amp) = ((y0 + y1) / 2.0, (y1 - y0) * 0.3);
+            let steps = ((x1 - x0) / 0.025).ceil().max(2.0) as usize;
+            let wave = (0..=steps).map(|i| {
+                let x = x0 + (x1 - x0) * i as f64 / steps as f64;
+                f.plan(x, mid + amp * ((x - x0) / 0.05 * std::f64::consts::PI).sin())
+            }).collect();
+            out.push((wave, false, None));
+        }
+    }
+    out
+}
