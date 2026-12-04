@@ -152,4 +152,4 @@ s147 = Clic su un oggetto per vederne le proprietà. Il modello BIM sotto non si
 s148 = ID punto
 s149 = X e Y di un punto cliccato nel disegno (ID)
 s150 = Scegli punto
-s900 = Seleziona un DWG o DXF collegato
+s900 = Seleziona un DWG o DXF importato o collegato

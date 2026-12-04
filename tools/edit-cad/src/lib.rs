@@ -50,7 +50,7 @@ pub const MODIFY: &[(&str, &str, &str, &str, &str)] = &[
 /// The manifest: the command, its mode, the mode's panels and aliases.
 pub fn manifest() -> String {
     let mut commands = vec![
-        json!({ "id": "edit-cad", "icon": "icons/edit-cad.svg", "label": "Edit CAD", "place": "selection", "mode": "cad", "needs_selected": "drawing", "needs_tip": "Select a linked DWG or DXF",
+        json!({ "id": "edit-cad", "icon": "icons/edit-cad.svg", "label": "Edit CAD", "place": "selection", "mode": "cad", "needs_selected": "drawing", "needs_tip": "Select an imported or linked DWG or DXF",
                 "tip": "Opens the selected linked DWG or DXF in a 2D editing environment: layers, duplicates, Z values, polylines, texts, position" }),
         json!({ "id": "cad-finish", "icon": "icons/cad-finish.svg", "label": "Finish edit", "ends_mode": true, "tip": "Saves the file with a .bak copy and reloads the link" }),
         json!({ "id": "cad-cancel", "icon": "icons/cad-cancel.svg", "label": "Cancel edit", "ends_mode": true, "tip": "Discards every change to the drawing" }),
@@ -196,9 +196,6 @@ pub fn selected(query: Query) -> Result<(u64, Value), String> {
     for id in ids {
         let e = q(query, "element", json!({ "id": id }))?;
         if e.get("drawing").is_some() {
-            if e["linked"] != true || e["path"].as_str().unwrap_or("").is_empty() {
-                return Err("first phase: linked CAD files only".into());
-            }
             return Ok((id, e));
         }
     }
@@ -362,6 +359,12 @@ mod plugin {
             crate::manifest()
         }
         fn run(id: String, args: String) -> Result<String, String> {
+            // Finish and Cancel always reach the host: it knows the edit going on.
+            if id == "cad-finish" || id == "cad-cancel" {
+                crate::set_editing(None);
+                document::run("cadedit", &json!({ "action": if id == "cad-finish" { "end" } else { "cancel" } }).to_string());
+                return Ok(String::new());
+            }
             let (cad, e) = crate::selected(&query)?;
             let edit = |action: &str| document::run("cadedit", &json!({ "id": cad, "action": action }).to_string());
             match id.as_str() {
