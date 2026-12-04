@@ -9,6 +9,11 @@ pub fn manifest() -> String {
     json!({
         "panel": { "label": "Drywall (plugin)" },
         "commands": [
+            { "id": "drywall-grid", "label": "Grid line", "tip": "Click in the elevation to add a stud (the curtain grid engine)", "place": "context:wall", "command": "cgrid" },
+            { "id": "drywall-stud", "label": "Stud", "tip": "Click a grid line to change its profile", "place": "context:wall", "command": "mullion" },
+            { "id": "drywall-segment", "label": "Segment", "tip": "Click a stud to remove one of its segments (Shift: one segment)", "place": "context:wall", "command": "cgrid" },
+            { "id": "drywall-boards", "label": "Board layout", "tip": "Type Properties: the board layer drawn in the elevation", "place": "context:wall", "type_dialog": true },
+            { "id": "drywall-insulation", "label": "Insulation", "tip": "Type Properties: the cavity fill and its density", "place": "context:wall", "type_dialog": true },
             { "id": "drywall-checks", "label": "Checks", "tip": "Checks of the selected drywall walls", "place": "context:wall", "ok": "Close",
               "dialog": [
                 { "key": "height", "label": "Wall height (m)", "kind": "number", "default": 0 },

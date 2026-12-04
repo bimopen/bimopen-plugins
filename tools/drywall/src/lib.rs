@@ -39,7 +39,16 @@ pub fn shape_of(v: &Value) -> geom::WallShape {
 pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
     let q = bom::quantities(spec, w);
     let p = bom::perf(spec);
-    let row = |name: &str, unit: &str, value: Value| json!({ "name": name, "unit": unit, "value": value });
+    // Properties groups as the mockup's (JS renderSel): Identity, Frame, Quantities, Performance.
+    let row = |name: &str, unit: &str, value: Value| {
+        let group = match name {
+            "Drywall system" => "Identity",
+            "Stud profiles" | "Studs (no.)" | "Studs (m)" | "Tracks (m)" => "Frame",
+            n if n.starts_with("Rw") || n.starts_with("EI") || n.starts_with("Weight") || n.contains("aximum height") || n == "Checks" => "Performance",
+            _ => "Quantities",
+        };
+        json!({ "name": name, "unit": unit, "value": value, "group": group })
+    };
     json!([
         row("Drywall system", "text", json!(spec.code)),
         row("Studs (no.)", "number", json!(q.studs)),
@@ -111,13 +120,23 @@ pub fn with_type_layers(mut spec: system::DrywallSpec, v: &Value) -> system::Dry
     spec
 }
 
+/// The type's «Board width» / «Board length» rows (JS `renderLayers` w, len) on every board layer.
+pub fn with_board_size(mut spec: system::DrywallSpec, ty: &str) -> system::DrywallSpec {
+    let v: Value = serde_json::from_str(ty).unwrap_or_default();
+    for l in &mut spec.layers {
+        l.w = v["board_w"].as_f64().filter(|w| *w > 0.0).unwrap_or(l.w);
+        l.len = v["board_len"].as_f64().filter(|w| *w > 0.0).unwrap_or(l.len);
+    }
+    spec
+}
+
 /// The system, the wall and where it stands, for kind `host:wall` (data: the host's shape JSON).
 pub fn host_input(kind: &str, ty: &str, data: &[u8]) -> Option<(system::DrywallSpec, geom::WallShape, host::Frame)> {
     if kind != "host:wall" {
         return None;
     }
     let v: Value = serde_json::from_slice(data).ok()?;
-    Some((with_type_layers(serde_json::from_str(ty).ok()?, &v), shape_of(&v), host::Frame::of(&v)?))
+    Some((with_board_size(with_type_layers(serde_json::from_str(ty).ok()?, &v), ty), shape_of(&v), host::Frame::of(&v)?))
 }
 
 /// `host-fields` for JSON texts.
@@ -126,7 +145,7 @@ pub fn host_fields(category: &str, ty: &str, shape: &str) -> String {
     if category != "wall" {
         return "[]".into();
     }
-    fields(&with_type_layers(spec, &s), &shape_of(&s)).to_string()
+    fields(&with_board_size(with_type_layers(spec, &s), ty), &shape_of(&s)).to_string()
 }
 
 #[cfg(all(target_arch = "wasm32", feature = "guest"))]

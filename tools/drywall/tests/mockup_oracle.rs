@@ -145,6 +145,14 @@ fn board_layers_follow_the_wall_type_structure() {
 }
 
 #[test]
+fn type_board_size_rows_set_every_layer() {
+    let s = drywall::with_board_size(systems()[1].clone(), r#"{"board_w":625,"board_len":3000}"#);
+    assert!(s.layers.iter().all(|l| l.w == 625.0 && l.len == 3000.0));
+    let k = drywall::with_board_size(systems()[1].clone(), "{}");
+    assert!(k.layers.iter().zip(&systems()[1].layers).all(|(a, b)| a.w == b.w && a.len == b.len));
+}
+
+#[test]
 fn fine_3d_has_boards_cut_away_and_wool() {
     use drywall::host::{Frame, board_boxes};
     let f = Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
