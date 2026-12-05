@@ -121,7 +121,7 @@ pub fn with_type_layers(mut spec: system::DrywallSpec, v: &Value) -> system::Dry
     spec
 }
 
-/// The type's «Board width» / «Board length» rows (JS `renderLayers` w, len) on every board layer.
+/// The type's "Board width" / "Board length" rows (JS `renderLayers` w, len) on every board layer.
 pub fn with_board_size(mut spec: system::DrywallSpec, ty: &str) -> system::DrywallSpec {
     let v: Value = serde_json::from_str(ty).unwrap_or_default();
     let num = |k: &str| v[k].as_f64().filter(|x| *x > 0.0);
