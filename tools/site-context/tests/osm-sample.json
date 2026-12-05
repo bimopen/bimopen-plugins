@@ -1,0 +1,5 @@
+{"version":0.6,"generator":"Overpass API (recorded sample)","osm3s":{"copyright":"The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."},"elements":[
+{"type":"way","id":1,"tags":{"building":"yes","building:levels":"3","name":"Casa A"},"geometry":[{"lat":41.9002,"lon":12.5002},{"lat":41.9002,"lon":12.5004},{"lat":41.9004,"lon":12.5004},{"lat":41.9004,"lon":12.5002},{"lat":41.9002,"lon":12.5002}]},
+{"type":"way","id":2,"tags":{"building":"house","height":"7.5"},"geometry":[{"lat":41.8997,"lon":12.4996},{"lat":41.8997,"lon":12.4998},{"lat":41.8999,"lon":12.4998},{"lat":41.8999,"lon":12.4996},{"lat":41.8997,"lon":12.4996}]},
+{"type":"way","id":3,"tags":{"highway":"residential","name":"Via Esempio"},"geometry":[{"lat":41.8995,"lon":12.4990},{"lat":41.9000,"lon":12.5000},{"lat":41.9005,"lon":12.5010}]}
+]}
