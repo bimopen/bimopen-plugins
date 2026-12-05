@@ -9,6 +9,13 @@ license = "AGPL-3.0-or-later"
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = ["guest"]
+# The element plugin's wasm exports; off when another plugin links this crate.
+guest = []
+# The commands' wasm (`drywall-commands.wasm`), built with --no-default-features.
+commands = []
+
 [dependencies]
 wit-bindgen = "0.46"
 serde = { version = "1", features = ["derive"] }
@@ -17,8 +24,3 @@ serde_json = "1"
 [profile.release]
 opt-level = "s"
 lto = true
-
-[features]
-default = ["guest"]
-# The element-world export (off when another plugin uses the library).
-guest = []

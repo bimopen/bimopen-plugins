@@ -34,12 +34,22 @@ pub struct WallShape {
     pub holes: Vec<Vec<P>>,
     /// Doors.
     pub doors: Vec<Door>,
+    /// Walls meeting it (JS `S.junc`): distance along it and `true` at an end (L), else a T.
+    pub joins: Vec<(f64, bool)>,
+    /// Grid lines (studs) added by the curtain-grid commands (m along).
+    pub added: Vec<f64>,
+    /// Pattern studs removed by them (mm along, as JS `S.removed`).
+    pub removed: Vec<i64>,
+    /// Stud segments cut away (`curtainsegment`): the stud's position and a point on the piece (m).
+    pub cuts: Vec<(f64, f64)>,
+    /// Stud lines given another profile (`mullion` with a type name, JS `CMD.stud`).
+    pub profiles: Vec<(f64, String)>,
 }
 
 impl WallShape {
     /// A plain wall `l × h`.
     pub fn rect(l: f64, h: f64) -> Self {
-        WallShape { l, h, outer: None, holes: Vec::new(), doors: Vec::new() }
+        WallShape { l, h, outer: None, holes: Vec::new(), doors: Vec::new(), joins: Vec::new(), added: Vec::new(), removed: Vec::new(), cuts: Vec::new(), profiles: Vec::new() }
     }
 }
 
@@ -154,10 +164,10 @@ impl WallShape {
     pub fn holes_of(&self) -> Vec<Vec<P>> {
         self.holes.iter().map(|h| cw(h)).collect()
     }
-    fn x_min(&self) -> f64 {
+    pub fn x_min(&self) -> f64 {
         bbox(&self.outer_pts()).0
     }
-    fn x_max(&self) -> f64 {
+    pub fn x_max(&self) -> f64 {
         let b = bbox(&self.outer_pts());
         b.0 + b.2
     }
@@ -230,15 +240,26 @@ pub fn studs(spec: &DrywallSpec, w: &WallShape, off: f64, removed: &[i64]) -> Ve
     let mut x = start + off + ((a - start - off) / s).ceil() * s;
     while x < b - 0.02 {
         let near_door = w.doors.iter().any(|d| (x > d.x - 0.06 && x < d.x + 0.05) || (x > d.x + d.w - 0.05 && x < d.x + d.w + 0.06));
-        if !(x < a + 0.02 || near_door || removed.contains(&((x * 1000.0).round() as i64))) {
+        let mm = (x * 1000.0).round() as i64;
+        if !(x < a + 0.02 || near_door || removed.contains(&mm) || w.removed.contains(&mm)) {
             put(&mut out, x, None, &with_doors);
         }
         x += s;
+    }
+    for &x in &w.added {
+        put(&mut out, x, None, &with_doors);
+    }
+    // JS `renderPlan` junction: a corner stud beside the end stud at an L, an attachment stud at a T.
+    for &(s, end) in &w.joins {
+        let x = if !end { s } else if s < w.l / 2.0 { a + 0.075 } else { b - 0.075 };
+        put(&mut out, x, Some(StudKind::End), &polys);
     }
     for d in &w.doors {
         put(&mut out, d.x, Some(StudKind::Jamb), &polys);
         put(&mut out, d.x + d.w, Some(StudKind::Jamb), &polys);
     }
+    // JS `CMD.seg`: a stud piece cut away where a segment was removed.
+    out.retain(|st| !w.cuts.iter().any(|&(at, along)| (st.x - at).abs() < 0.01 && along >= st.y0 - 0.01 && along <= st.y1 + 0.01));
     out.sort_by(|p, q| p.x.total_cmp(&q.x).then(p.y0.total_cmp(&q.y0)));
     out
 }
@@ -304,7 +325,7 @@ fn clip_half(p: &[P], f: impl Fn(P) -> f64) -> Vec<P> {
     }
     out
 }
-fn clip_slab(p: &[P], a: f64, b: f64, y: f64) -> Vec<P> {
+pub fn clip_slab(p: &[P], a: f64, b: f64, y: f64) -> Vec<P> {
     clip_half(&clip_half(&clip_half(p, |q| q[0] - a), |q| b - q[0]), |q| q[1] - y)
 }
 

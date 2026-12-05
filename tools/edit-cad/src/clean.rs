@@ -118,8 +118,13 @@ pub fn delete_duplicates(d: &mut Value, tol: f64) -> usize {
 
 /// `Flatten`: every object at Z 0.
 pub fn flatten(d: &mut Value) -> usize {
+    flatten_on(d, true)
+}
+
+/// As [`flatten`]; `texts` false leaves the texts' Z.
+pub fn flatten_on(d: &mut Value, texts: bool) -> usize {
     let mut n = 0;
-    for it in items(d) {
+    for it in items(d).iter_mut().filter(|it| texts || it["shape"] != "text") {
         if it["z"].as_array().is_some_and(|z| z.iter().any(|v| v.as_f64().unwrap_or(0.0).abs() > 1e-12)) {
             n += 1;
         }
@@ -132,6 +137,11 @@ pub fn flatten(d: &mut Value) -> usize {
 
 /// `Join into polylines`: chains of lines of one layer meeting end to end become polylines.
 pub fn join_polylines(d: &mut Value, tol: f64) -> usize {
+    join_polylines_on(d, tol, true)
+}
+
+/// As [`join_polylines`]; `same_layer` false joins across layers.
+pub fn join_polylines_on(d: &mut Value, tol: f64, same_layer: bool) -> usize {
     let all = d["items"].as_array().cloned().unwrap_or_default();
     let mut used = vec![false; all.len()];
     let mut made = Vec::new();
@@ -143,7 +153,7 @@ pub fn join_polylines(d: &mut Value, tol: f64) -> usize {
         while grew {
             grew = false;
             for j in 0..all.len() {
-                if used[j] || j == i || layer_of(&all[j]) != layer_of(&all[i]) {
+                if used[j] || j == i || (same_layer && layer_of(&all[j]) != layer_of(&all[i])) {
                     continue;
                 }
                 let Some((p, q)) = line(&all[j]) else { continue };
@@ -160,7 +170,11 @@ pub fn join_polylines(d: &mut Value, tol: f64) -> usize {
                     None
                 };
                 if let Some((front, x)) = add {
-                    if front { pts.insert(0, x) } else { pts.push(x) }
+                    if front {
+                        pts.insert(0, x)
+                    } else {
+                        pts.push(x)
+                    }
                     used[j] = true;
                     joined += 1;
                     grew = true;

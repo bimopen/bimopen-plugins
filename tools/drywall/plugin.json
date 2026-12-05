@@ -2,6 +2,7 @@
  "id": "drywall",
  "version": "0.1.0",
  "api": "0.4",
+ "world": "both",
  "name": "Drywall",
  "description": {
   "en": "Drywall wall types drawn with the Wall tool: frame, boards, insulation and consumables as schedule fields.",

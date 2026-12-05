@@ -35,4 +35,10 @@ fn stretch_moves_the_ends_inside_the_window() {
     assert_eq!(clean::stretch(&mut d, &cad, (11.5, -1.0), (13.0, 1.0), (1.0, 0.0)), 1);
     assert_eq!(d["items"][0]["curve"]["b"]["x"], 3.0);
     assert_eq!(d["items"][0]["curve"]["a"]["x"], 0.0);
+    let mut z = json!({ "layers": [{ "name": "0" }], "items": [{ "layer": 0, "shape": "text", "at": { "x": 0, "y": 0 }, "height": 0.2, "angle": 0, "text": "A", "z": [1.0] }] });
+    assert_eq!(clean::flatten_on(&mut z, false), 0, "texts kept");
+    assert_eq!(clean::flatten_on(&mut z, true), 1);
+    let mut j = json!({ "layers": [{ "name": "0" }, { "name": "B" }], "items": [line(0, (0.0, 0.0), (1.0, 0.0)), line(1, (1.0, 0.0), (1.0, 1.0))] });
+    assert_eq!(clean::join_polylines_on(&mut j.clone(), 0.0005, true), 0, "two layers apart");
+    assert!(clean::join_polylines_on(&mut j, 0.0005, false) > 0, "joined across layers");
 }

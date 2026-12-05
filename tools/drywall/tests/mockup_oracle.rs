@@ -87,3 +87,115 @@ fn section_band_edges_match_the_mockup_thickness() {
     assert_eq!(e.len(), 6);
     assert!((e[5] * 1000.0 - thickness(&s)).abs() < 1e-9, "{e:?}");
 }
+
+#[test]
+fn checks_height_and_stud_joints_pass_on_the_worked_example() {
+    let c = drywall::bom::checks(&systems()[1], &wall());
+    assert!(c[0].ok && c[1].ok, "{c:?}");
+}
+
+#[test]
+fn board_layout_shows_the_chosen_layer() {
+    let mut s = systems()[1].clone();
+    let wool = drywall::host::elevation_lines(&s, &wall(), true).iter().filter(|l| !l.1).count();
+    s.show = "B1".into();
+    let b1 = drywall::host::elevation_lines(&s, &wall(), true);
+    let filled = b1.iter().filter(|l| l.2.is_some_and(|c| c == drywall::host::board_col("GKB"))).count();
+    assert!(wool > 20 && filled >= 4, "{wool} {filled}");
+}
+
+#[test]
+fn t_and_l_junctions_add_their_studs() {
+    let s = systems()[1].clone();
+    let n = |w: &WallShape| drywall::geom::frames(&s, w, &[])[0].len();
+    let base = n(&wall());
+    let t = WallShape { joins: vec![(1.0, false)], ..wall() };
+    let l = WallShape { joins: vec![(4.0, true)], ..wall() };
+    assert_eq!((n(&t), n(&l)), (base + 1, base + 1));
+}
+
+#[test]
+fn grid_commands_add_remove_and_cut_studs() {
+    let s = systems()[1].clone();
+    let n = |w: &WallShape| drywall::geom::frames(&s, w, &[])[0].len();
+    let base = n(&wall());
+    assert_eq!(n(&WallShape { added: vec![1.0], ..wall() }), base + 1);
+    assert_eq!(n(&WallShape { removed: vec![600], ..wall() }), base - 1);
+    assert_eq!(n(&WallShape { cuts: vec![(0.6, 1.0)], ..wall() }), base - 1);
+}
+
+#[test]
+fn a_stud_line_takes_another_profile() {
+    let s = systems()[1].clone();
+    let w = WallShape { profiles: vec![(0.6, "C100".into())], ..wall() };
+    assert!(drywall::bom::profiles(&s, &w).contains("C100 × 1"), "{}", drywall::bom::profiles(&s, &w));
+}
+
+#[test]
+fn board_layers_follow_the_wall_type_structure() {
+    let v = serde_json::json!({ "layers": [
+        { "function": "Finish", "material": "Plasterboard GKF", "mm": 15.0 },
+        { "function": "Finish", "material": "Plasterboard GKB", "mm": 12.5 },
+        { "function": "Structure", "material": "Metal studs", "mm": 75.0 },
+        { "function": "Finish", "material": "Plasterboard GKI", "mm": 12.5 } ] });
+    let s = drywall::with_type_layers(systems()[1].clone(), &v);
+    let k: Vec<_> = s.layers.iter().map(|l| (l.side, l.board.as_str(), l.t)).collect();
+    use drywall::system::Side::*;
+    assert_eq!(k, vec![(A, "GKB", 12.5), (A, "GKF", 15.0), (B, "GKI", 12.5)]);
+}
+
+#[test]
+fn type_board_size_rows_set_every_layer() {
+    let s = drywall::with_board_size(systems()[1].clone(), r#"{"board_w":625,"board_len":3000}"#);
+    assert!(s.layers.iter().all(|l| l.w == 625.0 && l.len == 3000.0));
+    let p = drywall::with_board_size(systems()[1].clone(), r#"{"board_w":625,"board_w_b":900}"#);
+    assert!(p.layers.iter().all(|l| l.w == if l.side == drywall::system::Side::B { 900.0 } else { 625.0 }));
+    let k = drywall::with_board_size(systems()[1].clone(), "{}");
+    assert!(k.layers.iter().zip(&systems()[1].layers).all(|(a, b)| a.w == b.w && a.len == b.len));
+}
+
+#[test]
+fn fine_3d_has_boards_cut_away_and_wool() {
+    use drywall::host::{Frame, board_boxes};
+    let f = Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let b = board_boxes(&systems()[1], &wall(), &f);
+    assert!(b.iter().any(|x| x.0 == "wool") && b.iter().filter(|x| x.0 == "GKB").count() >= 4);
+}
+
+#[test]
+fn offcut_numbers_on_the_board_layout() {
+    let mut s = systems()[1].clone();
+    s.show = "A1".into();
+    let l = drywall::host::board_labels(&s, &wall());
+    assert!(l.iter().any(|x| x.1 == "A1-1") && l.iter().any(|x| x.1.contains('×')), "{l:?}");
+}
+
+#[test]
+fn plan_fine_fills_boards_and_wool() {
+    let f = drywall::host::Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let p = drywall::host::plan_fills(&systems()[1], &wall(), &f);
+    // Two runs (the door cuts the wall), four boards and one wave each.
+    assert_eq!(p.iter().filter(|x| x.2.is_some()).count(), 8);
+    assert_eq!(p.iter().filter(|x| !x.1).count(), 2);
+}
+
+#[test]
+fn section_fills_boards_wool_and_tracks() {
+    use drywall::host::{Frame, section_fills};
+    let f = Frame { a: [0.0, 0.0], dir: [1.0, 0.0], ext: [0.0, 1.0], half: 0.0625, z0: 0.0 };
+    let s = &systems()[1];
+    let fine = section_fills(s, &wall(), &f, true);
+    let boards = fine.iter().filter(|x| x.1 && x.2.is_some()).count();
+    assert_eq!(boards, s.layers.len());
+    assert!(fine.iter().any(|x| x.3 == 3), "U tracks at fine");
+    assert!(section_fills(s, &wall(), &f, false).iter().all(|x| x.3 == 1));
+}
+
+#[test]
+fn performance_rows_carry_not_tested_badge() {
+    let spec = systems().into_iter().next().unwrap();
+    let w = drywall::geom::WallShape::rect(4.0, 2.7);
+    let f = drywall::fields(&spec, &w);
+    let r = f.as_array().unwrap().iter().find(|r| r["name"] == "Performance data").unwrap();
+    assert_eq!((r["value"].as_str(), r["group"].as_str()), (Some("Generic, not tested"), Some("Performance")));
+}
