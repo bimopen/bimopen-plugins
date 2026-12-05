@@ -10,3 +10,4 @@ s005 = Le projet n’a pas d’emplacement : définissez-le dans Emplacement
 s006 = Pas de réseau ou pas de réponse d’OpenStreetMap
 s007 = OpenStreetMap n’a ni bâtiments ni routes dans le rayon
 s008 = {n} bâtiments, {m} routes ajoutés
+s009 = Emplacement…

@@ -10,3 +10,4 @@ s005 = El proyecto no tiene ubicación: defínela en Ubicación
 s006 = Sin red o sin respuesta de OpenStreetMap
 s007 = OpenStreetMap no tiene edificios ni calles dentro del radio
 s008 = {n} edificios, {m} calles añadidos
+s009 = Ubicación…

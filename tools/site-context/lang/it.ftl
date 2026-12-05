@@ -10,3 +10,4 @@ s005 = Il progetto non ha una posizione: impostala in Posizione
 s006 = Nessuna rete o nessuna risposta da OpenStreetMap
 s007 = OpenStreetMap non ha edifici né strade entro il raggio
 s008 = {n} edifici, {m} strade aggiunti
+s009 = Posizione…

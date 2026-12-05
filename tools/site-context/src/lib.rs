@@ -14,11 +14,18 @@ const M_LAT: f64 = 110_540.0;
 /// Metres per degree of longitude at the equator.
 const M_LON: f64 = 111_320.0;
 
-/// The Overpass query of buildings and roads within `radius` m of `(lat, lon)`.
-pub fn overpass_url(lat: f64, lon: f64, radius: f64) -> String {
-    format!(
-        "https://overpass-api.de/api/interpreter?data=[out:json][timeout:25];(way[\"building\"](around:{radius},{lat},{lon});way[\"highway\"](around:{radius},{lat},{lon}););out%20geom;"
-    )
+/// The public Overpass servers, tried in turn.
+pub const SERVERS: [&str; 2] =
+    ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+
+/// The Overpass query (URL-encoded) of buildings and roads within `radius` m of `(lat, lon)`.
+pub fn overpass_url(server: &str, lat: f64, lon: f64, radius: f64) -> String {
+    let q = format!("[out:json][timeout:25];(way[\"building\"](around:{radius},{lat},{lon});way[\"highway\"](around:{radius},{lat},{lon}););out geom;");
+    let enc: String = q
+        .bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .collect();
+    format!("{server}?data={enc}")
 }
 
 /// A building's height (m): its `height` tag, else 3 m per `building:levels`, else 6 m.
@@ -66,7 +73,7 @@ mod guest {
     impl Guest for Context {
         fn manifest() -> String {
             r#"{"commands":[{"id":"context","job":true,"label":"Surrounding context","tip":"Buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors)","ok":"OK",
-                "dialog":[{"key":"radius","label":"Radius","kind":"number","default":200},{"key":"source","label":"Source (optional)","kind":"text","default":"","placeholder":"Empty: OpenStreetMap around the project location; or a file or a URL"}]}]}"#
+                "dialog":[{"key":"location","label":"Location…","kind":"app","open":"sun-settings"},{"key":"radius","label":"Radius","kind":"number","default":200},{"key":"source","label":"Source (optional)","kind":"text","default":"","placeholder":"Empty: OpenStreetMap around the project location; or a file or a URL"}]}]}"#
                 .into()
         }
         fn run(id: String, args: String) -> Result<String, String> {
@@ -78,14 +85,33 @@ mod guest {
             let (lat, lon) = (loc["latitude"].as_f64().unwrap_or(0.0), loc["longitude"].as_f64().unwrap_or(0.0));
             let radius = a["radius"].as_f64().unwrap_or(200.0).clamp(10.0, 2000.0);
             // A recorded answer (a file or URL given), else the live query.
-            let src = a["source"].as_str().filter(|s| !s.trim().is_empty()).map(str::to_owned).unwrap_or_else(|| super::overpass_url(lat, lon, radius));
+            let given = a["source"].as_str().filter(|s| !s.trim().is_empty()).map(str::to_owned);
             let tr = |t: &str| -> String {
                 document::query("tr", &serde_json::json!({ "text": t }).to_string()).ok().and_then(|v| serde_json::from_str::<String>(&v).ok()).unwrap_or_else(|| t.to_owned())
             };
             if lat == 0.0 && lon == 0.0 && a["source"].as_str().is_none_or(|s| s.trim().is_empty()) {
                 return Err(tr("The project has no location: set it in Location"));
             }
-            let bytes = document::fetch(&src).map_err(|e| format!("{}: {e}", tr("No network or no answer from OpenStreetMap")))?;
+            let urls: Vec<String> = match given {
+                Some(g) => vec![g],
+                None => super::SERVERS.iter().map(|s| super::overpass_url(s, lat, lon, radius)).collect(),
+            };
+            let mut last = String::new();
+            let mut bytes = None;
+            for u in &urls {
+                bimopen::plugin::host::log(&format!("site-context: GET {u}"));
+                match document::fetch(u) {
+                    // A server busy answers with a page, not data: the next one is tried.
+                    Ok(b) if b.trim_ascii_start().starts_with(b"{") => {
+                        bimopen::plugin::host::log(&format!("site-context: {} bytes", b.len()));
+                        bytes = Some(b);
+                        break;
+                    }
+                    Ok(b) => last = String::from_utf8_lossy(&b[..b.len().min(200)]).into_owned(),
+                    Err(e) => last = e,
+                }
+            }
+            let bytes = bytes.ok_or_else(|| format!("{}: {last}", tr("No network or no answer from OpenStreetMap")))?;
             let cmds = super::commands(&String::from_utf8_lossy(&bytes), lat, lon)?;
             if cmds.is_empty() {
                 return Err(tr("OpenStreetMap has no buildings or roads within the radius"));
@@ -97,8 +123,11 @@ mod guest {
             }
             Ok(format!("{} — {}", tr("{n} buildings, {m} roads added").replace("{n}", &buildings.to_string()).replace("{m}", &roads.to_string()), super::ATTRIBUTION))
         }
+        /// The project's location the context is read around (the sun settings' Location).
         fn preview(_id: String, _args: String) -> String {
-            super::ATTRIBUTION.into()
+            let loc: Value = document::query("location", "{}").ok().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or(Value::Null);
+            let (lat, lon) = (loc["latitude"].as_f64().unwrap_or(0.0), loc["longitude"].as_f64().unwrap_or(0.0));
+            format!("{} {:.4}, {:.4} — {}", loc["city"].as_str().unwrap_or(""), lat, lon, super::ATTRIBUTION)
         }
     }
 
@@ -113,5 +142,14 @@ mod tests {
         let c = super::commands(osm, 41.9, 12.5).unwrap();
         assert!(c.iter().any(|(k, a)| k == "mass" && a["name"].as_str().unwrap().contains(super::ATTRIBUTION)));
         assert!(c.iter().any(|(k, _)| k == "modelline"));
+    }
+}
+
+#[cfg(test)]
+mod url_tests {
+    #[test]
+    fn the_query_is_url_encoded() {
+        let u = super::overpass_url(super::SERVERS[0], 39.22, 9.12, 200.0);
+        assert!(u.starts_with("https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D") && !u.contains('"') && !u.contains(' '), "{u}");
     }
 }
