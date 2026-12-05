@@ -354,8 +354,9 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
             m => color(m),
         };
         if b.mat == "hedge" {
-            // Clipped foliage: its colour times leaf clumps, with their relief.
-            out.materials.push(Material { id: "hedge".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("hedge", (base.0, base.1, base.2))), roughness: 0.9, sways: true, casts_shadow: true });
+            // Clipped foliage: its colour times leaf clumps, with their relief. (A solid body: it
+            // does not sway, or the wind moves it off its place and its picking.)
+            out.materials.push(Material { id: "hedge".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("hedge", (base.0, base.1, base.2))), roughness: 0.9, sways: false, casts_shadow: true });
             relief(&mut out, "hedge", "hedge", Some(4.0));
         } else {
             out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
