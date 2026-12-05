@@ -125,7 +125,7 @@ impl Guest for Site {
         let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
         let leaf_tex = plant_rows(&mut parts, &tyv, &inst, &sp.name, &ss);
         // The crown far from the eye: lodPlant's cards from FAR_D metres.
-        let mut far_parts = crate::tree::plant_parts_at(&sp, crate::tree::FAR_D, seed, &ss);
+        let mut far_parts = crate::tree::plant_parts_far(&sp, seed, &ss);
         plant_rows(&mut far_parts, &tyv, &inst, &sp.name, &ss);
         let key = format!("{}#{}#{}#{}#{}#{:x}", sp.name, lod, seed, ss.d as i32, (ss.amp * 100.0) as i32, fnv(format!("{ty}{inst}").as_bytes()));
         bark_material(&mut out, crate::tree::bark_kind(&sp));
@@ -193,7 +193,7 @@ impl Guest for Site {
             .collect();
         out.meshes.extend(fars);
         for (i, p) in pts.iter().enumerate() {
-            let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
+            let zz = (z.get(i).copied().flatten().unwrap_or(0.0) + inst["base_offset"].as_f64().unwrap_or(0.0)) as f32;
             let j = 1.0 + (crate::lawn::h21(seed as f64 * 1.37 + i as f64 * 7.1, 3.3) - 0.5) * 0.3 * var;
             let (sxy, sz) = (sxy0 * j, sz0 * j);
             let t = vec![(cs * sxy) as f32, (-sn * sxy) as f32, 0.0, p.x as f32, (sn * sxy) as f32, (cs * sxy) as f32, 0.0, p.y as f32, 0.0, 0.0, sz as f32, zz];
@@ -311,7 +311,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
     let z: Vec<f64> = heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
     let key = format!("{kind}#{:x}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
     let id = vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let mut bands = crate::linear::section(kind, &tyv);
+    // A hedge's own height (over its type's) shapes its body too.
+    let mut bands = crate::linear::section(kind, &if kind == "hedge" && inst["height"].is_number() { let mut t = tyv.clone(); t["height"] = inst["height"].clone(); t } else { tyv.clone() });
     if matches!(kind, "parking-area" | "grading") {
         let surf = crate::lawn::surface(&line);
         let zz = tyv["elevation"].as_f64().unwrap_or(z.first().copied().unwrap_or(0.0)) as f32;
@@ -354,8 +355,9 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
             m => color(m),
         };
         if b.mat == "hedge" {
-            // Clipped foliage: its colour times leaf clumps, with their relief.
-            out.materials.push(Material { id: "hedge".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("hedge", (base.0, base.1, base.2))), roughness: 0.9, sways: true, casts_shadow: true });
+            // Clipped foliage: its colour times leaf clumps, with their relief. (A solid body: it
+            // does not sway, or the wind moves it off its place and its picking.)
+            out.materials.push(Material { id: "hedge".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(detail_image("hedge", (base.0, base.1, base.2))), roughness: 0.9, sways: false, casts_shadow: true });
             relief(&mut out, "hedge", "hedge", Some(4.0));
         } else {
             out.materials.push(Material { id: b.mat.into(), base_color: base, texture: None, image: None, roughness: 0.9, sways: false, casts_shadow: true });
@@ -388,7 +390,9 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                 }
             }
             let k = format!("{key}/{i}/{j}");
-            let pz: Vec<f64> = heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0)).collect();
+            // (A hedge stands at its base offset, as its sprigs do.)
+            let lift = if kind == "hedge" { inst["base_offset"].as_f64().unwrap_or(0.0) } else { 0.0 };
+            let pz: Vec<f64> = heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0) + lift).collect();
             out.meshes.push(mesh(k.clone(), crate::linear::sweep(part, &pz, &b), b.mat));
             out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
         }
@@ -442,6 +446,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
         if let Some(mut t) = crate::tree::hedge_type(id).or_else(|| crate::tree::hedge_type("h_privet")) {
             if let Some(w) = tyv["width"].as_f64() { t.w = w; }
             if let Some(h) = tyv["height"].as_f64() { t.h = h; }
+            // (The instance's own height, when set, over its type's.)
+            if let Some(h) = inst_of(data)["height"].as_f64() { t.h = h; }
             // The instance's own width.
             if let Some(w) = inst_of(data)["width"].as_f64() { t.w = w; }
             // Top shape, clipping, leaf density, flowers and fruit from the type.
