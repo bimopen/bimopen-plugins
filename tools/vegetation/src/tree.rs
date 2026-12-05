@@ -1154,6 +1154,8 @@ pub fn js_shape(leaf: &str) -> &'static str {
 pub const LOD_DIST: [f64; 3] = [0.0, 10.0, FAR_D];
 /// The distance the host's far stand-in shows a plant from (lodPlant's 35–70 m band).
 pub const FAR_D: f64 = 50.0;
+/// The nearest the host shows the far stand-in (its 40 m border less a tenth).
+const FAR_SHOWN: f64 = 36.0;
 
 /// Bark and leaf meshes of a species (metres, Z up, origin at the plant's ground point). LOD 0 finest .. 2 coarse.
 pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, [Mesh; 8]) {
@@ -1194,9 +1196,23 @@ pub fn plant_parts(s: &Species, lod: u8, seed: u32, ss: &crate::season::SeasonSt
 
 /// The plant as lodPlant shows it from `d` metres.
 pub fn plant_parts_at(s: &Species, d: f64, seed: u32, ss: &crate::season::SeasonState) -> Parts {
+    plant_parts_with(s, d, seed, ss, false)
+}
+
+/// The host's far stand-in: lodPlant's far bark, with every card the 3D view may keep from
+/// 36 m (where it shows), unsized (the view sizes cards by their distance: never twice).
+pub fn plant_parts_far(s: &Species, seed: u32, ss: &crate::season::SeasonState) -> Parts {
+    plant_parts_with(s, FAR_D, seed, ss, true)
+}
+
+fn plant_parts_with(s: &Species, d: f64, seed: u32, ss: &crate::season::SeasonState, far: bool) -> Parts {
     let sp = preset(s);
     let o = built(&sp, seed);
-    let st = lod_plant(o.n, o.tall, d);
+    let mut st = lod_plant(o.n, o.tall, d);
+    if far {
+        let near = lod_plant(o.n, o.tall, FAR_SHOWN);
+        (st.keep, st.sz, st.im) = (near.keep, 1.0, near.im);
+    }
     let y_off = -0.15;
     let (lk, fk, bloom) = apply_season_g(sp.id, &sp, ss, s.leaf_colour.as_deref().zip(s.leaf_colour_2.as_deref()));
     // Twigs only at the finest level; the main branches otherwise (the mockup's far bark).

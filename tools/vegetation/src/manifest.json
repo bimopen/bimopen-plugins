@@ -5099,6 +5099,12 @@
     "unit": "deg",
     "default": 0.0
    },
+   "base_offset": {
+    "label": "Base Offset",
+    "group": "Constraints",
+    "default": 0.0,
+    "unit": "m"
+   },
    "variation": {
     "label": "Variation",
     "group": "Generation",
@@ -5243,6 +5249,12 @@
     "label": "Width",
     "group": "Dimensions",
     "default_from": "width",
+    "unit": "m"
+   },
+   "height": {
+    "label": "Height",
+    "group": "Dimensions",
+    "default_from": "height",
     "unit": "m"
    },
    "base_offset": {

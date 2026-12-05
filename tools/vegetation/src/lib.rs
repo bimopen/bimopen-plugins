@@ -125,7 +125,7 @@ impl Guest for Site {
         let tyv: serde_json::Value = serde_json::from_str(&ty).unwrap_or_default();
         let leaf_tex = plant_rows(&mut parts, &tyv, &inst, &sp.name, &ss);
         // The crown far from the eye: lodPlant's cards from FAR_D metres.
-        let mut far_parts = crate::tree::plant_parts_at(&sp, crate::tree::FAR_D, seed, &ss);
+        let mut far_parts = crate::tree::plant_parts_far(&sp, seed, &ss);
         plant_rows(&mut far_parts, &tyv, &inst, &sp.name, &ss);
         let key = format!("{}#{}#{}#{}#{}#{:x}", sp.name, lod, seed, ss.d as i32, (ss.amp * 100.0) as i32, fnv(format!("{ty}{inst}").as_bytes()));
         bark_material(&mut out, crate::tree::bark_kind(&sp));
@@ -193,7 +193,7 @@ impl Guest for Site {
             .collect();
         out.meshes.extend(fars);
         for (i, p) in pts.iter().enumerate() {
-            let zz = z.get(i).copied().flatten().unwrap_or(0.0) as f32;
+            let zz = (z.get(i).copied().flatten().unwrap_or(0.0) + inst["base_offset"].as_f64().unwrap_or(0.0)) as f32;
             let j = 1.0 + (crate::lawn::h21(seed as f64 * 1.37 + i as f64 * 7.1, 3.3) - 0.5) * 0.3 * var;
             let (sxy, sz) = (sxy0 * j, sz0 * j);
             let t = vec![(cs * sxy) as f32, (-sn * sxy) as f32, 0.0, p.x as f32, (sn * sxy) as f32, (cs * sxy) as f32, 0.0, p.y as f32, 0.0, 0.0, sz as f32, zz];
@@ -442,6 +442,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
         if let Some(mut t) = crate::tree::hedge_type(id).or_else(|| crate::tree::hedge_type("h_privet")) {
             if let Some(w) = tyv["width"].as_f64() { t.w = w; }
             if let Some(h) = tyv["height"].as_f64() { t.h = h; }
+            // (The instance's own height, when set, over its type's.)
+            if let Some(h) = inst_of(data)["height"].as_f64() { t.h = h; }
             // The instance's own width.
             if let Some(w) = inst_of(data)["width"].as_f64() { t.w = w; }
             // Top shape, clipping, leaf density, flowers and fruit from the type.
