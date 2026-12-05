@@ -1,5 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-Surrounding context = Contesto circostante
-Radius = Raggio
-Source = Origine
+# site-context plugin strings: `id = text`; ids from the English text.
+s000 = Contesto circostante
+s001 = Edifici e strade intorno al progetto da OpenStreetMap (© OpenStreetMap contributors)
+s002 = Raggio
+s003 = Origine (facoltativa)
+s004 = Vuoto: OpenStreetMap intorno alla posizione del progetto; oppure un file o un URL

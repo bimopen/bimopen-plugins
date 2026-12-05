@@ -66,7 +66,7 @@ mod guest {
     impl Guest for Context {
         fn manifest() -> String {
             r#"{"commands":[{"id":"context","label":"Surrounding context","tip":"Buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors)","ok":"OK",
-                "dialog":[{"key":"radius","label":"Radius","kind":"number","default":200},{"key":"source","label":"Source","kind":"text","default":""}]}]}"#
+                "dialog":[{"key":"radius","label":"Radius","kind":"number","default":200},{"key":"source","label":"Source (optional)","kind":"text","default":"","placeholder":"Empty: OpenStreetMap around the project location; or a file or a URL"}]}]}"#
                 .into()
         }
         fn run(id: String, args: String) -> Result<String, String> {

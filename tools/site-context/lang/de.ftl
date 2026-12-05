@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# site-context plugin strings: `id = text`; ids from the English text.
+s000 = Umgebungskontext
+s001 = Gebäude und Straßen um das Projekt aus OpenStreetMap (© OpenStreetMap contributors)
+s002 = Radius
+s003 = Quelle (optional)
+s004 = Leer: OpenStreetMap um den Projektstandort; oder eine Datei oder URL
