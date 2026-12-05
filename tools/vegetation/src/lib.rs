@@ -311,7 +311,8 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
     let z: Vec<f64> = heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
     let key = format!("{kind}#{:x}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
     let id = vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
-    let mut bands = crate::linear::section(kind, &tyv);
+    // A hedge's own height (over its type's) shapes its body too.
+    let mut bands = crate::linear::section(kind, &if kind == "hedge" && inst["height"].is_number() { let mut t = tyv.clone(); t["height"] = inst["height"].clone(); t } else { tyv.clone() });
     if matches!(kind, "parking-area" | "grading") {
         let surf = crate::lawn::surface(&line);
         let zz = tyv["elevation"].as_f64().unwrap_or(z.first().copied().unwrap_or(0.0)) as f32;
@@ -389,7 +390,9 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
                 }
             }
             let k = format!("{key}/{i}/{j}");
-            let pz: Vec<f64> = heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0)).collect();
+            // (A hedge stands at its base offset, as its sprigs do.)
+            let lift = if kind == "hedge" { inst["base_offset"].as_f64().unwrap_or(0.0) } else { 0.0 };
+            let pz: Vec<f64> = heights(&part.iter().map(|&(x, y)| Point2 { x, y }).collect::<Vec<_>>()).into_iter().map(|v| v.unwrap_or(0.0) + lift).collect();
             out.meshes.push(mesh(k.clone(), crate::linear::sweep(part, &pz, &b), b.mat));
             out.instances.push(Instance { mesh: k, transform: id.clone(), tint: (1.0, 1.0, 1.0) });
         }
