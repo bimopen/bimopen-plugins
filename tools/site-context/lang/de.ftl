@@ -6,3 +6,7 @@ s001 = Gebäude und Straßen um das Projekt aus OpenStreetMap (© OpenStreetMap 
 s002 = Radius
 s003 = Quelle (optional)
 s004 = Leer: OpenStreetMap um den Projektstandort; oder eine Datei oder URL
+s005 = Das Projekt hat keinen Standort: in Standort festlegen
+s006 = Kein Netz oder keine Antwort von OpenStreetMap
+s007 = OpenStreetMap hat im Radius keine Gebäude oder Straßen
+s008 = {n} Gebäude, {m} Straßen hinzugefügt

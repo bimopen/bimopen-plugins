@@ -6,3 +6,7 @@ s001 = Buildings and roads around the project from OpenStreetMap (© OpenStreetM
 s002 = نصف القطر
 s003 = المصدر (اختياري)
 s004 = Empty: OpenStreetMap around the project location; or a file or a URL
+s005 = The project has no location: set it in Location
+s006 = No network or no answer from OpenStreetMap
+s007 = OpenStreetMap has no buildings or roads within the radius
+s008 = {n} buildings, {m} roads added

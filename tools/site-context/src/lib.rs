@@ -65,7 +65,7 @@ mod guest {
 
     impl Guest for Context {
         fn manifest() -> String {
-            r#"{"commands":[{"id":"context","label":"Surrounding context","tip":"Buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors)","ok":"OK",
+            r#"{"commands":[{"id":"context","job":true,"label":"Surrounding context","tip":"Buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors)","ok":"OK",
                 "dialog":[{"key":"radius","label":"Radius","kind":"number","default":200},{"key":"source","label":"Source (optional)","kind":"text","default":"","placeholder":"Empty: OpenStreetMap around the project location; or a file or a URL"}]}]}"#
                 .into()
         }
@@ -79,13 +79,23 @@ mod guest {
             let radius = a["radius"].as_f64().unwrap_or(200.0).clamp(10.0, 2000.0);
             // A recorded answer (a file or URL given), else the live query.
             let src = a["source"].as_str().filter(|s| !s.trim().is_empty()).map(str::to_owned).unwrap_or_else(|| super::overpass_url(lat, lon, radius));
-            let bytes = document::fetch(&src)?;
+            let tr = |t: &str| -> String {
+                document::query("tr", &serde_json::json!({ "text": t }).to_string()).ok().and_then(|v| serde_json::from_str::<String>(&v).ok()).unwrap_or_else(|| t.to_owned())
+            };
+            if lat == 0.0 && lon == 0.0 && a["source"].as_str().is_none_or(|s| s.trim().is_empty()) {
+                return Err(tr("The project has no location: set it in Location"));
+            }
+            let bytes = document::fetch(&src).map_err(|e| format!("{}: {e}", tr("No network or no answer from OpenStreetMap")))?;
             let cmds = super::commands(&String::from_utf8_lossy(&bytes), lat, lon)?;
-            let n = cmds.len();
+            if cmds.is_empty() {
+                return Err(tr("OpenStreetMap has no buildings or roads within the radius"));
+            }
+            let buildings = cmds.iter().filter(|c| c.0 == "mass").count();
+            let roads = cmds.len() - buildings;
             for (c, args) in cmds {
                 document::run(&c, &args.to_string());
             }
-            Ok(format!("{n} elements — {}", super::ATTRIBUTION))
+            Ok(format!("{} — {}", tr("{n} buildings, {m} roads added").replace("{n}", &buildings.to_string()).replace("{m}", &roads.to_string()), super::ATTRIBUTION))
         }
         fn preview(_id: String, _args: String) -> String {
             super::ATTRIBUTION.into()

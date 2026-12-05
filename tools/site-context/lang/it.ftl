@@ -6,3 +6,7 @@ s001 = Edifici e strade intorno al progetto da OpenStreetMap (© OpenStreetMap c
 s002 = Raggio
 s003 = Origine (facoltativa)
 s004 = Vuoto: OpenStreetMap intorno alla posizione del progetto; oppure un file o un URL
+s005 = Il progetto non ha una posizione: impostala in Posizione
+s006 = Nessuna rete o nessuna risposta da OpenStreetMap
+s007 = OpenStreetMap non ha edifici né strade entro il raggio
+s008 = {n} edifici, {m} strade aggiunti

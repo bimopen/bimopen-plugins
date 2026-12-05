@@ -6,3 +6,7 @@ s001 = Edificios y calles alrededor del proyecto desde OpenStreetMap (© OpenStr
 s002 = Radio
 s003 = Origen (opcional)
 s004 = Vacío: OpenStreetMap alrededor de la ubicación del proyecto; o un archivo o una URL
+s005 = El proyecto no tiene ubicación: defínela en Ubicación
+s006 = Sin red o sin respuesta de OpenStreetMap
+s007 = OpenStreetMap no tiene edificios ni calles dentro del radio
+s008 = {n} edificios, {m} calles añadidos

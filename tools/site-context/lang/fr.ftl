@@ -6,3 +6,7 @@ s001 = Bâtiments et routes autour du projet depuis OpenStreetMap (© OpenStreet
 s002 = Rayon
 s003 = Source (facultative)
 s004 = Vide : OpenStreetMap autour de l’emplacement du projet ; ou un fichier ou une URL
+s005 = Le projet n’a pas d’emplacement : définissez-le dans Emplacement
+s006 = Pas de réseau ou pas de réponse d’OpenStreetMap
+s007 = OpenStreetMap n’a ni bâtiments ni routes dans le rayon
+s008 = {n} bâtiments, {m} routes ajoutés
