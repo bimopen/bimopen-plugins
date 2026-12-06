@@ -3,6 +3,7 @@
 //! Site plugin (API 0.1): Plant, Lawn, Hedge, Road, Path, Parking, ParkingArea, Grading.
 
 pub mod manifest;
+pub mod clear;
 pub mod season;
 pub mod shape;
 pub mod lawn;
@@ -195,7 +196,10 @@ impl Guest for Site {
         for (i, p) in pts.iter().enumerate() {
             let zz = (z.get(i).copied().flatten().unwrap_or(0.0) + inst["base_offset"].as_f64().unwrap_or(0.0)) as f32;
             let j = 1.0 + (crate::lawn::h21(seed as f64 * 1.37 + i as f64 * 7.1, 3.3) - 0.5) * 0.3 * var;
-            let (sxy, sz) = (sxy0 * j, sz0 * j);
+            // Clear of the architecture: smaller where it would meet it, none standing in it.
+            let (r, h) = (r0 * sxy0 * j, h0 * sz0 * j);
+            let Some(fit) = crate::clear::plant_scale((p.x, p.y), zz as f64, r, h, &taken((p.x - r, p.y - r), (p.x + r, p.y + r))) else { continue };
+            let (sxy, sz) = (sxy0 * j * fit, sz0 * j * fit);
             let t = vec![(cs * sxy) as f32, (-sn * sxy) as f32, 0.0, p.x as f32, (sn * sxy) as f32, (cs * sxy) as f32, 0.0, p.y as f32, 0.0, 0.0, sz as f32, zz];
             out.instances.push(Instance { mesh: format!("{key}/trunk"), transform: t.clone(), tint: (1.0, 1.0, 1.0) });
             if litter { out.instances.push(Instance { mesh: format!("{key}/litter"), transform: t.clone(), tint: (0.55, 0.36, 0.16) }); }
@@ -305,14 +309,32 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
     let parks: Vec<Vec<(f64, f64)>> = parks.into_iter().filter(|r| !jun.contains(r)).collect();
     let clipped = !parks.is_empty() && crate::linear::clip_at(&line, &parks).len() != line.len() || parks.iter().any(|r| line.last().is_some_and(|&p| crate::lawn::inside(p, r)));
     if !parks.is_empty() { line = crate::linear::clip_at(&line, &parks); }
-    let ring_gaps = crate::linear::inside_gaps(&line, &jun);
     let pts: Vec<Point2> = line.iter().map(|&(x, y)| Point2 { x, y }).collect();
     let pts = &pts[..];
     let z: Vec<f64> = heights(pts).into_iter().map(|v| v.unwrap_or(0.0)).collect();
+    // A hedge never goes through architecture: cut where an element crosses it, kept under
+    // what is over it.
+    let mut hedge_top: Option<f64> = None;
+    let mut blocked: Vec<Vec<(f64, f64)>> = Vec::new();
+    if kind == "hedge" && !line.is_empty() {
+        let w = inst["width"].as_f64().or(tyv["width"].as_f64()).unwrap_or(0.6);
+        let h = inst["height"].as_f64().or(tyv["height"].as_f64()).unwrap_or(1.5);
+        let base = z.first().copied().unwrap_or(0.0) + inst["base_offset"].as_f64().unwrap_or(0.0);
+        let (lo, hi) = line.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(a, b), p| ((a.0.min(p.0), a.1.min(p.1)), (b.0.max(p.0), b.1.max(p.1))));
+        let (cuts, top) = crate::clear::hedge_clear(&line, base, w, h, &taken((lo.0 - w, lo.1 - w), (hi.0 + w, hi.1 + w)));
+        blocked = cuts;
+        if top < h - 1e-9 { hedge_top = Some(top); }
+    }
+    let ring_gaps = crate::linear::inside_gaps(&line, &jun.iter().cloned().chain(blocked.iter().cloned()).collect::<Vec<_>>());
     let key = format!("{kind}#{:x}", data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)));
     let id = vec![1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
     // A hedge's own height (over its type's) shapes its body too.
-    let mut bands = crate::linear::section(kind, &if kind == "hedge" && inst["height"].is_number() { let mut t = tyv.clone(); t["height"] = inst["height"].clone(); t } else { tyv.clone() });
+    let mut bands = crate::linear::section(kind, &if kind == "hedge" && (inst["height"].is_number() || hedge_top.is_some()) {
+        let mut t = tyv.clone();
+        if inst["height"].is_number() { t["height"] = inst["height"].clone(); }
+        if let Some(top) = hedge_top { t["height"] = serde_json::json!(top); }
+        t
+    } else { tyv.clone() });
     if matches!(kind, "parking-area" | "grading") {
         let surf = crate::lawn::surface(&line);
         let zz = tyv["elevation"].as_f64().unwrap_or(z.first().copied().unwrap_or(0.0)) as f32;
@@ -456,8 +478,12 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
             if let Some(d) = tyv["density"].as_f64() { t.dens = d.clamp(0.1, 2.0); }
             if let Some(f) = tyv["flowers"].as_bool() { t.fl = f; }
             if let Some(f) = tyv["fruit"].as_bool() { t.fr = f; }
+            // Kept clear of the architecture: under what is over it, cut where an element crosses it.
+            if let Some(top) = hedge_top { t.h = t.h.min(top); }
+            let full = crate::linear::stations(&line).last().copied().unwrap_or(0.0);
+            let kept: Vec<Vec<(f64, f64)>> = crate::linear::minus(vec![(0.0, full)], &ring_gaps).into_iter().map(|(a, c)| crate::linear::sub(&line, a, c)).collect();
             // plan (x, y) -> generator (x, z = -y)
-            let segs: Vec<([f64; 2], [f64; 2])> = line.windows(2).map(|s| ([s[0].0, -s[0].1], [s[1].0, -s[1].1])).collect();
+            let segs: Vec<([f64; 2], [f64; 2])> = kept.iter().flat_map(|l| l.windows(2).map(|s| ([s[0].0, -s[0].1], [s[1].0, -s[1].1])).collect::<Vec<_>>()).collect();
             let inst = crate::tree::build_hedge(&segs, &t, inst["seed"].as_f64().unwrap_or(11.0).max(0.0) as u32, 0, inst["base_offset"].as_f64().unwrap_or(0.0), inst["top_offset"].as_f64().unwrap_or(0.0));
             let mut leaves: [crate::shape::Mesh; 8] = std::array::from_fn(|_| crate::shape::Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] });
             let mut cc = [0.0; 3];
@@ -579,6 +605,14 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
         }
     }
     out
+}
+
+/// What other elements take up over the plan box `lo`..`hi` (level coordinates).
+fn taken(lo: (f64, f64), hi: (f64, f64)) -> Vec<crate::clear::Taken> {
+    bimopen::plugin::ground::obstacles(Point2 { x: lo.0, y: lo.1 }, Point2 { x: hi.0, y: hi.1 })
+        .into_iter()
+        .map(|(a, b)| ([a.x, a.y, a.z], [b.x, b.y, b.z]))
+        .collect()
 }
 
 fn dist_seg(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
