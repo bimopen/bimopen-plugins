@@ -8,3 +8,6 @@ s003 = Choisissez le fichier DWFx
 s004 = Le fichier n'a pas d'annotations
 s005 = {n} annotations importées
 s006 = Annotations DWF
+s007 = Enregistrer les annotations DWF
+s008 = Les commentaires et nuages des vues, modifiés dans le projet, réécrits dans une copie du DWFx
+s009 = {n} annotations enregistrées

@@ -8,3 +8,6 @@ s003 = DWFx-Datei wählen
 s004 = Die Datei hat keine Markups
 s005 = {n} Markups importiert
 s006 = DWF-Markup
+s007 = DWF-Markierungen speichern
+s008 = Die Kommentare und Wolken der Ansichten, im Projekt bearbeitet, in eine Kopie der DWFx zurückgeschrieben
+s009 = {n} Markierungen gespeichert

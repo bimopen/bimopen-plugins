@@ -8,3 +8,6 @@ s003 = Escolha o arquivo DWFx
 s004 = O arquivo não tem marcações
 s005 = {n} marcações importadas
 s006 = Marcações DWF
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved

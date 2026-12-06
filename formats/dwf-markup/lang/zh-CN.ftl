@@ -8,3 +8,6 @@ s003 = 选择 DWFx 文件
 s004 = 文件没有标记
 s005 = 已导入 {n} 个标记
 s006 = DWF 标记
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved
