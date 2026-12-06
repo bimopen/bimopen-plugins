@@ -68,6 +68,37 @@ fn clip(pts: &[[f64; 2]], r: f64) -> Vec<Vec<[f64; 2]>> {
     out.into_iter().filter(|c| c.len() >= 2).collect()
 }
 
+/// Ways of one width joined end to end where they meet (OpenStreetMap splits a street at
+/// every junction or change of tags).
+fn join(mut ways: Vec<Vec<[f64; 2]>>) -> Vec<Vec<[f64; 2]>> {
+    let same = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < 0.05;
+    let mut out: Vec<Vec<[f64; 2]>> = Vec::new();
+    while let Some(mut w) = ways.pop() {
+        loop {
+            let (first, last) = (w[0], *w.last().unwrap());
+            let Some(i) = ways.iter().position(|o| same(o[0], last) || same(*o.last().unwrap(), last) || same(o[0], first) || same(*o.last().unwrap(), first)) else { break };
+            let mut o = ways.swap_remove(i);
+            if same(o[0], last) {
+                w.extend(o.into_iter().skip(1));
+            } else if same(*o.last().unwrap(), last) {
+                o.reverse();
+                w.extend(o.into_iter().skip(1));
+            } else if same(*o.last().unwrap(), first) {
+                o.pop();
+                o.extend(w);
+                w = o;
+            } else {
+                o.reverse();
+                o.pop();
+                o.extend(w);
+                w = o;
+            }
+        }
+        out.push(w);
+    }
+    out
+}
+
 /// A polyline widened to a strip `w` wide: its outline, the joints mitred.
 fn strip(pts: &[[f64; 2]], w: f64) -> Vec<[f64; 2]> {
     let n = pts.len();
@@ -104,6 +135,8 @@ pub fn commands(osm: &str, lat: f64, lon: f64, radius: f64) -> Result<Vec<(Strin
     let local = |p: &Value| -> Option<[f64; 2]> { Some([(p["lon"].as_f64()? - lon) * M_LON * k, (p["lat"].as_f64()? - lat) * M_LAT]) };
     let mut out = Vec::new();
     let mut buildings = 0;
+    // Roads by width (cm), joined before they are widened.
+    let mut roads: std::collections::BTreeMap<u32, Vec<Vec<[f64; 2]>>> = std::collections::BTreeMap::new();
     for e in v["elements"].as_array().into_iter().flatten().filter(|e| e["type"] == "way") {
         let mut pts: Vec<[f64; 2]> = e["geometry"].as_array().into_iter().flatten().filter_map(local).collect();
         let tags = &e["tags"];
@@ -118,9 +151,13 @@ pub fn commands(osm: &str, lat: f64, lon: f64, radius: f64) -> Result<Vec<(Strin
             out.push(("mass".into(), json!({ "name": name, "forms": [{ "kind": "extrusion", "profile": pts, "height": height(tags) }] })));
             buildings += 1;
         } else if tags.get("highway").is_some() {
-            let w = road_width(tags);
-            for piece in clip(&pts, radius) {
-                out.push(("floor".into(), json!({ "points": strip(&piece, w) })));
+            roads.entry((road_width(tags) * 100.0).round() as u32).or_default().push(pts);
+        }
+    }
+    for (w, ways) in roads {
+        for way in join(ways) {
+            for piece in clip(&way, radius) {
+                out.push(("floor".into(), json!({ "points": strip(&piece, f64::from(w) / 100.0) })));
             }
         }
     }
