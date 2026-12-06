@@ -9,11 +9,13 @@ pub type Taken = ([f64; 3], [f64; 3]);
 /// How far apart a plant or hedge keeps from what it meets (m).
 const GAP: f64 = 0.05;
 
-/// Whether box `b` stands in the way of what rises from `z` to `z + h`: not what it stands on
-/// (from below its base up to a low floor or finish), nor what is wholly above or below it.
+/// How high over its base what vegetation grows over may be (soil, a planter's rim, a kerb).
+const LOW: f64 = 0.3;
+
+/// Whether box `b` stands in the way of what rises from `z` to `z + h`: not what is no higher
+/// than [`LOW`] over its base, nor what is wholly above it.
 fn in_way(b: &Taken, z: f64, h: f64) -> bool {
-    let support = b.0[2] <= z + GAP && b.1[2] <= z + 0.3;
-    !support && b.1[2] > z + GAP && b.0[2] < z + h
+    b.1[2] > z + LOW && b.0[2] < z + h
 }
 
 /// The plan distance from `p` to box `b`'s footprint (0 inside).
