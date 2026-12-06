@@ -8,3 +8,6 @@ s003 = DWFx 파일 선택
 s004 = 파일에 마크업이 없습니다
 s005 = 마크업 {n}개 가져옴
 s006 = DWF 마크업
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved

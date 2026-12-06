@@ -8,3 +8,6 @@ s003 = اختر ملف DWFx
 s004 = لا يحتوي الملف على علامات
 s005 = تم استيراد {n} علامة
 s006 = علامات DWF
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved

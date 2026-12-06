@@ -8,3 +8,6 @@ s003 = Wybierz plik DWFx
 s004 = Plik nie ma adnotacji
 s005 = Zaimportowano adnotacje: {n}
 s006 = Adnotacje DWF
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved

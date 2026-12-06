@@ -8,3 +8,6 @@ s003 = DWFx ファイルを選択
 s004 = ファイルにマークアップがありません
 s005 = {n} 件のマークアップを読み込みました
 s006 = DWF マークアップ
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved

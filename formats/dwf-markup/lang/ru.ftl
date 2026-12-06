@@ -8,3 +8,6 @@ s003 = Выберите файл DWFx
 s004 = В файле нет пометок
 s005 = Импортировано пометок: {n}
 s006 = Пометки DWF
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved
