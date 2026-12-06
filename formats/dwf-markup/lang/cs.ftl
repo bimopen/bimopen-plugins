@@ -8,3 +8,6 @@ s003 = Vyberte soubor DWFx
 s004 = Soubor nemá poznámky
 s005 = Importováno poznámek: {n}
 s006 = Poznámky DWF
+s007 = Save DWF markup
+s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
+s009 = {n} markups saved
