@@ -89,7 +89,7 @@ mod plugin {
 
     impl Guest for Markup {
         fn manifest() -> String {
-            r#"{"commands":[{"id":"dwfmarkup","place":"ribbon:Collega e importa/Markup DWF","label":"Import DWF markup","tip":"The comments and clouds drawn on an exported DWFx, back on their sheets and views","ok":"OK",
+            r#"{"panel":{"label":"DWF markup"},"commands":[{"id":"dwfmarkup","place":"ribbon:Collega e importa","label":"Import DWF markup","tip":"The comments and clouds drawn on an exported DWFx, back on their sheets and views","ok":"OK",
                 "dialog":[{"key":"file","label":"DWFx file","kind":"file"}]}]}"#
                 .into()
         }
