@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "bimopen-cad-formats-logic"
+description = "BIMopen built-in plugin: the DWG and DXF formats, read and written"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bimopen-cad = { workspace = true }
+bimopen-model = { workspace = true }
+bimopen-io = { workspace = true }
+bimopen-regen = { workspace = true }
+bimopen-geom = { workspace = true }
+bimopen-render = { workspace = true }
+bimopen-i18n = { workspace = true }
+bimopen-model-line-logic = { workspace = true }
+bimopen-room-logic = { workspace = true }
+bimopen-area-logic = { workspace = true }
+bimopen-area = { workspace = true }
+acadrust = { version = "0.6.4", default-features = false }
+serde = { workspace = true }
+serde_json = { workspace = true }
