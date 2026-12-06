@@ -114,7 +114,7 @@ mod guest {
 
     impl Guest for Alignment {
         fn manifest() -> String {
-            r#"{"commands":[{"id":"alignment","label":"Alignment from civil data","tip":"The horizontal alignments of a LandXML file as model lines","ok":"OK",
+            r#"{"commands":[{"id":"alignment","place":"item-after:pad","label":"Alignment from civil data","tip":"The horizontal alignments of a LandXML file as model lines","ok":"OK",
                 "dialog":[{"key":"source","label":"LandXML file","kind":"text","default":"","placeholder":"A .xml file or a URL"},{"key":"original","label":"Keep the file's coordinates","kind":"bool","default":false}]}]}"#
                 .into()
         }
