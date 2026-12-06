@@ -1,0 +1,12 @@
+[package]
+name = "spacemouse"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "BIMopen 3D mouse companion: reads a six-axis HID device and drives the open view through the window's MCP server (navinput)"
+
+[workspace]
+
+[dependencies]
+hidapi = { version = "2", default-features = false, features = ["linux-native-basic-udev"] }
+serde_json = "1"
