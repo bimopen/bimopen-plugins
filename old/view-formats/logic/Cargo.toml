@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "bimopen-view-formats-logic"
+description = "BIMopen view formats as built-in plugins: CSV/TXT, PDF, SVG, PNG, JPEG, BMP, TIFF"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bimopen-io = { workspace = true }
+bimopen-model = { workspace = true }
+bimopen-regen = { workspace = true }
+bimopen-geom = { workspace = true }
+bimopen-i18n = { workspace = true }
+bimopen-render = { workspace = true }
