@@ -34,13 +34,76 @@ fn height(tags: &Value) -> f64 {
     num("height").or_else(|| num("building:levels").map(|l| l * 3.0)).filter(|h| *h > 0.0).unwrap_or(6.0)
 }
 
+/// A road's width (m) by its OpenStreetMap class.
+fn road_width(tags: &Value) -> f64 {
+    if let Some(w) = tags["width"].as_str().and_then(|w| w.trim_end_matches(" m").parse::<f64>().ok()) {
+        return w;
+    }
+    match tags["highway"].as_str().unwrap_or("") {
+        "motorway" | "trunk" | "primary" => 10.0,
+        "secondary" | "tertiary" => 8.0,
+        "residential" | "unclassified" | "living_street" => 6.0,
+        "service" => 4.0,
+        "footway" | "path" | "cycleway" | "pedestrian" | "steps" => 2.0,
+        _ => 5.0,
+    }
+}
+
+/// The pieces of a polyline within `r` of the origin (a way leaving and re-entering the radius
+/// gives several).
+fn clip(pts: &[[f64; 2]], r: f64) -> Vec<Vec<[f64; 2]>> {
+    let inside = |p: &[f64; 2]| (p[0] * p[0] + p[1] * p[1]).sqrt() <= r;
+    let mut out = Vec::new();
+    let mut cur: Vec<[f64; 2]> = Vec::new();
+    for p in pts {
+        if inside(p) {
+            cur.push(*p);
+        } else if !cur.is_empty() {
+            out.push(std::mem::take(&mut cur));
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out.into_iter().filter(|c| c.len() >= 2).collect()
+}
+
+/// A polyline widened to a strip `w` wide: its outline, the joints mitred.
+fn strip(pts: &[[f64; 2]], w: f64) -> Vec<[f64; 2]> {
+    let n = pts.len();
+    let normal = |a: [f64; 2], b: [f64; 2]| {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l = (dx * dx + dy * dy).sqrt().max(1e-9);
+        [-dy / l, dx / l]
+    };
+    let h = w / 2.0;
+    let side = |s: f64| -> Vec<[f64; 2]> {
+        (0..n)
+            .map(|i| {
+                let n0 = if i > 0 { normal(pts[i - 1], pts[i]) } else { normal(pts[0], pts[1]) };
+                let n1 = if i + 1 < n { normal(pts[i], pts[i + 1]) } else { n0 };
+                let m = [n0[0] + n1[0], n0[1] + n1[1]];
+                let ml = (m[0] * m[0] + m[1] * m[1]).sqrt().max(1e-9);
+                let cos = ((m[0] * n0[0] + m[1] * n0[1]) / ml).max(0.3);
+                let k = s * h / cos / ml;
+                [pts[i][0] + m[0] * k, pts[i][1] + m[1] * k]
+            })
+            .collect()
+    };
+    let mut out = side(1.0);
+    out.extend(side(-1.0).into_iter().rev());
+    out
+}
+
 /// The engine commands that make the context of an Overpass JSON answer, around `(lat, lon)`
-/// at the project's origin: `(command, args)`.
-pub fn commands(osm: &str, lat: f64, lon: f64) -> Result<Vec<(String, Value)>, String> {
+/// at the project's origin, within `radius` m: buildings as masses as tall as OpenStreetMap
+/// says, roads as floors as wide as their class; masses then shown.
+pub fn commands(osm: &str, lat: f64, lon: f64, radius: f64) -> Result<Vec<(String, Value)>, String> {
     let v: Value = serde_json::from_str(osm).map_err(|e| format!("OpenStreetMap: {e}"))?;
     let k = lat.to_radians().cos();
     let local = |p: &Value| -> Option<[f64; 2]> { Some([(p["lon"].as_f64()? - lon) * M_LON * k, (p["lat"].as_f64()? - lat) * M_LAT]) };
     let mut out = Vec::new();
+    let mut buildings = 0;
     for e in v["elements"].as_array().into_iter().flatten().filter(|e| e["type"] == "way") {
         let mut pts: Vec<[f64; 2]> = e["geometry"].as_array().into_iter().flatten().filter_map(local).collect();
         let tags = &e["tags"];
@@ -48,14 +111,21 @@ pub fn commands(osm: &str, lat: f64, lon: f64) -> Result<Vec<(String, Value)>, S
             if pts.len() > 3 && pts.first() == pts.last() {
                 pts.pop();
             }
-            if pts.len() < 3 {
+            if pts.len() < 3 || !pts.iter().any(|p| (p[0] * p[0] + p[1] * p[1]).sqrt() <= radius) {
                 continue;
             }
             let name = format!("{} {ATTRIBUTION}", tags["name"].as_str().unwrap_or("OSM"));
             out.push(("mass".into(), json!({ "name": name, "forms": [{ "kind": "extrusion", "profile": pts, "height": height(tags) }] })));
-        } else if tags.get("highway").is_some() && pts.len() >= 2 {
-            out.push(("modelline".into(), json!({ "points": pts })));
+            buildings += 1;
+        } else if tags.get("highway").is_some() {
+            let w = road_width(tags);
+            for piece in clip(&pts, radius) {
+                out.push(("floor".into(), json!({ "points": strip(&piece, w) })));
+            }
         }
+    }
+    if buildings > 0 {
+        out.push(("showmass".into(), json!({ "on": true })));
     }
     Ok(out)
 }
@@ -112,12 +182,12 @@ mod guest {
                 }
             }
             let bytes = bytes.ok_or_else(|| format!("{}: {last}", tr("No network or no answer from OpenStreetMap")))?;
-            let cmds = super::commands(&String::from_utf8_lossy(&bytes), lat, lon)?;
+            let cmds = super::commands(&String::from_utf8_lossy(&bytes), lat, lon, radius)?;
             if cmds.is_empty() {
                 return Err(tr("OpenStreetMap has no buildings or roads within the radius"));
             }
             let buildings = cmds.iter().filter(|c| c.0 == "mass").count();
-            let roads = cmds.len() - buildings;
+            let roads = cmds.iter().filter(|c| c.0 == "floor").count();
             for (c, args) in cmds {
                 document::run(&c, &args.to_string());
             }
@@ -139,9 +209,10 @@ mod tests {
     #[test]
     fn a_recorded_answer_makes_masses_and_lines_with_the_attribution() {
         let osm = include_str!("../tests/osm-sample.json");
-        let c = super::commands(osm, 41.9, 12.5).unwrap();
+        let c = super::commands(osm, 41.9, 12.5, 200.0).unwrap();
         assert!(c.iter().any(|(k, a)| k == "mass" && a["name"].as_str().unwrap().contains(super::ATTRIBUTION)));
-        assert!(c.iter().any(|(k, _)| k == "modelline"));
+        assert!(c.iter().any(|(k, a)| k == "floor" && a["points"].as_array().unwrap().len() >= 6), "a road strip");
+        assert!(c.iter().any(|(k, _)| k == "showmass"));
     }
 }
 
@@ -151,5 +222,22 @@ mod url_tests {
     fn the_query_is_url_encoded() {
         let u = super::overpass_url(super::SERVERS[0], 39.22, 9.12, 200.0);
         assert!(u.starts_with("https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D") && !u.contains('"') && !u.contains(' '), "{u}");
+    }
+}
+
+#[cfg(test)]
+mod cagliari {
+    /// A real answer around Cagliari (39.2238 N, 9.1217 E, 150 m), © OpenStreetMap contributors.
+    #[test]
+    fn a_real_answer_gives_buildings_and_road_surfaces() {
+        let c = super::commands(include_str!("../tests/osm-cagliari.json"), 39.2238, 9.1217, 150.0).unwrap();
+        let masses = c.iter().filter(|x| x.0 == "mass").count();
+        let roads = c.iter().filter(|x| x.0 == "floor").count();
+        assert!(masses > 5 && roads > 3, "{masses} buildings, {roads} roads");
+        for (k, a) in &c {
+            if k == "floor" {
+                assert!(a["points"].as_array().unwrap().iter().all(|p| p[0].as_f64().unwrap().hypot(p[1].as_f64().unwrap()) < 170.0), "clipped");
+            }
+        }
     }
 }
