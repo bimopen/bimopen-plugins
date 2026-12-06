@@ -969,7 +969,8 @@ pub fn hedge_type(id: &str) -> Option<HedgeType> {
 /// Hedge leaves along plan segments (x, z), Y up, ground at 0; `loc` -1 left, 0 centre, 1 right.
 pub fn build_hedge(segs: &[([f64; 2], [f64; 2])], t: &HedgeType, seed: u32, loc: i32, base_off: f64, top_off: f64) -> Vec<Inst> {
     let mut r = Rng::new(seed.wrapping_mul(131).wrapping_add(7));
-    let h = (t.h + top_off - base_off).max(0.2);
+    // The base offset raises the hedge (its body does the same); its height stays the type's.
+    let h = (t.h + top_off).max(0.2);
     let off = match loc { -1 => t.w / 2.0, 1 => -t.w / 2.0, _ => 0.0 };
     let path = hedge_path(segs, off, 0.22);
     let ll = SP_ROWS.iter().find(|s| s.0 == t.look).map(|s| s.8).filter(|&v| v > 0.0).unwrap_or(0.06);
@@ -1668,6 +1669,13 @@ mod tests {
     fn hedge_leaves() {
         let t = hedge_type("h_privet").unwrap();
         assert!(build_hedge(&[([0.0, 0.0], [6.0, 0.0])], &t, 11, 0, 0.0, 0.0).len() > 1000);
+    }
+
+    #[test]
+    fn a_raised_hedge_keeps_its_height() {
+        let t = hedge_type("h_privet").unwrap();
+        let top = |base: f64| build_hedge(&[([0.0, 0.0], [6.0, 0.0])], &t, 11, 0, base, 0.0).iter().map(|i| i.o[1]).fold(f64::MIN, f64::max);
+        assert!((top(1.2) - top(0.0) - 1.2).abs() < 0.05, "{} {}", top(1.2), top(0.0));
     }
 
     #[test]
