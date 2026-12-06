@@ -147,9 +147,10 @@ pub fn commands(osm: &str, lat: f64, lon: f64, radius: f64) -> Result<Vec<(Strin
             if pts.len() < 3 || !pts.iter().any(|p| (p[0] * p[0] + p[1] * p[1]).sqrt() <= radius) {
                 continue;
             }
-            let name = format!("{} {ATTRIBUTION}", tags["name"].as_str().unwrap_or("OSM"));
-            out.push(("mass".into(), json!({ "name": name, "forms": [{ "kind": "extrusion", "profile": pts, "height": height(tags) }] })));
             buildings += 1;
+            // Mass names are unique: each building numbered.
+            let name = format!("{} {buildings} {ATTRIBUTION}", tags["name"].as_str().unwrap_or("OSM"));
+            out.push(("mass".into(), json!({ "name": name, "forms": [{ "kind": "extrusion", "profile": pts, "height": height(tags) }] })));
         } else if tags.get("highway").is_some() {
             roads.entry((road_width(tags) * 100.0).round() as u32).or_default().push(pts);
         }
