@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+  <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" angularUnit="decimal degrees"/></Units>
+  <Alignments name="Road">
+    <Alignment name="Asse 1" length="135.708" staStart="0">
+      <CoordGeom>
+        <Line length="50"><Start>1000 2000</Start><End>1000 2050</End></Line>
+        <Curve rot="cw" length="47.124" radius="30"><Start>1000 2050</Start><Center>970 2050</Center><End>970 2080</End></Curve>
+        <Spiral length="38.584" radiusStart="INF" radiusEnd="30" spiType="clothoid"><Start>970 2080</Start><PI>950 2080</PI><End>935 2075</End></Spiral>
+      </CoordGeom>
+      <Profile><ProfAlign name="P1"><PVI>0 10</PVI><PVI>135.708 12</PVI></ProfAlign></Profile>
+    </Alignment>
+  </Alignments>
+</LandXML>
