@@ -1,0 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The IFC format as a built-in plugin: STEP reading, IFC geometry and the IFC4 writer.
+
+pub mod ifc_geom;
+pub mod ifc_step;
+pub mod ifc_write;

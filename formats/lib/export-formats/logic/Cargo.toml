@@ -13,6 +13,7 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+bimopen-ifc-format-logic = { workspace = true }
 bimopen-io = { workspace = true }
 bimopen-engine = { workspace = true }
 bimopen-model = { workspace = true }

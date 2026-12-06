@@ -21,7 +21,7 @@ impl Out {
     }
 }
 
-use bimopen_io::ifc_step::encode as q;
+use bimopen_ifc_format_logic::ifc_step::encode as q;
 
 fn f(v: f64) -> String {
     let s = format!("{v:?}");
