@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "bimopen-export-formats-logic"
+description = "BIMopen export formats as plugins: OBJ, STL, STEP, SAT, FBX, DGN, DWFx, HTML, room/area report, gbXML"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bimopen-io = { workspace = true }
+bimopen-engine = { workspace = true }
+bimopen-model = { workspace = true }
+bimopen-regen = { workspace = true }
+bimopen-geom = { workspace = true }
+bimopen-i18n = { workspace = true }
+bimopen-room = { workspace = true }
+bimopen-room-logic = { workspace = true }
+bimopen-energy-logic = { workspace = true }
+bimopen-wall-doc = { workspace = true }
+bimopen-area = { workspace = true }
+bimopen-area-logic = { workspace = true }
+bimopen-render = { workspace = true }
+bimopen-cad-logic = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+acadrust = { version = "0.6.4", default-features = false }
+bimopen-kinds = { workspace = true }
