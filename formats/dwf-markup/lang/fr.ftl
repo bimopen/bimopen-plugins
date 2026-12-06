@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# dwf-markup plugin strings: `id = text`; ids from the English text.
+s000 = Importer les annotations DWF
+s001 = Commentaires et nuages dessinés sur un DWFx exporté, de retour sur leurs feuilles et vues
+s002 = Fichier DWFx
+s003 = Choisissez le fichier DWFx
+s004 = Le fichier n'a pas d'annotations
+s005 = {n} annotations importées
+s006 = Annotations DWF

@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# dwf-markup plugin strings: `id = text`; ids from the English text.
+s000 = Importar marcações DWF
+s001 = Comentários e nuvens desenhados em um DWFx exportado, de volta às folhas e vistas
+s002 = Arquivo DWFx
+s003 = Escolha o arquivo DWFx
+s004 = O arquivo não tem marcações
+s005 = {n} marcações importadas
+s006 = Marcações DWF
