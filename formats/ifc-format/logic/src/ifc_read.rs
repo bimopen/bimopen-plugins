@@ -6,10 +6,10 @@
 //! the object it is a part of, its property sets and materials; spaces become rooms. What is
 //! left out, and what was approximated, is counted in the notes and in the [`ImportReport`].
 
-use bimopen_geom::V2;
 use crate::ifc_geom::{Geo, M4, Part};
 use crate::ifc_step::Arg;
 use crate::ifc_step::Step;
+use bimopen_geom::V2;
 use bimopen_imported_shape::{AXIS_PROPERTY, ImportedMaterial, ShapePart};
 use std::collections::{BTreeMap, HashMap};
 
