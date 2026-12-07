@@ -23,7 +23,9 @@ mod plugin {
                 document::run(command, &cmd.to_string());
                 return Ok(msg);
             }
-            let parts = crate::parse(&document::query("parts", "{}")?);
+            // The 3D view the export names (`view3d_view` of the command `export`), else {3D}.
+            let a: serde_json::Value = serde_json::from_str(&args).unwrap_or_default();
+            let parts = crate::parse(&document::query("parts", &serde_json::json!({ "view": a["view3d_view"] }).to_string())?);
             let (name, bytes) = match id.as_str() {
                 "mesh-obj" => ("model.obj", crate::obj(&parts)),
                 "mesh-stl" => ("model.stl", crate::stl(&parts)),
@@ -100,7 +102,12 @@ pub fn manifest() -> String {
             { "name": "FBX", "extensions": ["fbx"], "import": "mesh-import" },
             { "name": "STEP", "extensions": ["stp", "step"], "import": "mesh-import" },
             { "name": "ACIS (SAT)", "extensions": ["sat"], "import": "mesh-import" },
-            { "name": "LAS / LAZ", "extensions": ["las", "laz"], "import": "mesh-import" }
+            { "name": "LAS / LAZ", "extensions": ["las", "laz"], "import": "mesh-import" },
+            { "name": "OBJ", "extensions": ["obj"], "export": "mesh-obj" },
+            { "name": "STL", "extensions": ["stl"], "export": "mesh-stl" },
+            { "name": "STEP", "extensions": ["stp", "step"], "export": "mesh-step" },
+            { "name": "FBX", "extensions": ["fbx"], "export": "mesh-fbx" },
+            { "name": "ACIS (SAT)", "extensions": ["sat"], "export": "mesh-sat" }
         ],
         "commands": [
             { "id": "mesh-import", "label": "Mesh import", "place": "none", "tip": "" },

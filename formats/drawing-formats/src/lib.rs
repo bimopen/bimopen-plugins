@@ -173,7 +173,12 @@ pub fn views(json: &str) -> Result<Vec<View>, String> {
 pub fn manifest() -> String {
     json!({
         "panel": { "label": "Drawing formats" },
-        "formats": [{ "name": "DWG / DXF", "extensions": ["dxf", "dwg"], "export": "drawing-dxf" }],
+        "formats": [
+            { "name": "DWG / DXF", "extensions": ["dxf", "dwg"], "export": "drawing-dxf" },
+            { "name": "DGN", "extensions": ["dgn"], "export": "drawing-dgn" },
+            { "name": "DWFx", "extensions": ["dwfx"], "export": "drawing-dwfx" },
+            { "name": "HTML", "extensions": ["html"], "export": "drawing-html" }
+        ],
         "commands": [
             { "id": "drawing-dxf", "label": "DWG / DXF", "place": "none", "tip": "" },
             { "id": "drawing-dgn", "label": "DGN…", "place": "export", "tip": "The view as a 2D DGN drawing, a level per CAD layer" },
