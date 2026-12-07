@@ -129,7 +129,14 @@ pub fn write(m: &Model, a: &Value, file: &str, date: &str) -> String {
         if let Some(mat) = b["material"].as_str() {
             mats.insert(*id, mat.to_string());
         }
-        let tris: Vec<[V3; 3]> = b["tris"].as_array().map(|a| a.iter().map(|t| [0, 1, 2].map(|i| V3::new(t[i][0].as_f64().unwrap_or(0.0), t[i][1].as_f64().unwrap_or(0.0), t[i][2].as_f64().unwrap_or(0.0)))).collect()).unwrap_or_default();
+        let tris: Vec<[V3; 3]> = b["tris"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|t| [0, 1, 2].map(|i| V3::new(t[i][0].as_f64().unwrap_or(0.0), t[i][1].as_f64().unwrap_or(0.0), t[i][2].as_f64().unwrap_or(0.0))))
+                    .collect()
+            })
+            .unwrap_or_default();
         if w.done.contains_key(id) || tris.is_empty() {
             continue;
         }
@@ -174,7 +181,10 @@ pub fn write(m: &Model, a: &Value, file: &str, date: &str) -> String {
         let e = element(id);
         property_sets(&mut w, e, el, &user_psets);
         if e["phased"].as_bool().unwrap_or(false) {
-            let class = classes.get(&id).cloned().unwrap_or_else(|| serde_json::from_value::<Category>(e["category"].clone()).ok().and_then(|c| w.class(c)).unwrap_or_default());
+            let class = classes
+                .get(&id)
+                .cloned()
+                .unwrap_or_else(|| serde_json::from_value::<Category>(e["category"].clone()).ok().and_then(|c| w.class(c)).unwrap_or_default());
             phase_properties(&mut w, e, el, &class, phase);
         }
         if let Some(mat) = mats.get(&id).filter(|_| classes.contains_key(&id)) {
@@ -269,7 +279,11 @@ fn mesh(w: &mut IfcWriter, schema: &str, body: u64, tris: &[[V3; 3]], z0: f64) -
 fn property_sets(w: &mut IfcWriter, e: &Value, el: u64, user: &[(String, Vec<String>)]) {
     let params: Vec<(String, String, String)> = e["params"]
         .as_array()
-        .map(|a| a.iter().map(|p| (p[0].as_str().unwrap_or("").to_string(), p[1].as_str().unwrap_or("").to_string(), p[2].as_str().unwrap_or("").to_string())).collect())
+        .map(|a| {
+            a.iter()
+                .map(|p| (p[0].as_str().unwrap_or("").to_string(), p[1].as_str().unwrap_or("").to_string(), p[2].as_str().unwrap_or("").to_string()))
+                .collect()
+        })
         .unwrap_or_default();
     let mut groups: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
     for (group, name, v) in &params {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The plugin reads a gbXML file in metres and watts.
 
-    /// Two spaces side by side, in feet, a heating and a cooling load on the first.
+/// Two spaces side by side, in feet, a heating and a cooling load on the first.
 const SAMPLE: &str = r#"<?xml version="1.0"?>
 <gbXML xmlns="http://www.gbxml.org/schema" lengthUnit="Feet" areaUnit="SquareFeet" volumeUnit="CubicFeet" version="0.37">
  <Campus id="c"><Building id="b" buildingType="Office">
@@ -22,7 +22,6 @@ const SAMPLE: &str = r#"<?xml version="1.0"?>
   <CartesianPoint><Coordinate>10</Coordinate><Coordinate>10</Coordinate><Coordinate>10</Coordinate></CartesianPoint></PolyLoop></PlanarGeometry></Surface>
  </Campus>
 </gbXML>"#;
-
 
 #[test]
 fn a_file_is_read_in_metres_and_watts() {

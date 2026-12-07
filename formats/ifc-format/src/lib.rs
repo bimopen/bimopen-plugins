@@ -17,9 +17,16 @@ mod plugin {
         }
         fn run(id: String, args: String) -> Result<String, String> {
             if id == "ifc-export" {
-                let q = |what: &str, a: &str| -> Result<serde_json::Value, String> { serde_json::from_str(&document::query(what, a)?).map_err(|e| e.to_string()) };
+                let q =
+                    |what: &str, a: &str| -> Result<serde_json::Value, String> { serde_json::from_str(&document::query(what, a)?).map_err(|e| e.to_string()) };
                 let kinds = serde_json::Value::Array(
-                    q("data", r#"{"what":"model"}"#)?.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().flat_map(|v| v.as_array().cloned().unwrap_or_default()).collect(),
+                    q("data", r#"{"what":"model"}"#)?
+                        .as_array()
+                        .map(Vec::as_slice)
+                        .unwrap_or(&[])
+                        .iter()
+                        .flat_map(|v| v.as_array().cloned().unwrap_or_default())
+                        .collect(),
                 );
                 let (project, elements, bodies) = (q("model_project", "{}")?, q("model_elements", "{}")?, q("model_bodies", "{}")?);
                 let mut options = q("setting", r#"{"key":"ifc_export"}"#)?;
