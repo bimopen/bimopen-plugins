@@ -208,7 +208,13 @@ pub fn export(q: Query) -> Result<Vec<u8>, String> {
     let mut s = String::from(HEAD);
     let storeys = |s: &mut String| {
         for l in levels.as_array().into_iter().flatten() {
-            let _ = writeln!(s, "<BuildingStorey id=\"st-{}\"><Name>{}</Name><Level>{:.4}</Level></BuildingStorey>", l["id"], esc(l["name"].as_str().unwrap_or("")), f(&l["elevation"]));
+            let _ = writeln!(
+                s,
+                "<BuildingStorey id=\"st-{}\"><Name>{}</Name><Level>{:.4}</Level></BuildingStorey>",
+                l["id"],
+                esc(l["name"].as_str().unwrap_or("")),
+                f(&l["elevation"])
+            );
         }
     };
     if let Some(m) = model.as_array().and_then(|a| a.first()).filter(|m| m["spaces"].as_array().is_some_and(|a| !a.is_empty())) {
@@ -297,7 +303,8 @@ struct Surface {
 /// No energy model: rooms as spaces (zones by department), their boundaries as surfaces typed by
 /// what lies on each side.
 fn rooms(q: Query, s: &mut String, levels: &Value, name: &str, storeys: impl Fn(&mut String)) -> Result<(), String> {
-    let rooms: Vec<Value> = ask(q, "data", json!({ "what": "room_volumes" }))?.as_array().and_then(|a| a.first()).and_then(Value::as_array).cloned().unwrap_or_default();
+    let rooms: Vec<Value> =
+        ask(q, "data", json!({ "what": "room_volumes" }))?.as_array().and_then(|a| a.first()).and_then(Value::as_array).cloned().unwrap_or_default();
     let lowest = levels.as_array().and_then(|a| a.first()).map(|l| l["id"].clone());
     let sid = |r: &Value| format!("sp-{}", r["id"]);
     let mut walls: Vec<Surface> = Vec::new();
@@ -321,7 +328,11 @@ fn rooms(q: Query, s: &mut String, levels: &Value, name: &str, storeys: impl Fn(
                     continue;
                 }
                 edge_at.insert((key(a), key(b), z), walls.len());
-                walls.push(Surface { kind: "ExteriorWall", spaces: vec![sid(r)], pts: vec![V3::new(a.x, a.y, z0), V3::new(b.x, b.y, z0), V3::new(b.x, b.y, z1), V3::new(a.x, a.y, z1)] });
+                walls.push(Surface {
+                    kind: "ExteriorWall",
+                    spaces: vec![sid(r)],
+                    pts: vec![V3::new(a.x, a.y, z0), V3::new(b.x, b.y, z0), V3::new(b.x, b.y, z1), V3::new(a.x, a.y, z1)],
+                });
             }
         }
         let above = rooms.iter().any(|o| o["id"] != r["id"] && f(&o["z0"]) >= z1 - 0.01 && f(&o["z0"]) <= z1 + 1.0);

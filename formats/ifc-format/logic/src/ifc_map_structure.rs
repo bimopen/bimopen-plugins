@@ -61,7 +61,10 @@ pub fn columns(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let (z0, z1) = (f(c, "z0"), f(c, "z1"));
         let p = &c["point"];
         let pl = w.placement(Some(storey_pl), (p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0), z0 - elev), V2::from_angle(f(c, "angle")));
-        let outline: Vec<V2> = c["outline"].as_array().map(|a| a.iter().map(|q| V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0))).collect()).unwrap_or_default();
+        let outline: Vec<V2> = c["outline"]
+            .as_array()
+            .map(|a| a.iter().map(|q| V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0))).collect())
+            .unwrap_or_default();
         let shape = w.extrusion(body, &outline, 0.0, z1 - z0, false);
         let g = w.guid_of(doc, id, 0);
         let tname = text(c, "type_name");

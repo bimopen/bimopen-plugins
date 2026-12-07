@@ -34,7 +34,12 @@ pub fn model_lines(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let rep = w.add(format!("IFCSHAPEREPRESENTATION(#{body},'Body','Brep',({}))", refs(&solids)));
         let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
         let g = w.guid_of(doc, id, 0);
-        let el = w.add(format!("IFCBUILDINGELEMENTPROXY('{g}',$,{},{},'Model Text',#{pl},#{shape},{},$)", s(&text(t, "type")), s(&text(t, "text")), s(&text(t, "mark"))));
+        let el = w.add(format!(
+            "IFCBUILDINGELEMENTPROXY('{g}',$,{},{},'Model Text',#{pl},#{shape},{},$)",
+            s(&text(t, "type")),
+            s(&text(t, "text")),
+            s(&text(t, "mark"))
+        ));
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
         let mname = t["material"].as_str().map(str::to_string).unwrap_or_else(|| bimopen_model::by_category_label().to_string());
@@ -111,10 +116,8 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         by_type.entry(type_id).or_default().push(wall_e);
         if let Some(tname) = x["type_name"].as_str() {
             type_names.insert(type_id, tname.to_string());
-            let layers: Vec<(String, f64, String)> = x["layers"]
-                .as_array()
-                .map(|a| a.iter().map(|l| (text(l, "material"), f(l, "thickness"), text(l, "function"))).collect())
-                .unwrap_or_default();
+            let layers: Vec<(String, f64, String)> =
+                x["layers"].as_array().map(|a| a.iter().map(|l| (text(l, "material"), f(l, "thickness"), text(l, "function"))).collect()).unwrap_or_default();
             let set = w.layer_set_of(doc, body, type_id, tname, &layers);
             let idx = *wall_usage.entry(type_id).or_insert_with(|| {
                 let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS2.,.NEGATIVE.,{},$)", r(half)));
@@ -414,7 +417,8 @@ pub fn rooms(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let (id, level) = (id_of(x, "id"), id_of(x, "level"));
         let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
         let outer: Vec<V2> = x["outline"].as_array().map(|a| a.iter().map(v2).collect()).unwrap_or_default();
-        let holes: Vec<Vec<V2>> = x["holes"].as_array().map(|a| a.iter().map(|h| h.as_array().map(|p| p.iter().map(v2).collect()).unwrap_or_default()).collect()).unwrap_or_default();
+        let holes: Vec<Vec<V2>> =
+            x["holes"].as_array().map(|a| a.iter().map(|h| h.as_array().map(|p| p.iter().map(v2).collect()).unwrap_or_default()).collect()).unwrap_or_default();
         let height = f(x, "height");
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, f(x, "z0") - elev), V2::new(1.0, 0.0));
         let shape = w.extrusion_with_voids(body, &outer, &holes, 0.0, height.max(0.01), false);
