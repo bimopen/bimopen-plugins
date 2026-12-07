@@ -250,3 +250,54 @@ pub fn floors(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
     }
 }
+
+/// Ceilings: coverings of type CEILING, their layers from the top down above the underside; the
+/// covering types.
+pub fn ceilings(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::r;
+    use std::collections::BTreeMap;
+    let cat = bimopen_model::Category::Kind("Ceiling");
+    if w.class(cat).is_none() {
+        return;
+    }
+    let body = w.body;
+    let mut by_type: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
+    let mut names: BTreeMap<ElementId, String> = BTreeMap::new();
+    for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "ceiling") {
+        let (id, level, tid) = (id_of(x, "id"), id_of(x, "level"), id_of(x, "type_id"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let (tname, thickness) = (text(x, "type_name"), f(x, "thickness"));
+        let (pl, shape) = match x["outline"].as_array() {
+            Some(o) => {
+                let pts: Vec<V2> = o.iter().map(v2).collect();
+                (w.placement(Some(storey_pl), (0.0, 0.0, f(x, "offset")), V2::new(1.0, 0.0)), w.extrusion(body, &pts, 0.0, thickness, false))
+            }
+            None => {
+                let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+                (pl, brep_of(w, body, &tris_of(x), elev))
+            }
+        };
+        let g = w.guid_of(doc, id, 0);
+        let el = w.element(cat, format!("IFCCOVERING('{g}',$,{},$,$,#{pl},#{shape},{},.CEILING.)", s(&tname), s(&text(x, "mark"))));
+        w.done.insert(id, el);
+        w.contained.entry(Some(level)).or_default().push(el);
+        by_type.entry(tid).or_default().push(el);
+        names.insert(tid, tname.clone());
+        let set = w.layer_set_of(doc, body, tid, &tname, &layers_of(x));
+        let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS3.,.NEGATIVE.,{},$)", r(thickness)));
+        w.rel(u ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{u}"));
+        let q = [
+            w.add(format!("IFCQUANTITYAREA('NetArea',$,$,{},$)", r(f(x, "net_area").max(0.0)))),
+            w.add(format!("IFCQUANTITYLENGTH('Width',$,$,{},$)", r(f(x, "width")))),
+        ];
+        let g = w.guid_of(doc, id, 0x5154);
+        let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_CoveringBaseQuantities',$,$,({}))", refs(&q)));
+        w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{el}),#{qto}"));
+    }
+    for (tid, objs) in &by_type {
+        let g = w.guid_of(doc, *tid, 0);
+        let name = s(names.get(tid).map(String::as_str).unwrap_or(""));
+        let ty = w.add(format!("IFCCOVERINGTYPE('{g}',$,{name},$,$,$,$,$,$,.CEILING.)"));
+        w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
+    }
+}
