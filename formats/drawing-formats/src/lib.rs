@@ -250,7 +250,11 @@ pub fn manifest() -> String {
             { "id": "drawing-dxf", "label": "DWG / DXF", "place": "none", "tip": "" },
             { "id": "drawing-dgn", "label": "DGN…", "place": "export", "tip": "The view as a 2D DGN drawing, a level per CAD layer" },
             { "id": "drawing-dwfx", "label": "DWFx…", "place": "export", "tip": "The views as a DWFx document, a page per view and a layer per CAD layer" },
-            { "id": "drawing-html", "label": "HTML…", "place": "export", "tip": "The views as one web page, each as a drawing" }
+            { "id": "drawing-html", "label": "HTML…", "place": "export", "tip": "The views as one web page, each as a drawing" },
+            { "id": "drawing-svg", "label": "SVG", "place": "none", "tip": "" },
+            { "id": "drawing-pdf", "label": "PDF", "place": "none", "tip": "" },
+            { "id": "drawing-image", "label": "Image", "place": "none", "tip": "" },
+            { "id": "drawing-csv", "label": "CSV", "place": "none", "tip": "" }
         ]
     })
     .to_string()
