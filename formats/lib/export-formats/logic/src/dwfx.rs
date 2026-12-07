@@ -153,5 +153,5 @@ pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>
     props.push_str("</Views>");
     entries.push(Entry { name: "Documents/1/FixedDocument.fdoc".into(), bytes: fdoc.into_bytes() });
     entries.push(Entry { name: "Documents/1/Views.xml".into(), bytes: props.into_bytes() });
-    write(&entries, Method::Deflated, 0)
+    Ok(write(&entries, Method::Deflated, 0)?)
 }

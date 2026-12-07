@@ -13,4 +13,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 wit-bindgen = "0.46"
 serde_json = "1"
+bimopen-geom = { workspace = true }
+bimopen-gltf-container = { workspace = true }
+bimopen-zip = { workspace = true }
+miniz_oxide = { workspace = true }
 

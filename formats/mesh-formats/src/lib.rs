@@ -46,6 +46,7 @@ mod plugin {
 
 pub mod fbx;
 pub mod read;
+pub mod scene;
 pub mod step;
 
 use serde_json::{Value, json};
@@ -90,7 +91,10 @@ pub fn manifest() -> String {
         "panel": { "label": "Mesh export" },
         "formats": [
             { "name": "STL", "extensions": ["stl"], "import": "mesh-import" },
-            { "name": "OBJ", "extensions": ["obj"], "import": "mesh-import" }
+            { "name": "OBJ", "extensions": ["obj"], "import": "mesh-import" },
+            { "name": "glTF", "extensions": ["glb"], "import": "mesh-import" },
+            { "name": "USD", "extensions": ["usdz", "usda"], "import": "mesh-import" },
+            { "name": "FBX", "extensions": ["fbx"], "import": "mesh-import" }
         ],
         "commands": [
             { "id": "mesh-import", "label": "Mesh import", "place": "none", "tip": "" },
@@ -179,8 +183,12 @@ pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String
     let (format, objs) = match ext.as_str() {
         "stl" => ("STL", read::read_stl(bytes)?),
         "obj" => ("OBJ", read::read_obj(bytes)?),
+        "glb" => ("glTF", metres(scene::read_glb_objects(bytes)?)),
+        "usdz" | "usda" => ("USD", metres(scene::read_usd_objects(bytes, path)?)),
+        "fbx" => ("FBX", metres(scene::read_fbx_objects(bytes)?)),
         _ => return Err(format!("not a mesh file: {path}")),
     };
+    let scene = matches!(ext.as_str(), "glb" | "usdz" | "usda" | "fbx");
     let tris: usize = objs.iter().map(|o| o.1.len()).sum();
     // The file's name as the user chose it (the host may pass a copy at `path`).
     let name = a["name"].as_str().unwrap_or(path);
@@ -190,9 +198,15 @@ pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String
             cmd[k] = a[k].clone();
         }
     }
-    // Millimetres when the import names no unit, as for the other mesh files.
+    // The unit the format gives when the import names none: metres for scenes, else millimetres.
     if a["unit"].is_null() && a["factor"].is_null() {
-        cmd["unit"] = json!("mm");
+        cmd["unit"] = json!(if scene { "m" } else { "mm" });
     }
     Ok((cmd, format!("{}: {} objects, {tris} triangles", name.rsplit(['/', '\\']).next().unwrap_or(name), objs.len())))
+}
+
+type Objects = Vec<(String, Vec<[[f64; 3]; 3]>)>;
+
+fn metres(o: Vec<(String, Vec<[bimopen_geom::V3; 3]>)>) -> Objects {
+    o.into_iter().map(|(n, t)| (n, t.into_iter().map(|t| t.map(|p| [p.x, p.y, p.z])).collect())).collect()
 }
