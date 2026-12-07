@@ -19,7 +19,7 @@ fn text(v: &Value, k: &str) -> String {
 
 /// 3D texts as building element proxies (their letters' solid in their material), model lines
 /// as annotations with their curve in space.
-pub fn model_lines(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn model_lines(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     let body = w.body;
     let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
     for t in items.iter().filter(|t| t["kind"] == "text") {
@@ -33,7 +33,7 @@ pub fn model_lines(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let solids = w.breps(&tris, elev);
         let rep = w.add(format!("IFCSHAPEREPRESENTATION(#{body},'Body','Brep',({}))", refs(&solids)));
         let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let el = w.add(format!(
             "IFCBUILDINGELEMENTPROXY('{g}',$,{},{},'Model Text',#{pl},#{shape},{},$)",
             s(&text(t, "type")),
@@ -43,7 +43,7 @@ pub fn model_lines(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
         let mname = t["material"].as_str().map(str::to_string).unwrap_or_else(|| bimopen_model::by_category_label().to_string());
-        let m = w.material(doc, body, &mname);
+        let m = w.material_named(body, &mname);
         w.rel(m ^ id.0 ^ 0x5458, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{m}"));
     }
     for l in items.iter().filter(|l| l["kind"] == "line") {
@@ -58,7 +58,7 @@ pub fn model_lines(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let rep = w.add(format!("IFCSHAPEREPRESENTATION(#{body},'Annotation','Curve3D',(#{curve}))"));
         let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let el = w.add(format!("IFCANNOTATION('{g}',$,{},$,'Model Line',#{pl},#{shape},.USERDEFINED.)", s(&text(l, "type"))));
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
@@ -80,7 +80,7 @@ fn v2(p: &Value) -> V2 {
 /// Walls: swept solids of their joined footprints with their location line, material layer sets,
 /// common properties and base quantities, and the openings voiding them; a curved wall as one
 /// IfcWall aggregating its pieces; the wall types.
-pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn walls(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::{OpeningVoid, bool_, r};
     use std::collections::BTreeMap;
     let wall_cat = bimopen_model::Category::Kind("Wall");
@@ -106,7 +106,7 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let line = w.add(format!("IFCPOLYLINE((#{p},#{q}))"));
         let axis_rep = w.add(format!("IFCSHAPEREPRESENTATION(#{axis_ctx},'Axis','Curve2D',(#{line}))"));
         let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{axis_rep},#{body_rep}))"));
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let wall_e = w.element(wall_cat, format!("IFCWALL('{g}',$,{},$,$,#{pl},#{shape},{},.STANDARD.)", s(&text(x, "type")), s(&text(x, "mark"))));
         w.done.insert(id, wall_e);
         match x["part_of"].as_u64() {
@@ -118,7 +118,7 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
             type_names.insert(type_id, tname.to_string());
             let layers: Vec<(String, f64, String)> =
                 x["layers"].as_array().map(|a| a.iter().map(|l| (text(l, "material"), f(l, "thickness"), text(l, "function"))).collect()).unwrap_or_default();
-            let set = w.layer_set_of(doc, body, type_id, tname, &layers);
+            let set = w.layer_set_of(body, type_id, tname, &layers);
             let idx = *wall_usage.entry(type_id).or_insert_with(|| {
                 let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS2.,.NEGATIVE.,{},$)", r(half)));
                 usages.push((u, Vec::new()));
@@ -136,7 +136,7 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
             w.add(format!("IFCQUANTITYAREA('NetSideArea',$,$,{},$)", r(area))),
             w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r(area * half * 2.0))),
         ];
-        let g = w.guid_of(doc, id, 0x5154);
+        let g = w.guid_id(id, 0x5154);
         let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_WallBaseQuantities',$,$,({}))", refs(&q)));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{wall_e}),#{qto}"));
         let mut seen = std::collections::BTreeSet::new();
@@ -147,7 +147,7 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
             let d = half + 0.05;
             let rect = [V2::new(0.0, -d), V2::new(width, -d), V2::new(width, d), V2::new(0.0, d)];
             let oshape = w.extrusion(body, &rect, 0.0, height, false);
-            let g = w.guid_of(doc, oid, id.0 ^ 0x4f50);
+            let g = w.guid_id(oid, id.0 ^ 0x4f50);
             let opening = w.add(format!("IFCOPENINGELEMENT('{g}',$,'Opening',$,$,#{opl},#{oshape},$,.OPENING.)"));
             w.rel(oid.0 ^ id.0 ^ 0x4f51, "IFCRELVOIDSELEMENT", format!("#{wall_e},#{opening}"));
             w.voids.insert(oid, OpeningVoid { entity: opening, placement: opl, width, height, level });
@@ -161,7 +161,7 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let Some(parts) = arc_parts.get(&id).cloned() else { continue };
         let Some(&(_, storey_pl, _)) = w.storeys.get(&level) else { continue };
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let wall_e = w.element(wall_cat, format!("IFCWALL('{g}',$,{},$,$,#{pl},$,{},.STANDARD.)", s(&text(x, "type")), s(&text(x, "mark"))));
         w.done.insert(id, wall_e);
         w.contained.entry(Some(level)).or_default().push(wall_e);
@@ -171,12 +171,12 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         }
         w.rel(id.0 ^ 0x4152, "IFCRELAGGREGATES", format!("#{wall_e},({})", refs(&parts)));
         let q = w.add(format!("IFCQUANTITYLENGTH('Length',$,$,{},$)", r(f(x, "length"))));
-        let g = w.guid_of(doc, id, 0x5154);
+        let g = w.guid_id(id, 0x5154);
         let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_WallBaseQuantities',$,$,(#{q}))"));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{wall_e}),#{qto}"));
     }
     for (tid, objs) in &by_type {
-        let g = w.guid_of(doc, *tid, 0);
+        let g = w.guid_id(*tid, 0);
         let name = s(type_names.get(tid).map(String::as_str).unwrap_or(""));
         let ty = w.add(format!("IFCWALLTYPE('{g}',$,{name},$,$,$,$,$,$,.STANDARD.)"));
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
@@ -200,7 +200,7 @@ fn brep_of(w: &mut IfcWriter, ctx: u64, tris: &[[V3; 3]], z0: f64) -> u64 {
 
 /// Floors: slabs (a raft a base slab) with material layer sets, base quantities and common
 /// properties; the slab types.
-pub fn floors(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn floors(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::{bool_, r};
     use std::collections::BTreeMap;
     let cat = bimopen_model::Category::Kind("Floor");
@@ -224,14 +224,14 @@ pub fn floors(doc: &Document, data: &Value, w: &mut IfcWriter) {
                 (pl, brep_of(w, body, &tris_of(x), elev))
             }
         };
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let kind = if x["raft"].as_bool().unwrap_or(false) { ".BASESLAB." } else { ".FLOOR." };
         let slab = w.element(cat, format!("IFCSLAB('{g}',$,{},$,$,#{pl},#{shape},{},{kind})", s(&tname), s(&text(x, "mark"))));
         w.done.insert(id, slab);
         w.contained.entry(Some(level)).or_default().push(slab);
         by_type.entry(tid).or_default().push(slab);
         names.insert(tid, tname.clone());
-        let set = w.layer_set_of(doc, body, tid, &tname, &layers_of(x));
+        let set = w.layer_set_of(body, tid, &tname, &layers_of(x));
         let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS3.,.NEGATIVE.,0.,$)"));
         w.rel(u ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{slab}),#{u}"));
         let net = f(x, "net_area");
@@ -240,14 +240,14 @@ pub fn floors(doc: &Document, data: &Value, w: &mut IfcWriter) {
             w.add(format!("IFCQUANTITYLENGTH('Perimeter',$,$,{},$)", r(f(x, "perimeter")))),
             w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r((net * f(x, "thickness")).max(0.0)))),
         ];
-        let g = w.guid_of(doc, id, 0x5154);
+        let g = w.guid_id(id, 0x5154);
         let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_SlabBaseQuantities',$,$,({}))", refs(&q)));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{slab}),#{qto}"));
         w.property(slab, "Pset_SlabCommon", "IsExternal", format!("IFCBOOLEAN({})", bool_(x["exterior"].as_bool().unwrap_or(false))));
         w.property(slab, "Pset_SlabCommon", "LoadBearing", format!("IFCBOOLEAN({})", bool_(x["load_bearing"].as_bool().unwrap_or(false))));
     }
     for (tid, objs) in &by_type {
-        let g = w.guid_of(doc, *tid, 0);
+        let g = w.guid_id(*tid, 0);
         let name = s(names.get(tid).map(String::as_str).unwrap_or(""));
         let ty = w.add(format!("IFCSLABTYPE('{g}',$,{name},$,$,$,$,$,$,.FLOOR.)"));
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
@@ -256,7 +256,7 @@ pub fn floors(doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Ceilings: coverings of type CEILING, their layers from the top down above the underside; the
 /// covering types.
-pub fn ceilings(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn ceilings(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use std::collections::BTreeMap;
     let cat = bimopen_model::Category::Kind("Ceiling");
@@ -280,25 +280,25 @@ pub fn ceilings(doc: &Document, data: &Value, w: &mut IfcWriter) {
                 (pl, brep_of(w, body, &tris_of(x), elev))
             }
         };
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let el = w.element(cat, format!("IFCCOVERING('{g}',$,{},$,$,#{pl},#{shape},{},.CEILING.)", s(&tname), s(&text(x, "mark"))));
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
         by_type.entry(tid).or_default().push(el);
         names.insert(tid, tname.clone());
-        let set = w.layer_set_of(doc, body, tid, &tname, &layers_of(x));
+        let set = w.layer_set_of(body, tid, &tname, &layers_of(x));
         let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS3.,.NEGATIVE.,{},$)", r(thickness)));
         w.rel(u ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{u}"));
         let q = [
             w.add(format!("IFCQUANTITYAREA('NetArea',$,$,{},$)", r(f(x, "net_area").max(0.0)))),
             w.add(format!("IFCQUANTITYLENGTH('Width',$,$,{},$)", r(f(x, "width")))),
         ];
-        let g = w.guid_of(doc, id, 0x5154);
+        let g = w.guid_id(id, 0x5154);
         let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_CoveringBaseQuantities',$,$,({}))", refs(&q)));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{el}),#{qto}"));
     }
     for (tid, objs) in &by_type {
-        let g = w.guid_of(doc, *tid, 0);
+        let g = w.guid_id(*tid, 0);
         let name = s(names.get(tid).map(String::as_str).unwrap_or(""));
         let ty = w.add(format!("IFCCOVERINGTYPE('{g}',$,{name},$,$,$,$,$,$,.CEILING.)"));
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
@@ -307,7 +307,7 @@ pub fn ceilings(doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Roofs: faceted solids of the slab, typed by shape, with their layer set; a sloped glazing as
 /// a roof aggregating its panels and mullions; soffits as coverings under the eaves.
-pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn roofs(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     let (panel_cat, mullion_cat) = (Category::Kind("CurtainPanel"), Category::Kind("CurtainMullion"));
@@ -320,7 +320,7 @@ pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let tname = text(x, "type_name");
         if x["kind"] == "glazing" {
             let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
-            let g = w.guid_of(doc, id, 0);
+            let g = w.guid_id(id, 0);
             let el = w.element(Category::Roof, format!("IFCROOF('{g}',$,{},$,$,#{pl},$,{},.FREEFORM.)", s(&tname), s(&text(x, "mark"))));
             w.done.insert(id, el);
             w.contained.entry(Some(level)).or_default().push(el);
@@ -341,10 +341,10 @@ pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
                 let ppl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
                 let shape = brep_of(w, body, &tris_of(p), elev);
                 if panel {
-                    let g = w.guid_of(doc, id, 0x5041_0000 + k);
+                    let g = w.guid_id(id, 0x5041_0000 + k);
                     parts.push(w.element(panel_cat, format!("IFCPLATE('{g}',$,{},$,$,#{ppl},#{shape},$,.CURTAIN_PANEL.)", s(&text(p, "type")))));
                 } else {
-                    let g = w.guid_of(doc, id, 0x4d55_0000 + k);
+                    let g = w.guid_id(id, 0x4d55_0000 + k);
                     parts.push(w.element(mullion_cat, format!("IFCMEMBER('{g}',$,{},$,$,#{ppl},#{shape},$,.MULLION.)", s(&text(p, "type")))));
                 }
             }
@@ -370,11 +370,11 @@ pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
             2 => ".GABLE_ROOF.",
             _ => ".USERDEFINED.",
         };
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let el = w.element(Category::Roof, format!("IFCROOF('{g}',$,{},$,$,#{pl},#{shape},{},{kind})", s(&tname), s(&text(x, "mark"))));
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
-        let set = w.layer_set_of(doc, body, id_of(x, "type_id"), &tname, &layers_of(x));
+        let set = w.layer_set_of(body, id_of(x, "type_id"), &tname, &layers_of(x));
         w.rel(set ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{set}"));
     }
     if w.class(Category::Soffit).is_none() {
@@ -386,11 +386,11 @@ pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let tname = text(x, "type_name");
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let shape = brep_of(w, body, &tris_of(x), elev);
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let el = w.element(Category::Soffit, format!("IFCCOVERING('{g}',$,{},$,'Soffit',#{pl},#{shape},{},.USERDEFINED.)", s(&tname), s(&text(x, "mark"))));
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
-        let set = w.layer_set_of(doc, body, id_of(x, "type_id"), &tname, &layers_of(x));
+        let set = w.layer_set_of(body, id_of(x, "type_id"), &tname, &layers_of(x));
         let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS3.,.NEGATIVE.,{},$)", r(0.0)));
         w.rel(u ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{u}"));
         let q = [
@@ -398,14 +398,14 @@ pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
             w.add(format!("IFCQUANTITYLENGTH('Width',$,$,{},$)", r(f(x, "width")))),
             w.add(format!("IFCQUANTITYLENGTH('Perimeter',$,$,{},$)", r(f(x, "perimeter")))),
         ];
-        let g = w.guid_of(doc, id, 0x5154);
+        let g = w.guid_id(id, 0x5154);
         let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_CoveringBaseQuantities',$,$,({}))", refs(&q)));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{el}),#{qto}"));
     }
 }
 
 /// Rooms: spaces aggregated into their storey, with base quantities.
-pub fn rooms(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn rooms(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use std::collections::BTreeMap;
     if w.class(bimopen_model::Category::Kind("Room")).is_none() {
@@ -422,7 +422,7 @@ pub fn rooms(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let height = f(x, "height");
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, f(x, "z0") - elev), V2::new(1.0, 0.0));
         let shape = w.extrusion_with_voids(body, &outer, &holes, 0.0, height.max(0.01), false);
-        let gid = w.guid_of(doc, id, 0);
+        let gid = w.guid_id(id, 0);
         let space = w.add(format!("IFCSPACE('{gid}',$,{},$,$,#{pl},#{shape},{},.ELEMENT.,.INTERNAL.,$)", s(&text(x, "number")), s(&text(x, "name"))));
         w.done.insert(id, space);
         spaces.entry(level).or_default().push(space);
@@ -435,7 +435,7 @@ pub fn rooms(doc: &Document, data: &Value, w: &mut IfcWriter) {
             w.add(format!("IFCQUANTITYVOLUME('GrossVolume',$,$,{},$)", r(volume))),
             w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r(volume))),
         ];
-        let gid = w.guid_of(doc, id, 0x5154);
+        let gid = w.guid_id(id, 0x5154);
         let qto = w.add(format!("IFCELEMENTQUANTITY('{gid}',$,'Qto_SpaceBaseQuantities',$,$,({}))", refs(&q)));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{space}),#{qto}"));
     }
@@ -448,7 +448,7 @@ pub fn rooms(doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Curtain walls: each aggregates its panels (plates, or doors and windows) and mullions
 /// (members).
-pub fn curtain_walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn curtain_walls(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     if w.class(Category::Kind("Wall")).is_none() {
@@ -461,7 +461,7 @@ pub fn curtain_walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let (id, level) = (id_of(x, "id"), id_of(x, "level"));
         let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
-        let gid = w.guid_of(doc, id, 0);
+        let gid = w.guid_id(id, 0);
         let cw = w.add(format!("IFCCURTAINWALL('{gid}',$,{},$,$,#{pl},$,{},.NOTDEFINED.)", s(&text(x, "type")), s(&text(x, "mark"))));
         w.done.insert(id, cw);
         w.contained.entry(Some(level)).or_default().push(cw);
@@ -469,7 +469,7 @@ pub fn curtain_walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         for p in x["panels"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|_| panels) {
             let ppl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
             let shape = brep_of(w, body, &tris_of(p), elev);
-            let g = w.guid_of(doc, id, 0x5041_0000 + p["index"].as_u64().unwrap_or(0));
+            let g = w.guid_id(id, 0x5041_0000 + p["index"].as_u64().unwrap_or(0));
             let pname = s(&text(p, "type"));
             let (pw, ph) = (f(p, "width"), f(p, "height"));
             parts.push(match p["kind"].as_str() {
@@ -481,7 +481,7 @@ pub fn curtain_walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         for m in x["mullions"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|_| mullions) {
             let mpl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
             let shape = brep_of(w, body, &tris_of(m), elev);
-            let g = w.guid_of(doc, id, 0x4d55_0000 + m["index"].as_u64().unwrap_or(0));
+            let g = w.guid_id(id, 0x4d55_0000 + m["index"].as_u64().unwrap_or(0));
             parts.push(w.element(mullion_cat, format!("IFCMEMBER('{g}',$,{},$,$,#{mpl},#{shape},$,.MULLION.)", s(&text(m, "type")))));
         }
         if !parts.is_empty() {
@@ -504,7 +504,7 @@ fn raised_tris(x: &Value, dz: f64) -> Vec<[V3; 3]> {
 
 /// Stairs: an IfcStair aggregating its flights and landings (a ramp: an IfcRamp, its runs
 /// IfcRampFlight); railings on their own; a multistory one in each storey it is repeated in.
-pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn stairs(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     let (stair_cat, ramp_cat, railing_cat) = (Category::Kind("Stair"), Category::Kind("Ramp"), Category::Kind("Railing"));
@@ -532,7 +532,7 @@ pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
             let Some(&(_, storey_pl, elev)) = w.storeys.get(&base) else { continue };
             let key = id.0 ^ ((k as u64) << 40);
             let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
-            let g = w.guid_of(doc, id, (k as u64) << 40);
+            let g = w.guid_id(id, (k as u64) << 40);
             let stair = if ramp {
                 let kind = match (flights.len(), turn) {
                     (1, _) => ".STRAIGHT_RUN_RAMP.",
@@ -553,7 +553,7 @@ pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
             for (i, fl) in flights.iter().enumerate() {
                 let fpl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
                 let shape = brep_of(w, body, &raised_tris(fl, dz), elev);
-                let g = w.guid_of(doc, id, ((k as u64) << 40) ^ (0x5346_0000 + i as u64));
+                let g = w.guid_id(id, ((k as u64) << 40) ^ (0x5346_0000 + i as u64));
                 if ramp {
                     parts.push(w.add(format!("IFCRAMPFLIGHT('{g}',$,{},$,$,#{fpl},#{shape},$,.STRAIGHT.)", s(&format!("{name} {}", i + 1)))));
                     continue;
@@ -572,7 +572,7 @@ pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
                 let lpl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
                 let wrapped = serde_json::json!({ "tris": lm });
                 let shape = brep_of(w, body, &raised_tris(&wrapped, dz), elev);
-                let g = w.guid_of(doc, id, ((k as u64) << 40) ^ (0x534c_0000 + i as u64));
+                let g = w.guid_id(id, ((k as u64) << 40) ^ (0x534c_0000 + i as u64));
                 parts.push(w.add(format!("IFCSLAB('{g}',$,{},$,$,#{lpl},#{shape},$,.LANDING.)", s(&format!("{name} {}", bimopen_i18n::tr("Pianerottolo"))))));
             }
             if !parts.is_empty() {
@@ -590,7 +590,7 @@ pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
             let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
             let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
             let shape = brep_of(w, body, &raised_tris(x, dz), elev);
-            let g = w.guid_of(doc, id, (k as u64) << 40);
+            let g = w.guid_id(id, (k as u64) << 40);
             let kind = if x["hosted"].as_bool().unwrap_or(false) { ".HANDRAIL." } else { ".GUARDRAIL." };
             let el = w.element(railing_cat, format!("IFCRAILING('{g}',$,{},$,$,#{pl},#{shape},{},{kind})", s(&text(x, "type")), s(&text(x, "mark"))));
             if k == 0 {
@@ -603,7 +603,7 @@ pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// The site: terrains and sub-areas as geographic elements of type TERRAIN (their «Export to
 /// IFC» and «Export to IFC As» respected), building pads as base slabs.
-pub fn site(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn site(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use bimopen_model::Category;
     let body = w.body;
     let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
@@ -620,7 +620,7 @@ pub fn site(doc: &Document, data: &Value, w: &mut IfcWriter) {
         }
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let shape = brep_of(w, body, &tris, elev);
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let (entity, predefined) = (text(x, "entity"), text(x, "predefined"));
         let entity = if entity.is_empty() { "IFCGEOGRAPHICELEMENT".to_string() } else { entity.to_uppercase() };
         let predefined = if predefined.is_empty() { "TERRAIN".to_string() } else { predefined.to_uppercase() };
@@ -636,7 +636,7 @@ pub fn site(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let shape = brep_of(w, body, &tris_of(x), elev);
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let slab =
             w.element(Category::BuildingPad, format!("IFCSLAB('{g}',$,{},$,$,#{pl},#{shape},{},.BASESLAB.)", s(&text(x, "type_name")), s(&text(x, "mark"))));
         w.done.insert(id, slab);
@@ -659,7 +659,7 @@ fn category_of(key: &str) -> Option<bimopen_model::Category> {
 
 /// Components: furniture and sanitary terminals as faceted solids; casework is furniture too,
 /// its object type saying what it is; site things geographic elements, parking spaces proxies.
-pub fn components(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn components(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use bimopen_model::Category;
     let body = w.body;
     for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "component") {
@@ -671,7 +671,7 @@ pub fn components(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let shape = brep_of(w, body, &tris_of(x), elev);
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let (n, m) = (s(&text(x, "type_name")), s(&text(x, "mark")));
         let terminal = |kind: &str| format!("IFCSANITARYTERMINAL('{g}',$,{n},$,$,#{pl},#{shape},{m},.{kind}.)");
         let el = match x["what"].as_str().unwrap_or("") {
@@ -691,7 +691,7 @@ pub fn components(doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// The doors (`opening` "Door") or windows ("Window"): each fills the void its host made, as
 /// IfcDoor or IfcWindow with its operation; their types.
-pub fn fills(doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
+pub fn fills(_doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
     use crate::ifc_write::r;
     use std::collections::BTreeMap;
     let door = opening == "Door";
@@ -708,7 +708,7 @@ pub fn fills(doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
         let fpl = w.placement(Some(v.placement), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let panel = [V2::new(0.0, -0.03), V2::new(width, -0.03), V2::new(width, 0.03), V2::new(0.0, 0.03)];
         let fshape = w.extrusion(body, &panel, 0.0, height, false);
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let (name, mark) = (s(&text(x, "type")), s(&text(x, "mark")));
         let parts = x["parts"].as_u64().unwrap_or(1);
         let own = Some(text(x, "operation")).filter(|o| !o.is_empty()).map(|o| format!(".{o}."));
@@ -735,7 +735,7 @@ pub fn fills(doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
     }
     for (tid, objs) in &by_type {
         let Some((tname, parts, operation)) = types.get(tid) else { continue };
-        let g = w.guid_of(doc, *tid, 0);
+        let g = w.guid_id(*tid, 0);
         let name = s(tname);
         let line = if door {
             let op = Some(operation.as_str()).filter(|o| !o.is_empty()).unwrap_or(if *parts >= 2 { "DOUBLE_DOOR_SINGLE_SWING" } else { "SINGLE_SWING_LEFT" });
@@ -751,7 +751,7 @@ pub fn fills(doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
 
 /// The cuts of floors, roofs and ceilings: each an IfcOpeningElement voiding its exported host,
 /// as tall as the part of the host it cuts, plumb or leaning as cut.
-pub fn cuts(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn cuts(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     let body = w.body;
     let by_host: std::collections::BTreeMap<u64, &Value> =
         data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "cuts").filter_map(|x| Some((x["id"].as_u64()?, x))).collect();
@@ -769,7 +769,7 @@ pub fn cuts(doc: &Document, data: &Value, w: &mut IfcWriter) {
                 None => brep_of(w, body, &tris_of(c), elev),
             };
             let cid = id_of(c, "id");
-            let g = w.guid_of(doc, cid, host.0 ^ 0x4f54);
+            let g = w.guid_id(cid, host.0 ^ 0x4f54);
             let name = match c["by"].as_str() {
                 Some("shaft") => bimopen_i18n::tr("Apertura cavedio"),
                 Some("cut") => bimopen_i18n::tr("Taglio apertura"),
@@ -784,7 +784,7 @@ pub fn cuts(doc: &Document, data: &Value, w: &mut IfcWriter) {
 /// Imported shapes and their families' instances: their triangles as tessellations, as the class
 /// of their category (building element proxies while generic models), the class or family they
 /// came from as their object type.
-pub fn shapes(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn shapes(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     let body = w.body;
@@ -835,7 +835,7 @@ pub fn shapes(doc: &Document, data: &Value, w: &mut IfcWriter) {
         }
         let rep = w.add(format!("IFCSHAPEREPRESENTATION(#{body},'Body','Tessellation',({}))", refs(&items)));
         let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let entity = class.unwrap_or_default().to_ascii_uppercase();
         let tail = if matches!(entity.as_str(), "IFCDOOR" | "IFCWINDOW") { "$,$,$,$,$" } else { "$" };
         let line = format!("{entity}('{g}',$,{},$,{},#{pl},#{shape},{},{tail})", s(&text(x, "name")), s(&text(x, "object_type")), s(&text(x, "mark")));

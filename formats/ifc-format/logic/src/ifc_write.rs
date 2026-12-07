@@ -50,13 +50,48 @@ pub struct IfcWriter {
     layer_sets: BTreeMap<ElementId, u64>,
     materials: BTreeMap<String, u64>,
     psets: BTreeMap<(u64, String), Vec<(String, String)>>,
+    /// The project's identifier and the elements' own ones (others derive from the project's).
+    project_uid: u128,
+    uids: BTreeMap<ElementId, u128>,
+    /// The project's materials by name: description, class, colour and transparency.
+    material_defs: BTreeMap<String, (String, String, String, [u8; 3], u8)>,
+}
+
+/// What the writer needs of the project (generic data, as a plugin queries it): its name, its
+/// identifier, the elements' own identifiers and the materials.
+pub fn project_data(doc: &Document) -> serde_json::Value {
+    let uids: serde_json::Map<String, serde_json::Value> =
+        doc.elements().filter_map(|e| doc.uid(e.id).map(|u| (e.id.0.to_string(), serde_json::json!(format!("{:032x}", u.0))))).collect();
+    let materials: Vec<serde_json::Value> = doc
+        .materials()
+        .map(|(_, m)| serde_json::json!({ "name": m.name, "description": m.identity.description, "class": m.identity.class, "color": m.color, "transparency": m.transparency }))
+        .collect();
+    serde_json::json!({ "name": doc.info.name, "project_uid": format!("{:032x}", doc.project_uid().0), "uids": uids, "materials": materials })
 }
 
 impl IfcWriter {
     /// An empty file for `doc`.
     pub fn new(doc: &Document, schema: &'static str, classes: serde_json::Value) -> IfcWriter {
-        let seed = doc.info.name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+        IfcWriter::of_project(&project_data(doc), schema, classes)
+    }
+    /// An empty file for a project's data ([`project_data`]).
+    pub fn of_project(p: &serde_json::Value, schema: &'static str, classes: serde_json::Value) -> IfcWriter {
+        let name = p["name"].as_str().unwrap_or("");
+        let seed = name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+        let hex = |v: &serde_json::Value| v.as_str().and_then(|t| u128::from_str_radix(t, 16).ok()).unwrap_or(0);
+        let uids = p["uids"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((ElementId(k.parse().ok()?), hex(v)))).collect()).unwrap_or_default();
+        // By name, as a material is looked up (trimmed, any case; the first of a name).
+        let mut material_defs = BTreeMap::new();
+        for m in p["materials"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            let c = |i: usize| m["color"][i].as_u64().unwrap_or(0) as u8;
+            let t = |k: &str| m[k].as_str().unwrap_or("").to_string();
+            let v = (t("name"), t("description"), t("class"), [c(0), c(1), c(2)], m["transparency"].as_u64().unwrap_or(0) as u8);
+            material_defs.entry(t("name").trim().to_ascii_lowercase()).or_insert(v);
+        }
         IfcWriter {
+            project_uid: hex(&p["project_uid"]),
+            uids,
+            material_defs,
             out: String::new(),
             next: 1,
             seed,
@@ -84,8 +119,12 @@ impl IfcWriter {
     /// The GlobalId of what element `id` brings to the file under `role`: the element's own
     /// permanent identifier for role 0 (the element itself), one made from it otherwise. The
     /// same in every export.
-    pub fn guid_of(&self, doc: &Document, id: ElementId, role: u64) -> String {
-        let uid = doc.uid(id).unwrap_or_else(|| bimopen_model::Uid::derive(doc.project_uid(), id));
+    pub fn guid_of(&self, _doc: &Document, id: ElementId, role: u64) -> String {
+        self.guid_id(id, role)
+    }
+    /// The same from the project's data.
+    pub fn guid_id(&self, id: ElementId, role: u64) -> String {
+        let uid = self.uids.get(&id).map(|u| bimopen_model::Uid(*u)).unwrap_or_else(|| bimopen_model::Uid::derive(bimopen_model::Uid(self.project_uid), id));
         guid(uid.with_role(role).0)
     }
     /// A GlobalId for what belongs to no element (the site, the building, relationships).
@@ -269,10 +308,11 @@ impl IfcWriter {
     /// A type's material layer set, written once.
     pub fn layer_set(&mut self, doc: &Document, ctx: u64, type_id: ElementId, name: &str, layers: &[Layer]) -> u64 {
         let raw: Vec<(String, f64, String)> = layers.iter().map(|l| (l.material.clone(), l.thickness, l.function.label().to_string())).collect();
-        self.layer_set_of(doc, ctx, type_id, name, &raw)
+        let _ = doc;
+        self.layer_set_of(ctx, type_id, name, &raw)
     }
     /// The same from each layer's material, thickness and function label.
-    pub fn layer_set_of(&mut self, doc: &Document, ctx: u64, type_id: ElementId, name: &str, layers: &[(String, f64, String)]) -> u64 {
+    pub fn layer_set_of(&mut self, ctx: u64, type_id: ElementId, name: &str, layers: &[(String, f64, String)]) -> u64 {
         if let Some(id) = self.layer_sets.get(&type_id) {
             return *id;
         }
@@ -280,7 +320,7 @@ impl IfcWriter {
             .iter()
             .map(|(material, thickness, function)| {
                 let name = if material.trim().is_empty() { bimopen_model::by_category_label().to_string() } else { material.clone() };
-                let m = self.material(doc, ctx, &name);
+                let m = self.material_named(ctx, &name);
                 self.add(format!("IFCMATERIALLAYER(#{m},{},$,{},$,{},$)", r(*thickness), s(&name), s(function)))
             })
             .collect();
@@ -290,19 +330,25 @@ impl IfcWriter {
     }
     /// An `IfcMaterial` with its description and class, and its shaded colour and transparency
     /// as a surface style; written once per name.
-    pub fn material(&mut self, doc: &Document, ctx: u64, name: &str) -> u64 {
+    pub fn material(&mut self, _doc: &Document, ctx: u64, name: &str) -> u64 {
+        self.material_named(ctx, name)
+    }
+    /// The same from the project's data.
+    pub fn material_named(&mut self, ctx: u64, name: &str) -> u64 {
         if let Some(id) = self.materials.get(name) {
             return *id;
         }
-        let id = match doc.material_named(name) {
+        let key = name.trim().to_ascii_lowercase();
+        let def = if key.is_empty() { None } else { self.material_defs.get(&key).cloned() };
+        let id = match def {
             None => self.add(format!("IFCMATERIAL({},$,$)", s(name))),
-            Some((_, m)) => {
+            Some((real, description, class, color, transparency)) => {
                 let opt = |t: &str| if t.trim().is_empty() { "$".to_string() } else { s(t) };
-                let id = self.add(format!("IFCMATERIAL({},{},{})", s(&m.name), opt(&m.identity.description), opt(&m.identity.class)));
-                let [cr, cg, cb] = m.color.map(|c| r(c as f64 / 255.0));
+                let id = self.add(format!("IFCMATERIAL({},{},{})", s(&real), opt(&description), opt(&class)));
+                let [cr, cg, cb] = color.map(|c| r(c as f64 / 255.0));
                 let colour = self.add(format!("IFCCOLOURRGB($,{cr},{cg},{cb})"));
-                let rendering = self.add(format!("IFCSURFACESTYLERENDERING(#{colour},{},$,$,$,$,$,$,.NOTDEFINED.)", r(m.transparency as f64 / 100.0)));
-                let style = self.add(format!("IFCSURFACESTYLE({},.BOTH.,(#{rendering}))", s(&m.name)));
+                let rendering = self.add(format!("IFCSURFACESTYLERENDERING(#{colour},{},$,$,$,$,$,$,.NOTDEFINED.)", r(transparency as f64 / 100.0)));
+                let style = self.add(format!("IFCSURFACESTYLE({},.BOTH.,(#{rendering}))", s(&real)));
                 let item = self.add(format!("IFCSTYLEDITEM($,(#{style}),$)"));
                 let rep = self.add(format!("IFCSTYLEDREPRESENTATION(#{ctx},'Style','Material',(#{item}))"));
                 self.add(format!("IFCMATERIALDEFINITIONREPRESENTATION($,$,(#{rep}),#{id})"));
