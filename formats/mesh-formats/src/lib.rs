@@ -32,6 +32,7 @@ mod plugin {
                     ("model.stp", crate::step::export(&parts, info["name"].as_str().unwrap_or(""), "model.stp"))
                 }
                 "mesh-fbx" => ("model.fbx", crate::fbx::export(&parts)),
+                "mesh-sat" => ("model.sat", crate::sat(&parts)),
                 _ => return Err(format!("unknown command {id}")),
             };
             document::save_file(name, &bytes);
@@ -96,13 +97,15 @@ pub fn manifest() -> String {
             { "name": "glTF", "extensions": ["glb"], "import": "mesh-import" },
             { "name": "USD", "extensions": ["usdz", "usda"], "import": "mesh-import" },
             { "name": "FBX", "extensions": ["fbx"], "import": "mesh-import" },
-            { "name": "STEP", "extensions": ["stp", "step"], "import": "mesh-import" }
+            { "name": "STEP", "extensions": ["stp", "step"], "import": "mesh-import" },
+            { "name": "ACIS (SAT)", "extensions": ["sat"], "import": "mesh-import" }
         ],
         "commands": [
             { "id": "mesh-import", "label": "Mesh import", "place": "none", "tip": "" },
             { "id": "mesh-obj", "label": "OBJ…", "place": "export", "tip": "The 3D view as a Wavefront OBJ mesh, one group per element" },
             { "id": "mesh-stl", "label": "STL…", "place": "export", "tip": "The 3D view's triangles as a binary STL, in millimetres" },
             { "id": "mesh-step", "label": "STEP…", "place": "export", "tip": "The 3D view as a STEP file of faceted solids, one per element" },
+            { "id": "mesh-sat", "label": "ACIS (SAT)…", "place": "export", "tip": "The 3D view as one ACIS body, a lump per element, in millimetres" },
             { "id": "mesh-fbx", "label": "FBX…", "place": "export", "tip": "The 3D view as a binary FBX, one mesh per element with its material" }
         ]
     })
@@ -189,6 +192,7 @@ pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String
         "usdz" | "usda" => ("USD", metres(scene::read_usd_objects(bytes, path)?)),
         "fbx" => ("FBX", metres(scene::read_fbx_objects(bytes)?)),
         "stp" | "step" => ("STEP", metres(step_read::read_step(bytes)?)),
+        "sat" => ("SAT", metres(bimopen_acis::read_sat(&String::from_utf8_lossy(bytes))?.into_iter().enumerate().map(|(i, t)| (format!("Lump {}", i + 1), t)).collect())),
         _ => return Err(format!("not a mesh file: {path}")),
     };
     let scene = matches!(ext.as_str(), "glb" | "usdz" | "usda" | "fbx");
@@ -212,4 +216,11 @@ type Objects = Vec<(String, Vec<[[f64; 3]; 3]>)>;
 
 fn metres(o: Vec<(String, Vec<[bimopen_geom::V3; 3]>)>) -> Objects {
     o.into_iter().map(|(n, t)| (n, t.into_iter().map(|t| t.map(|p| [p.x, p.y, p.z])).collect())).collect()
+}
+
+/// ACIS SAT: the parts as one body, a lump per part, in millimetres.
+pub fn sat(parts: &[Part]) -> Vec<u8> {
+    use bimopen_geom::V3;
+    let lumps: Vec<Vec<[V3; 3]>> = parts.iter().map(|p| p.tris.iter().map(|t| t.map(|v| V3::new(v[0] * 1000.0, v[1] * 1000.0, v[2] * 1000.0))).collect()).collect();
+    bimopen_acis::body(&lumps).to_sat_string().into_bytes()
 }

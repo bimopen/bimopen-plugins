@@ -14,57 +14,6 @@ fn out(name: &str) -> Vec<u8> {
 }
 
 #[test]
-fn obj_and_stl_hold_the_model_triangles() {
-    let obj = String::from_utf8(out("a.obj")).unwrap();
-    let faces = obj.lines().filter(|l| l.starts_with("f ")).count();
-    assert!(faces > 100 && obj.lines().any(|l| l.starts_with("g ")) && obj.contains("usemtl"));
-    let stl = out("a.stl");
-    let n = u32::from_le_bytes(stl[80..84].try_into().unwrap()) as usize;
-    assert_eq!(stl.len(), 84 + 50 * n);
-    assert_eq!(n, faces);
-}
-
-#[test]
-fn step_is_a_complete_exchange_file() {
-    let s = String::from_utf8(out("a.stp")).unwrap();
-    assert!(s.starts_with("ISO-10303-21;") && s.trim_end().ends_with("END-ISO-10303-21;"));
-    assert!(s.matches("FACETED_BREP(").count() > 5 && s.contains("FACETED_BREP_SHAPE_REPRESENTATION"));
-    // Every reference points to an entity defined.
-    let defined: std::collections::HashSet<&str> = s.lines().filter_map(|l| l.strip_prefix('#')).filter_map(|l| l.split('=').next()).collect();
-    for l in s.lines().filter(|l| l.starts_with('#')) {
-        for r in l.split('#').skip(2) {
-            let id: String = r.chars().take_while(|c| c.is_ascii_digit()).collect();
-            assert!(defined.contains(id.as_str()), "#{id} in {l}");
-        }
-    }
-}
-
-#[test]
-fn sat_parses_back() {
-    let s = String::from_utf8(out("a.sat")).unwrap();
-    let doc = acadrust::entities::acis::SatDocument::parse(&s).expect("parses");
-    assert!(doc.records.iter().filter(|r| r.entity_type == "face").count() > 100);
-}
-
-#[test]
-fn fbx_nodes_chain_to_the_end() {
-    let b = out("a.fbx");
-    assert!(b.starts_with(b"Kaydara FBX Binary  \0"));
-    let mut at = 27;
-    let mut names = Vec::new();
-    loop {
-        let end = u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as usize;
-        if end == 0 {
-            break;
-        }
-        let l = b[at + 12] as usize;
-        names.push(String::from_utf8(b[at + 13..at + 13 + l].to_vec()).unwrap());
-        at = end;
-    }
-    assert_eq!(names, ["FBXHeaderExtension", "GlobalSettings", "Definitions", "Objects", "Connections"]);
-}
-
-#[test]
 fn dgn_elements_walk_to_the_end_marker() {
     let b = out("a.dgn");
     assert_eq!(&b[0..4], &[8, 9, 0xFE, 2]);
@@ -112,7 +61,7 @@ fn html_report_and_gbxml() {
 #[test]
 fn files_for_other_programs() {
     let Ok(dir) = std::env::var("BIMOPEN_EXPORT_DIR") else { return };
-    for e in ["obj", "stl", "stp", "sat", "fbx", "dgn", "dwfx", "html", "htm", "xml"] {
+    for e in ["dgn", "dwfx", "html", "htm", "xml"] {
         std::fs::write(format!("{dir}/sample.{e}"), out(&format!("sample.{e}"))).unwrap();
     }
 }

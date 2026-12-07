@@ -14,13 +14,8 @@ pub fn parts(doc: &Document, eo: &ExportOptions) -> Vec<Part> {
     bimopen_regen::model3d::parts(doc, eo.view3d_view)
 }
 
-/// The unit normal of a triangle (zero when degenerate).
-pub fn normal(t: &[V3; 3]) -> V3 {
-    let (a, b) = (t[1] - t[0], t[2] - t[0]);
-    let n = V3::new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
-    let l = (n.x * n.x + n.y * n.y + n.z * n.z).sqrt();
-    if l > 1e-15 { V3::new(n.x / l, n.y / l, n.z / l) } else { V3::new(0.0, 0.0, 0.0) }
-}
+pub use bimopen_geom::triangle_normal as normal;
+
 
 /// A name safe in the formats' identifiers: letters, digits and `_`.
 pub fn ident(s: &str) -> String {

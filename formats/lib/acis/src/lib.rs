@@ -3,7 +3,7 @@
 //! ACIS bodies from triangles: a lump per part whose faces are its planar triangles, written
 //! through acadrust's SAT records (DWG/DXF 3D solids and the SAT export).
 
-use crate::solids::normal;
+use bimopen_geom::triangle_normal as normal;
 use acadrust::entities::acis::{SatDocument, SatPointer as P, SatToken, Sense, Sidedness};
 use bimopen_geom::V3;
 

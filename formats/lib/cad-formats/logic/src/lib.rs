@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The DWG and DXF formats as a built-in plugin: the reader, the writer and the export format.
 
-pub mod acis;
+pub use bimopen_acis as acis;
 pub mod dxf;
 pub mod dxf_write;
 pub mod export;

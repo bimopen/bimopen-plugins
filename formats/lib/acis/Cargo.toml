@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "bimopen-acis"
+description = "BIMopen ACIS SAT bodies: planar faceted lumps written and read"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bimopen-geom = { workspace = true }
+acadrust = { version = "0.6.4", default-features = false }

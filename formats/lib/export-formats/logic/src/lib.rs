@@ -10,7 +10,6 @@ pub mod dwfx;
 pub mod gbxml;
 pub mod html;
 pub mod report;
-pub mod sat;
 pub mod views;
 
 use bimopen_io::format::FormatPlugin;
@@ -22,7 +21,6 @@ macro_rules! export_only {
     };
 }
 
-export_only!(SAT, "ACIS (SAT)", &["sat"], sat::export);
 export_only!(DGN, "DGN", &["dgn"], dgn::export);
 export_only!(DWFX, "DWFx", &["dwfx"], dwfx::export);
 export_only!(HTML, "HTML", &["html"], html::export);
@@ -37,7 +35,7 @@ pub fn register() {
 
 /// The plugin's formats, as Add-Ins lists them.
 pub static GROUP: bimopen_io::format::FormatGroup =
-    bimopen_io::format::FormatGroup { id: "export-formats", formats: &[&SAT, &DGN, &DWFX, &HTML, &REPORT, &GBXML] };
+    bimopen_io::format::FormatGroup { id: "export-formats", formats: &[ &DGN, &DWFX, &HTML, &REPORT, &GBXML] };
 
 /// An I/O error from a message.
 pub(crate) fn err(m: impl Into<String>) -> bimopen_io::IoError {
