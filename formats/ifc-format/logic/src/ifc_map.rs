@@ -400,3 +400,44 @@ pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{el}),#{qto}"));
     }
 }
+
+/// Rooms: spaces aggregated into their storey, with base quantities.
+pub fn rooms(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::r;
+    use std::collections::BTreeMap;
+    if w.class(bimopen_model::Category::Kind("Room")).is_none() {
+        return;
+    }
+    let body = w.body;
+    let mut spaces: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
+    for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "room") {
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let outer: Vec<V2> = x["outline"].as_array().map(|a| a.iter().map(v2).collect()).unwrap_or_default();
+        let holes: Vec<Vec<V2>> = x["holes"].as_array().map(|a| a.iter().map(|h| h.as_array().map(|p| p.iter().map(v2).collect()).unwrap_or_default()).collect()).unwrap_or_default();
+        let height = f(x, "height");
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, f(x, "z0") - elev), V2::new(1.0, 0.0));
+        let shape = w.extrusion_with_voids(body, &outer, &holes, 0.0, height.max(0.01), false);
+        let gid = w.guid_of(doc, id, 0);
+        let space = w.add(format!("IFCSPACE('{gid}',$,{},$,$,#{pl},#{shape},{},.ELEMENT.,.INTERNAL.,$)", s(&text(x, "number")), s(&text(x, "name"))));
+        w.done.insert(id, space);
+        spaces.entry(level).or_default().push(space);
+        let (area, volume) = (f(x, "area"), f(x, "volume"));
+        let q = [
+            w.add(format!("IFCQUANTITYLENGTH('Height',$,$,{},$)", r(height))),
+            w.add(format!("IFCQUANTITYLENGTH('GrossPerimeter',$,$,{},$)", r(f(x, "perimeter")))),
+            w.add(format!("IFCQUANTITYAREA('GrossFloorArea',$,$,{},$)", r(area))),
+            w.add(format!("IFCQUANTITYAREA('NetFloorArea',$,$,{},$)", r(area))),
+            w.add(format!("IFCQUANTITYVOLUME('GrossVolume',$,$,{},$)", r(volume))),
+            w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r(volume))),
+        ];
+        let gid = w.guid_of(doc, id, 0x5154);
+        let qto = w.add(format!("IFCELEMENTQUANTITY('{gid}',$,'Qto_SpaceBaseQuantities',$,$,({}))", refs(&q)));
+        w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{space}),#{qto}"));
+    }
+    for (lvl, list) in spaces {
+        if let Some(&(st, _, _)) = w.storeys.get(&lvl) {
+            w.rel(lvl.0 ^ 0x5350, "IFCRELAGGREGATES", format!("#{st},({})", refs(&list)));
+        }
+    }
+}
