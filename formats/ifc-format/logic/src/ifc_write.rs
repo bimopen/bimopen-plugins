@@ -185,7 +185,9 @@ impl IfcWriter {
             Some(c) if c.eq_ignore_ascii_case("none") || c.is_empty() => None,
             Some(c) => Some(c.to_string()),
             None => match cat {
-                Category::Kind(k) if self.categories.contains_key(k) => Some(self.categories[k].0.clone().unwrap_or_else(|| "IfcBuildingElementProxy".to_string())),
+                Category::Kind(k) if self.categories.contains_key(k) => {
+                    Some(self.categories[k].0.clone().unwrap_or_else(|| "IfcBuildingElementProxy".to_string()))
+                }
                 _ => Some(cat.ifc_class().unwrap_or("IfcBuildingElementProxy").to_string()),
             },
         }
