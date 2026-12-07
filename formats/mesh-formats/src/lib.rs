@@ -19,8 +19,8 @@ mod plugin {
             if id == "mesh-import" {
                 let a: serde_json::Value = serde_json::from_str(&args).unwrap_or_default();
                 let path = a["path"].as_str().ok_or("no file")?;
-                let (cmd, msg) = crate::import_args(path, &document::read_file(path)?, &a)?;
-                document::run("importmesh", &cmd.to_string());
+                let (command, cmd, msg) = crate::import_args(path, &document::read_file(path)?, &a)?;
+                document::run(command, &cmd.to_string());
                 return Ok(msg);
             }
             let parts = crate::parse(&document::query("parts", "{}")?);
@@ -45,6 +45,7 @@ mod plugin {
     export!(MeshExport);
 }
 
+pub mod cloud;
 pub mod fbx;
 pub mod read;
 pub mod scene;
@@ -98,7 +99,8 @@ pub fn manifest() -> String {
             { "name": "USD", "extensions": ["usdz", "usda"], "import": "mesh-import" },
             { "name": "FBX", "extensions": ["fbx"], "import": "mesh-import" },
             { "name": "STEP", "extensions": ["stp", "step"], "import": "mesh-import" },
-            { "name": "ACIS (SAT)", "extensions": ["sat"], "import": "mesh-import" }
+            { "name": "ACIS (SAT)", "extensions": ["sat"], "import": "mesh-import" },
+            { "name": "LAS / LAZ", "extensions": ["las", "laz"], "import": "mesh-import" }
         ],
         "commands": [
             { "id": "mesh-import", "label": "Mesh import", "place": "none", "tip": "" },
@@ -181,10 +183,24 @@ pub fn stl(parts: &[Part]) -> Vec<u8> {
     o
 }
 
-/// The `importmesh` command for the file at `path`: its objects, the format's name and the import's
-/// options (level, offset, unit or factor, link); and what to say.
-pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String), String> {
+/// The host command that imports the file at `path` (`importmesh`, or `importcloud` for a point
+/// cloud), its arguments with the import's options (level, offset, unit or factor, link), and
+/// what to say.
+pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(&'static str, Value, String), String> {
     let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let name = a["name"].as_str().unwrap_or(path);
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    if ext == "las" || ext == "laz" {
+        let points = cloud::read_las(bytes)?;
+        let msg = format!("{file}: {} points", points.len());
+        let mut cmd = json!({ "name": name, "points": points });
+        for k in ["level", "factor", "link"] {
+            if !a[k].is_null() {
+                cmd[k] = a[k].clone();
+            }
+        }
+        return Ok(("importcloud", cmd, msg));
+    }
     let (format, objs) = match ext.as_str() {
         "stl" => ("STL", read::read_stl(bytes)?),
         "obj" => ("OBJ", read::read_obj(bytes)?),
@@ -197,8 +213,6 @@ pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String
     };
     let scene = matches!(ext.as_str(), "glb" | "usdz" | "usda" | "fbx");
     let tris: usize = objs.iter().map(|o| o.1.len()).sum();
-    // The file's name as the user chose it (the host may pass a copy at `path`).
-    let name = a["name"].as_str().unwrap_or(path);
     let mut cmd = json!({ "name": name, "format": format, "parts": objs });
     for k in ["level", "offset", "unit", "factor", "link"] {
         if !a[k].is_null() {
@@ -209,7 +223,7 @@ pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String
     if a["unit"].is_null() && a["factor"].is_null() {
         cmd["unit"] = json!(if scene { "m" } else { "mm" });
     }
-    Ok((cmd, format!("{}: {} objects, {tris} triangles", name.rsplit(['/', '\\']).next().unwrap_or(name), objs.len())))
+    Ok(("importmesh", cmd, format!("{file}: {} objects, {tris} triangles", objs.len())))
 }
 
 type Objects = Vec<(String, Vec<[[f64; 3]; 3]>)>;

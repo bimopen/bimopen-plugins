@@ -19,6 +19,7 @@ bimopen-zip = { workspace = true }
 miniz_oxide = { workspace = true }
 bimopen-step-file = { workspace = true }
 bimopen-acis = { workspace = true }
+las = { version = "0.11", features = ["laz"] }
 truck-stepio = "0.3"
 truck-meshalgo = "0.4.0"
 
