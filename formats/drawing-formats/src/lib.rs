@@ -5,6 +5,7 @@
 
 pub mod dgn;
 pub mod dwfx;
+pub mod dxf;
 pub mod html;
 
 #[cfg(target_arch = "wasm32")]
@@ -41,6 +42,23 @@ mod plugin {
                     let info: serde_json::Value = serde_json::from_str(&document::query("info", "{}")?).unwrap_or_default();
                     document::save_file("drawings.html", &crate::html::export(&views, info["name"].as_str().unwrap_or("")));
                     Ok(format!("{} views", views.len()))
+                }
+                "drawing-dxf" => {
+                    let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
+                    let path = o["path"].as_str().unwrap_or("drawing.dxf").to_string();
+                    let ext = path.rsplit('.').next().unwrap_or("dxf").to_ascii_lowercase();
+                    let bytes = if o["view3d"].as_bool() == Some(true) && o["sheets"].as_array().is_none_or(|s| s.is_empty()) && o["section"].is_null() {
+                        let view = serde_json::json!({ "view": o["view3d_view"] }).to_string();
+                        let props: serde_json::Value = serde_json::from_str(&document::query("view_props", &view)?).unwrap_or_default();
+                        let scale = props["scale"].as_f64().unwrap_or(1.0).max(1.0);
+                        crate::dxf::export_3d(&ext, &crate::parts(&document::query("parts", &view)?), &o, scale)?
+                    } else {
+                        let v = crate::views(&document::query("drawings", &crate::drawings_args(&o).to_string())?)?.into_iter().next().ok_or("no view")?;
+                        let shared: Option<[f64; 3]> = serde_json::from_str(&document::query("shared", "{}")?).ok().flatten();
+                        crate::dxf::export(&ext, v, &o, map.as_ref(), shared.map(|s| (bimopen_geom::V2::new(s[0], s[1]), s[2])))?
+                    };
+                    document::save_file(&path, &bytes);
+                    Ok(path)
                 }
                 _ => Err(format!("unknown command {id}")),
             }
@@ -155,7 +173,9 @@ pub fn views(json: &str) -> Result<Vec<View>, String> {
 pub fn manifest() -> String {
     json!({
         "panel": { "label": "Drawing formats" },
+        "formats": [{ "name": "DWG / DXF", "extensions": ["dxf", "dwg"], "export": "drawing-dxf" }],
         "commands": [
+            { "id": "drawing-dxf", "label": "DWG / DXF", "place": "none", "tip": "" },
             { "id": "drawing-dgn", "label": "DGN…", "place": "export", "tip": "The view as a 2D DGN drawing, a level per CAD layer" },
             { "id": "drawing-dwfx", "label": "DWFx…", "place": "export", "tip": "The views as a DWFx document, a page per view and a layer per CAD layer" },
             { "id": "drawing-html", "label": "HTML…", "place": "export", "tip": "The views as one web page, each as a drawing" }
@@ -171,4 +191,49 @@ pub fn arc_points(c: bimopen_geom::V2, r: f64, a0: f64, mut a1: f64) -> Vec<bimo
     }
     let n = (((a1 - a0) / std::f64::consts::TAU) * 48.0).ceil().max(2.0) as usize;
     (0..=n).map(|i| a0 + (a1 - a0) * i as f64 / n as f64).map(|a| c + bimopen_geom::V2::new(a.cos() * r, a.sin() * r)).collect()
+}
+
+/// A 3D view's element part, as the host's `parts` query gives it.
+pub struct Part3 {
+    /// Its category's name.
+    pub category: String,
+    /// Its colour (linear rgba).
+    pub color: [f32; 4],
+    /// Its triangles (metres).
+    pub tris: Vec<[bimopen_geom::V3; 3]>,
+}
+
+/// The parts of a `parts` answer.
+pub fn parts(json: &str) -> Vec<Part3> {
+    let v: Value = serde_json::from_str(json).unwrap_or(Value::Null);
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            let n: Vec<f64> = p["tris"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+            let q = |c: &[f64]| bimopen_geom::V3::new(c[0], c[1], c[2]);
+            Part3 {
+                category: p["category"].as_str().unwrap_or("").into(),
+                color: std::array::from_fn(|i| p["color"][i].as_f64().unwrap_or(1.0) as f32),
+                tris: n.chunks_exact(9).map(|c| [q(&c[0..3]), q(&c[3..6]), q(&c[6..9])]).collect(),
+            }
+        })
+        .collect()
+}
+
+/// The `drawings` query of an export's options: its sheet, section or level, with the plan's
+/// rooms as polylines when the settings ask.
+pub fn drawings_args(o: &Value) -> Value {
+    let mut q = json!({});
+    if let Some(s) = o["sheets"].as_array().and_then(|s| s.first()) {
+        q["sheet"] = s.clone();
+    } else if !o["section"].is_null() {
+        q["section"] = o["section"].clone();
+    } else {
+        if !o["level"].is_null() {
+            q["level"] = o["level"].clone();
+        }
+        q["boundaries"] = json!(o["args"]["room_polylines"].as_bool() == Some(true));
+    }
+    q
 }
