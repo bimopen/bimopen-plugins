@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! FBX (binary, 7.4): the 3D view as one mesh model per element with its material, in
+//! FBX (binary, 7.4): the parts as one mesh model per element with its material, in
 //! centimetres, Z up; for visualisation programs.
 
-use bimopen_cad_logic::solids::{indexed, parts};
-use bimopen_io::{ExportOptions, IoError};
-use bimopen_model::Document;
+use crate::{Part, indexed};
 
 /// A property of a node.
 enum Prop {
@@ -100,9 +98,8 @@ fn write_node(o: &mut Vec<u8>, node: &Node) {
     o[start + 8..start + 12].copy_from_slice(&props_len.to_le_bytes());
 }
 
-/// The 3D view of `eo` as a binary FBX.
-pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>, IoError> {
-    let parts = parts(doc, eo);
+/// The parts as a binary FBX.
+pub fn export(parts: &[Part]) -> Vec<u8> {
     let mut objects = Vec::new();
     let mut links = Vec::new();
     let mut mats: Vec<(String, i64)> = Vec::new();
@@ -111,11 +108,11 @@ pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>
         next += 1;
         next
     };
-    for p in &parts {
+    for p in parts {
         let (pts, idx) = indexed(&p.tris);
-        let verts: Vec<f64> = pts.iter().flat_map(|v| [v.x * 100.0, v.y * 100.0, v.z * 100.0]).collect();
+        let verts: Vec<f64> = pts.iter().flat_map(|v| [v[0] * 100.0, v[1] * 100.0, v[2] * 100.0]).collect();
         let poly: Vec<i32> = idx.iter().flat_map(|t| [t[0] as i32, t[1] as i32, -(t[2] as i32) - 1]).collect();
-        let label = format!("{} {}", p.category, p.id.0);
+        let label = format!("{} {}", p.category, p.id);
         let (g, m) = (id(), id());
         let mut geo = n("Geometry", vec![Prop::I64(g), obj_name(&label, "Geometry"), s("Mesh")]);
         geo.kids = vec![n("Vertices", vec![Prop::F64s(verts)]), n("PolygonVertexIndex", vec![Prop::I32s(poly)]), n("GeometryVersion", vec![Prop::I32(124)])];
@@ -176,7 +173,7 @@ pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>
         write_node(&mut o, &node);
     }
     o.extend_from_slice(&[0; 13]);
-    Ok(o)
+    o
 }
 
 #[cfg(test)]

@@ -3,9 +3,7 @@
 //! STEP (AP214): the 3D view as one product whose shape is a faceted B-rep per element, in
 //! millimetres.
 
-use bimopen_cad_logic::solids::{indexed, normal, parts};
-use bimopen_io::{ExportOptions, IoError};
-use bimopen_model::Document;
+use crate::{Part, indexed, normal};
 use std::fmt::Write;
 
 struct Out {
@@ -21,16 +19,34 @@ impl Out {
     }
 }
 
-use bimopen_ifc_format_logic::ifc_step::encode as q;
+/// A STEP string: quoted, quotes doubled, backslashes escaped, non-ASCII as \\X2\\ hex.
+fn q(s: &str) -> String {
+    let mut o = String::from("'");
+    for c in s.chars() {
+        match c {
+            '\'' => o.push_str("''"),
+            '\\' => o.push_str("\\\\"),
+            c if c.is_ascii() && !c.is_ascii_control() => o.push(c),
+            c => {
+                let mut buf = [0u16; 2];
+                for u in c.encode_utf16(&mut buf) {
+                    let _ = write!(o, "\\X2\\{u:04X}\\X0\\");
+                }
+            }
+        }
+    }
+    o.push('\'');
+    o
+}
 
 fn f(v: f64) -> String {
     let s = format!("{v:?}");
     if s.contains('.') || s.contains('e') { s } else { format!("{s}.") }
 }
 
-/// The 3D view of `eo` as a STEP file.
-pub fn export(doc: &Document, name: &str, eo: &ExportOptions) -> Result<Vec<u8>, IoError> {
-    let title = if doc.info.name.trim().is_empty() { "BIMopen" } else { doc.info.name.trim() };
+/// The parts as a STEP file named `name`, its product called after the project `title`.
+pub fn export(parts: &[Part], title: &str, name: &str) -> Vec<u8> {
+    let title = if title.trim().is_empty() { "BIMopen" } else { title.trim() };
     let file = std::path::Path::new(name).file_name().and_then(|n| n.to_str()).unwrap_or("model.stp");
     let mut o = Out { s: String::new(), n: 0 };
     let ac = o.add("APPLICATION_CONTEXT('automotive design')");
@@ -53,22 +69,22 @@ pub fn export(doc: &Document, name: &str, eo: &ExportOptions) -> Result<Vec<u8>,
     let x = o.add("DIRECTION('',(1.,0.,0.))");
     let place = o.add(&format!("AXIS2_PLACEMENT_3D('',#{origin},#{z},#{x})"));
     let mut breps = Vec::new();
-    for p in parts(doc, eo) {
+    for p in parts {
         let (pts, idx) = indexed(&p.tris);
         let ids: Vec<usize> =
-            pts.iter().map(|v| o.add(&format!("CARTESIAN_POINT('',({},{},{}))", f(v.x * 1000.0), f(v.y * 1000.0), f(v.z * 1000.0)))).collect();
+            pts.iter().map(|v| o.add(&format!("CARTESIAN_POINT('',({},{},{}))", f(v[0] * 1000.0), f(v[1] * 1000.0), f(v[2] * 1000.0)))).collect();
         let mut faces = Vec::new();
         for (t, tri) in idx.iter().zip(&p.tris) {
             let n = normal(tri);
-            if n.x == 0.0 && n.y == 0.0 && n.z == 0.0 {
+            if n == [0.0; 3] {
                 continue;
             }
-            let e = tri[1] - tri[0];
-            let el = (e.x * e.x + e.y * e.y + e.z * e.z).sqrt();
+            let e = [tri[1][0] - tri[0][0], tri[1][1] - tri[0][1], tri[1][2] - tri[0][2]];
+            let el = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt();
             let lp = o.add(&format!("POLY_LOOP('',(#{},#{},#{}))", ids[t[0]], ids[t[1]], ids[t[2]]));
             let fb = o.add(&format!("FACE_OUTER_BOUND('',#{lp},.T.)"));
-            let nd = o.add(&format!("DIRECTION('',({},{},{}))", f(n.x), f(n.y), f(n.z)));
-            let rd = o.add(&format!("DIRECTION('',({},{},{}))", f(e.x / el), f(e.y / el), f(e.z / el)));
+            let nd = o.add(&format!("DIRECTION('',({},{},{}))", f(n[0]), f(n[1]), f(n[2])));
+            let rd = o.add(&format!("DIRECTION('',({},{},{}))", f(e[0] / el), f(e[1] / el), f(e[2] / el)));
             let ax = o.add(&format!("AXIS2_PLACEMENT_3D('',#{},#{nd},#{rd})", ids[t[0]]));
             let pl = o.add(&format!("PLANE('',#{ax})"));
             faces.push(o.add(&format!("FACE_SURFACE('',(#{fb}),#{pl},.T.)")));
@@ -78,7 +94,7 @@ pub fn export(doc: &Document, name: &str, eo: &ExportOptions) -> Result<Vec<u8>,
         }
         let list = faces.iter().map(|i| format!("#{i}")).collect::<Vec<_>>().join(",");
         let sh = o.add(&format!("CLOSED_SHELL('',({list}))"));
-        breps.push(o.add(&format!("FACETED_BREP({},#{sh})", q(&format!("{} {}", p.category, p.id.0)))));
+        breps.push(o.add(&format!("FACETED_BREP({},#{sh})", q(&format!("{} {}", p.category, p.id)))));
     }
     let items = std::iter::once(place).chain(breps).map(|i| format!("#{i}")).collect::<Vec<_>>().join(",");
     let rep = o.add(&format!("FACETED_BREP_SHAPE_REPRESENTATION('',({items}),#{ctx})"));
@@ -88,5 +104,5 @@ pub fn export(doc: &Document, name: &str, eo: &ExportOptions) -> Result<Vec<u8>,
     s.push_str("FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n");
     s.push_str(&o.s);
     s.push_str("ENDSEC;\nEND-ISO-10303-21;\n");
-    Ok(s.into_bytes())
+    s.into_bytes()
 }

@@ -2,5 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # mesh-export plugin strings: `id = text`; ids from the English text.
 s000 = メッシュ書き出し
-s001 = 3D ビューを Wavefront OBJ メッシュとして、要素ごとに 1 グループ
-s002 = 3D ビューの三角形をバイナリ STL で（ミリメートル）
+s001 = 3D ビューをファセットソリッドの STEP ファイルとして、要素ごとに 1 つ
+s002 = 3D ビューを Wavefront OBJ メッシュとして、要素ごとに 1 グループ
+s003 = 3D ビューをバイナリ FBX として、要素ごとに 1 メッシュとマテリアル
+s004 = 3D ビューの三角形をバイナリ STL で（ミリメートル）

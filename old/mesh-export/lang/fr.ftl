@@ -2,5 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # mesh-export plugin strings: `id = text`; ids from the English text.
 s000 = Export de maillage
-s001 = La vue 3D en maillage Wavefront OBJ, un groupe par élément
-s002 = Les triangles de la vue 3D en STL binaire, en millimètres
+s001 = La vue 3D en fichier STEP de solides à facettes, un par élément
+s002 = La vue 3D en maillage Wavefront OBJ, un groupe par élément
+s003 = La vue 3D en FBX binaire, un maillage par élément avec son matériau
+s004 = Les triangles de la vue 3D en STL binaire, en millimètres

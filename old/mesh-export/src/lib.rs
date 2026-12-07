@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! OBJ and STL as an external command plugin: the 3D view's parts, read through the host's
-//! `parts` query, written as Wavefront OBJ (metres) or binary STL (millimetres).
+//! OBJ, STL, STEP and FBX as an external command plugin: the 3D view's parts, read through the
+//! host's `parts` query, written by writers of its own.
 
 #[cfg(target_arch = "wasm32")]
 mod plugin {
@@ -20,6 +20,11 @@ mod plugin {
             let (name, bytes) = match id.as_str() {
                 "mesh-obj" => ("model.obj", crate::obj(&parts)),
                 "mesh-stl" => ("model.stl", crate::stl(&parts)),
+                "mesh-step" => {
+                    let info: serde_json::Value = serde_json::from_str(&document::query("info", "{}")?).unwrap_or_default();
+                    ("model.stp", crate::step::export(&parts, info["name"].as_str().unwrap_or(""), "model.stp"))
+                }
+                "mesh-fbx" => ("model.fbx", crate::fbx::export(&parts)),
                 _ => return Err(format!("unknown command {id}")),
             };
             document::save_file(name, &bytes);
@@ -32,6 +37,9 @@ mod plugin {
     export!(MeshExport);
 }
 
+pub mod fbx;
+pub mod step;
+
 use serde_json::{Value, json};
 use std::fmt::Write as _;
 
@@ -43,6 +51,8 @@ pub struct Part {
     pub category: String,
     /// Its material's name.
     pub material: String,
+    /// Its colour (linear rgba).
+    pub color: [f32; 4],
     /// Its triangles (metres).
     pub tris: Vec<[[f64; 3]; 3]>,
 }
@@ -59,6 +69,7 @@ pub fn parse(json: &str) -> Vec<Part> {
                 id: p["id"].as_u64().unwrap_or(0),
                 category: p["category"].as_str().unwrap_or("").into(),
                 material: p["material"].as_str().unwrap_or("").into(),
+                color: std::array::from_fn(|i| p["color"][i].as_f64().unwrap_or(1.0) as f32),
                 tris: n.chunks_exact(9).map(|c| [[c[0], c[1], c[2]], [c[3], c[4], c[5]], [c[6], c[7], c[8]]]).collect(),
             }
         })
@@ -71,7 +82,9 @@ pub fn manifest() -> String {
         "panel": { "label": "Mesh export" },
         "commands": [
             { "id": "mesh-obj", "label": "OBJ…", "place": "export", "tip": "The 3D view as a Wavefront OBJ mesh, one group per element" },
-            { "id": "mesh-stl", "label": "STL…", "place": "export", "tip": "The 3D view's triangles as a binary STL, in millimetres" }
+            { "id": "mesh-stl", "label": "STL…", "place": "export", "tip": "The 3D view's triangles as a binary STL, in millimetres" },
+            { "id": "mesh-step", "label": "STEP…", "place": "export", "tip": "The 3D view as a STEP file of faceted solids, one per element" },
+            { "id": "mesh-fbx", "label": "FBX…", "place": "export", "tip": "The 3D view as a binary FBX, one mesh per element with its material" }
         ]
     })
     .to_string()
@@ -82,7 +95,7 @@ fn ident(s: &str) -> String {
     if o.is_empty() { "_".into() } else { o }
 }
 
-fn indexed(tris: &[[[f64; 3]; 3]]) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
+pub(crate) fn indexed(tris: &[[[f64; 3]; 3]]) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
     let mut seen = std::collections::HashMap::new();
     let mut pts = Vec::new();
     let idx = tris
@@ -117,7 +130,7 @@ pub fn obj(parts: &[Part]) -> Vec<u8> {
     s.into_bytes()
 }
 
-fn normal(t: &[[f64; 3]; 3]) -> [f64; 3] {
+pub(crate) fn normal(t: &[[f64; 3]; 3]) -> [f64; 3] {
     let (a, b) = ([t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]], [t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]]);
     let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
