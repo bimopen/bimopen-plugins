@@ -7,6 +7,7 @@ pub mod dgn;
 pub mod dwfx;
 pub mod dxf;
 pub mod html;
+pub mod pdf;
 
 #[cfg(target_arch = "wasm32")]
 mod plugin {
@@ -42,6 +43,62 @@ mod plugin {
                     let info: serde_json::Value = serde_json::from_str(&document::query("info", "{}")?).unwrap_or_default();
                     document::save_file("drawings.html", &crate::html::export(&views, info["name"].as_str().unwrap_or("")));
                     Ok(format!("{} views", views.len()))
+                }
+                "drawing-svg" => {
+                    let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
+                    let path = o["path"].as_str().unwrap_or("drawing.svg").to_string();
+                    let mut q = crate::drawings_args(&o);
+                    q["boundaries"] = serde_json::json!(false);
+                    q["svg"] = serde_json::json!(true);
+                    q["titled"] = serde_json::json!(true);
+                    q["scale"] = o["scale"].clone();
+                    let v = crate::views(&document::query("drawings", &q.to_string())?)?.into_iter().next().ok_or("no view")?;
+                    document::save_file(&path, v.svg.as_bytes());
+                    Ok(path)
+                }
+                "drawing-pdf" => {
+                    let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
+                    let path = o["path"].as_str().unwrap_or("drawing.pdf").to_string();
+                    let info: serde_json::Value = serde_json::from_str(&document::query("info", "{}")?).unwrap_or_default();
+                    let project = info["name"].as_str().unwrap_or("").to_string();
+                    let ask = |q: serde_json::Value| -> Result<Vec<crate::View>, String> { crate::views(&document::query("drawings", &q.to_string())?) };
+                    if o["print"].is_object() {
+                        document::save_file(&path, &crate::pdf::print(&o["print"])?);
+                        return Ok(path);
+                    }
+                    let sheets: Vec<serde_json::Value> = o["sheets"].as_array().cloned().unwrap_or_default();
+                    let (views, title) = if sheets.is_empty() {
+                        let mut q = crate::drawings_args(&o);
+                        q["boundaries"] = serde_json::json!(false);
+                        q["pdf"] = serde_json::json!(true);
+                        q["scale"] = o["scale"].clone();
+                        let v = ask(q)?;
+                        let title = format!("{project} — {}", v.first().map(|v| v.name.as_str()).unwrap_or(""));
+                        (v, title)
+                    } else {
+                        let mut all = Vec::new();
+                        for id in sheets {
+                            all.extend(ask(serde_json::json!({ "sheet": id, "pdf": true }))?);
+                        }
+                        (all, project)
+                    };
+                    document::save_file(&path, &crate::pdf::export(&views, &title));
+                    Ok(path)
+                }
+                "drawing-csv" => {
+                    let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
+                    let path = o["path"].as_str().unwrap_or("schedule.csv").to_string();
+                    let s = &o["schedule"];
+                    let rows: Vec<Vec<String>> = serde_json::from_str(&document::query("schedule", &s.to_string())?).map_err(|e| e.to_string())?;
+                    document::save_file(&path, crate::text_options(s).text(&rows).as_bytes());
+                    Ok(path)
+                }
+                "drawing-image" => {
+                    let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
+                    let path = o["path"].as_str().unwrap_or("image.png").to_string();
+                    let bytes = crate::image(&path, &o["pixels"])?;
+                    document::save_file(&path, &bytes);
+                    Ok(path)
                 }
                 "drawing-dxf" => {
                     let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
@@ -86,6 +143,8 @@ pub struct Meta {
     pub phase: String,
     /// A text's letters as closed outlines (asked with `outlines`).
     pub outline: Vec<Vec<bimopen_geom::V2>>,
+    /// How a PDF page draws it (asked with `pdf`).
+    pub pdf: Value,
 }
 
 impl Meta {
@@ -117,6 +176,8 @@ pub struct View {
     pub meta: Vec<Meta>,
     /// The view as the SVG the program draws (asked with `svg`).
     pub svg: String,
+    /// Its paper (m): a sheet's, or a view laid on paper (asked with `pdf`).
+    pub paper: Option<bimopen_geom::V2>,
 }
 
 impl View {
@@ -129,44 +190,45 @@ impl View {
 /// The views of a `drawings` answer.
 pub fn views(json: &str) -> Result<Vec<View>, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    v.as_array()
-        .ok_or("drawings")?
-        .iter()
-        .map(|w| {
-            let dl: DisplayList = serde_json::from_value(w["dl"].clone()).map_err(|e| e.to_string())?;
-            let meta = w["meta"]
+    v.as_array().ok_or("drawings")?.iter().map(view).collect()
+}
+
+/// One view of the host's answer.
+pub fn view(w: &Value) -> Result<View, String> {
+    let dl: DisplayList = serde_json::from_value(w["dl"].clone()).map_err(|e| e.to_string())?;
+    let meta = w["meta"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|m| Meta {
+            cat: m["cat"].as_str().map(|k| (k.to_string(), m["label"].as_str().unwrap_or("").to_string())),
+            type_name: m["type"].as_str().map(str::to_string),
+            rgb: std::array::from_fn(|i| m["rgb"][i].as_u64().unwrap_or(0) as u8),
+            phase: m["phase"].as_str().unwrap_or("").to_string(),
+            pdf: m["pdf"].clone(),
+            outline: m["outline"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .map(|m| Meta {
-                    cat: m["cat"].as_str().map(|k| (k.to_string(), m["label"].as_str().unwrap_or("").to_string())),
-                    type_name: m["type"].as_str().map(str::to_string),
-                    rgb: std::array::from_fn(|i| m["rgb"][i].as_u64().unwrap_or(0) as u8),
-                    phase: m["phase"].as_str().unwrap_or("").to_string(),
-                    outline: m["outline"]
-                        .as_array()
+                .map(|l| {
+                    l.as_array()
                         .into_iter()
                         .flatten()
-                        .map(|l| {
-                            l.as_array()
-                                .into_iter()
-                                .flatten()
-                                .map(|q| bimopen_geom::V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0)))
-                                .collect()
-                        })
-                        .collect(),
+                        .map(|q| bimopen_geom::V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0)))
+                        .collect()
                 })
-                .collect();
-            Ok(View {
-                id: w["id"].as_u64().unwrap_or(0),
-                name: w["name"].as_str().unwrap_or("").to_string(),
-                scale: w["scale"].as_f64().unwrap_or(1.0),
-                dl,
-                meta,
-                svg: w["svg"].as_str().unwrap_or("").to_string(),
-            })
+                .collect(),
         })
-        .collect()
+        .collect();
+    Ok(View {
+        id: w["id"].as_u64().unwrap_or(0),
+        name: w["name"].as_str().unwrap_or("").to_string(),
+        scale: w["scale"].as_f64().unwrap_or(1.0),
+        dl,
+        meta,
+        svg: w["svg"].as_str().unwrap_or("").to_string(),
+        paper: w["paper"].as_array().map(|p| bimopen_geom::V2::new(p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0))),
+    })
 }
 
 /// The plugin's commands, on File ▸ Export.
@@ -177,7 +239,12 @@ pub fn manifest() -> String {
             { "name": "DWG / DXF", "extensions": ["dxf", "dwg"], "export": "drawing-dxf" },
             { "name": "DGN", "extensions": ["dgn"], "export": "drawing-dgn" },
             { "name": "DWFx", "extensions": ["dwfx"], "export": "drawing-dwfx" },
-            { "name": "HTML", "extensions": ["html"], "export": "drawing-html" }
+            { "name": "HTML", "extensions": ["html"], "export": "drawing-html" },
+            { "name": "SVG", "extensions": ["svg"], "export": "drawing-svg" },
+            { "name": "PDF", "extensions": ["pdf"], "export": "drawing-pdf" },
+            { "name": "PNG", "extensions": ["png"], "export": "drawing-image" },
+            { "name": "CSV", "extensions": ["csv", "txt"], "export": "drawing-csv" },
+            { "name": "JPEG/BMP/TIFF", "extensions": ["jpg", "jpeg", "bmp", "tif", "tiff"], "export": "drawing-image" }
         ],
         "commands": [
             { "id": "drawing-dxf", "label": "DWG / DXF", "place": "none", "tip": "" },
@@ -241,4 +308,36 @@ pub fn drawings_args(o: &Value) -> Value {
         q["boundaries"] = json!(o["args"]["room_polylines"].as_bool() == Some(true));
     }
     q
+}
+
+/// An image file of the format `path`'s extension says, from the host's pixels `[w, h, RGBA in
+/// base64]`.
+pub fn image(path: &str, px: &Value) -> Result<Vec<u8>, String> {
+    use base64::Engine as _;
+    let (w, h) = (px[0].as_u64().ok_or("no image")? as u32, px[1].as_u64().ok_or("no image")? as u32);
+    let rgba = base64::engine::general_purpose::STANDARD.decode(px[2].as_str().ok_or("no image")?).map_err(|e| e.to_string())?;
+    let rgb = || rgba.chunks(4).flat_map(|c| [c[0], c[1], c[2]]).collect::<Vec<u8>>();
+    use bimopen_image_write as f;
+    Ok(match path.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
+        "jpg" | "jpeg" => f::jpeg(w, h, &rgb(), 92),
+        "bmp" => f::bmp(w, h, &rgb()),
+        "tif" | "tiff" => f::tiff(w, h, &rgb()),
+        _ => f::png_rgba(w, h, rgba)?,
+    })
+}
+
+/// «Export Schedule»'s options as the host gives them.
+pub fn text_options(s: &Value) -> bimopen_text_write::TextExport {
+    use bimopen_text_write::{Qualifier, TextExport};
+    TextExport {
+        delimiter: s["delimiter"].as_str().and_then(|d| d.chars().next()).unwrap_or(';'),
+        qualifier: match s["qualifier"].as_str() {
+            Some("Double") => Qualifier::Double,
+            Some("Single") => Qualifier::Single,
+            Some("None") => Qualifier::None,
+            _ => Qualifier::WhenNeeded,
+        },
+        all_headings: s["all_headings"].as_bool().unwrap_or(true),
+        group_rows: s["group_rows"].as_bool().unwrap_or(true),
+    }
 }
