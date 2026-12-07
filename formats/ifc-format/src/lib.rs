@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! IFC as an external command plugin: `ifc-import` reads the file and hands the host the read
-//! (storeys, spaces, shapes) through the `importifc` command.
+//! (storeys, spaces, shapes) through `importifc`; `ifc-export` writes the model's generic data.
 
 #[cfg(target_arch = "wasm32")]
 mod plugin {
@@ -16,6 +16,25 @@ mod plugin {
             crate::manifest()
         }
         fn run(id: String, args: String) -> Result<String, String> {
+            if id == "ifc-export" {
+                let q = |what: &str, a: &str| -> Result<serde_json::Value, String> { serde_json::from_str(&document::query(what, a)?).map_err(|e| e.to_string()) };
+                let kinds = serde_json::Value::Array(
+                    q("data", r#"{"what":"model"}"#)?.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().flat_map(|v| v.as_array().cloned().unwrap_or_default()).collect(),
+                );
+                let (project, elements, bodies) = (q("model_project", "{}")?, q("model_elements", "{}")?, q("model_bodies", "{}")?);
+                let mut options = q("setting", r#"{"key":"ifc_export"}"#)?;
+                let a: serde_json::Value = serde_json::from_str(&args).unwrap_or_default();
+                match (options.as_object_mut(), a.as_object()) {
+                    (Some(m), Some(o)) => m.extend(o.clone()),
+                    _ if a.is_object() => options = a.clone(),
+                    _ => {}
+                }
+                let date = q("today", "{}")?.as_str().unwrap_or("").to_string();
+                let m = bimopen_ifc_format_logic::ifc_file::Model { project: &project, kinds: &kinds, elements: &elements, bodies: &bodies };
+                let file = a["file"].as_str().unwrap_or("model.ifc");
+                document::save_file(file, bimopen_ifc_format_logic::ifc_file::write(&m, &options, file, &date).as_bytes());
+                return Ok(String::new());
+            }
             if id != "ifc-import" {
                 return Err(format!("unknown command {id}"));
             }
@@ -37,7 +56,7 @@ use serde_json::{Value, json};
 
 /// The plugin's commands: the import, not yet in any menu (the host's Import IFC is the way).
 pub fn manifest() -> String {
-    json!({ "commands": [{ "id": "ifc-import", "label": "IFC import", "place": "none", "tip": "" }] }).to_string()
+    json!({ "commands": [{ "id": "ifc-import", "label": "IFC import", "place": "none", "tip": "" }, { "id": "ifc-export", "label": "IFC export", "place": "none", "tip": "" }] }).to_string()
 }
 
 /// `importifc`'s arguments for a file read here: the import's own (`a`) plus the read and schema.
