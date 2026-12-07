@@ -179,3 +179,74 @@ pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
     }
 }
+
+fn layers_of(x: &Value) -> Vec<(String, f64, String)> {
+    x["layers"].as_array().map(|a| a.iter().map(|l| (text(l, "material"), f(l, "thickness"), text(l, "function"))).collect()).unwrap_or_default()
+}
+
+fn tris_of(x: &Value) -> Vec<[V3; 3]> {
+    x["tris"].as_array().map(|a| a.iter().map(|t| [v3(&t[0]), v3(&t[1]), v3(&t[2])]).collect()).unwrap_or_default()
+}
+
+/// A body of faceted breps from triangles, as [`IfcWriter::brep`] writes it.
+fn brep_of(w: &mut IfcWriter, ctx: u64, tris: &[[V3; 3]], z0: f64) -> u64 {
+    let solids = w.breps(tris, z0);
+    let rep = w.add(format!("IFCSHAPEREPRESENTATION(#{ctx},'Body','Brep',({}))", refs(&solids)));
+    w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"))
+}
+
+/// Floors: slabs (a raft a base slab) with material layer sets, base quantities and common
+/// properties; the slab types.
+pub fn floors(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::{bool_, r};
+    use std::collections::BTreeMap;
+    let cat = bimopen_model::Category::Kind("Floor");
+    if w.class(cat).is_none() {
+        return;
+    }
+    let body = w.body;
+    let mut by_type: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
+    let mut names: BTreeMap<ElementId, String> = BTreeMap::new();
+    for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "floor") {
+        let (id, level, tid) = (id_of(x, "id"), id_of(x, "level"), id_of(x, "type_id"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let tname = text(x, "type_name");
+        let (pl, shape) = match x["outline"].as_array() {
+            Some(o) => {
+                let pts: Vec<V2> = o.iter().map(v2).collect();
+                (w.placement(Some(storey_pl), (0.0, 0.0, f(x, "offset")), V2::new(1.0, 0.0)), w.extrusion(body, &pts, 0.0, f(x, "thickness"), true))
+            }
+            None => {
+                let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+                (pl, brep_of(w, body, &tris_of(x), elev))
+            }
+        };
+        let g = w.guid_of(doc, id, 0);
+        let kind = if x["raft"].as_bool().unwrap_or(false) { ".BASESLAB." } else { ".FLOOR." };
+        let slab = w.element(cat, format!("IFCSLAB('{g}',$,{},$,$,#{pl},#{shape},{},{kind})", s(&tname), s(&text(x, "mark"))));
+        w.done.insert(id, slab);
+        w.contained.entry(Some(level)).or_default().push(slab);
+        by_type.entry(tid).or_default().push(slab);
+        names.insert(tid, tname.clone());
+        let set = w.layer_set_of(doc, body, tid, &tname, &layers_of(x));
+        let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS3.,.NEGATIVE.,0.,$)"));
+        w.rel(u ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{slab}),#{u}"));
+        let net = f(x, "net_area");
+        let q = [
+            w.add(format!("IFCQUANTITYAREA('NetArea',$,$,{},$)", r(net.max(0.0)))),
+            w.add(format!("IFCQUANTITYLENGTH('Perimeter',$,$,{},$)", r(f(x, "perimeter")))),
+            w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r((net * f(x, "thickness")).max(0.0)))),
+        ];
+        let g = w.guid_of(doc, id, 0x5154);
+        let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_SlabBaseQuantities',$,$,({}))", refs(&q)));
+        w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{slab}),#{qto}"));
+        w.property(slab, "Pset_SlabCommon", "IsExternal", format!("IFCBOOLEAN({})", bool_(x["exterior"].as_bool().unwrap_or(false))));
+        w.property(slab, "Pset_SlabCommon", "LoadBearing", format!("IFCBOOLEAN({})", bool_(x["load_bearing"].as_bool().unwrap_or(false))));
+    }
+    for (tid, objs) in &by_type {
+        let g = w.guid_of(doc, *tid, 0);
+        let name = s(names.get(tid).map(String::as_str).unwrap_or(""));
+        let ty = w.add(format!("IFCSLABTYPE('{g}',$,{name},$,$,$,$,$,$,.FLOOR.)"));
+        w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
+    }
+}
