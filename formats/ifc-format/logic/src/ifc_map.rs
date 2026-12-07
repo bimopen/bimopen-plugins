@@ -642,3 +642,48 @@ pub fn site(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.contained.entry(Some(level)).or_default().push(slab);
     }
 }
+
+/// A category by its key: a registered one, or a built-in one by name.
+fn category_of(key: &str) -> Option<bimopen_model::Category> {
+    use bimopen_model::Category as C;
+    Some(match key {
+        "Furniture" => C::Furniture,
+        "Casework" => C::Casework,
+        "Plumbing" => C::Plumbing,
+        "Site" => C::Site,
+        "Parking" => C::Parking,
+        k => return C::registered(k),
+    })
+}
+
+/// Components: furniture and sanitary terminals as faceted solids; casework is furniture too,
+/// its object type saying what it is; site things geographic elements, parking spaces proxies.
+pub fn components(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use bimopen_model::Category;
+    let body = w.body;
+    for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "component") {
+        let Some(cat) = x["category"].as_str().and_then(category_of) else { continue };
+        if w.class(cat).is_none() {
+            continue;
+        }
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let shape = brep_of(w, body, &tris_of(x), elev);
+        let g = w.guid_of(doc, id, 0);
+        let (n, m) = (s(&text(x, "type_name")), s(&text(x, "mark")));
+        let terminal = |kind: &str| format!("IFCSANITARYTERMINAL('{g}',$,{n},$,$,#{pl},#{shape},{m},.{kind}.)");
+        let el = match x["what"].as_str().unwrap_or("") {
+            "toilet" => w.element(Category::Plumbing, terminal("TOILETPAN")),
+            "washbasin" => w.element(Category::Plumbing, terminal("WASHHANDBASIN")),
+            "shower" => w.element(Category::Plumbing, terminal("SHOWER")),
+            "bathtub" => w.element(Category::Plumbing, terminal("BATH")),
+            "site" => w.element(Category::Site, format!("IFCGEOGRAPHICELEMENT('{g}',$,{n},$,$,#{pl},#{shape},{m},.NOTDEFINED.)")),
+            "parking" => w.add(format!("IFCBUILDINGELEMENTPROXY('{g}',$,{n},$,$,#{pl},#{shape},{m},$)")),
+            _ if cat == Category::Casework => w.element(Category::Casework, format!("IFCFURNITURE('{g}',$,{n},$,'Casework',#{pl},#{shape},{m},.USERDEFINED.)")),
+            _ => w.element(Category::Furniture, format!("IFCFURNITURE('{g}',$,{n},$,$,#{pl},#{shape},{m},$)")),
+        };
+        w.done.insert(id, el);
+        w.contained.entry(Some(level)).or_default().push(el);
+    }
+}
