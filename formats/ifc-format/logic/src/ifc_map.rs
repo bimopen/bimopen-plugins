@@ -301,3 +301,102 @@ pub fn ceilings(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
     }
 }
+
+/// Roofs: faceted solids of the slab, typed by shape, with their layer set; a sloped glazing as
+/// a roof aggregating its panels and mullions; soffits as coverings under the eaves.
+pub fn roofs(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::r;
+    use bimopen_model::Category;
+    let (panel_cat, mullion_cat) = (Category::Kind("CurtainPanel"), Category::Kind("CurtainMullion"));
+    let body = w.body;
+    let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let export_roofs = w.class(Category::Roof).is_some();
+    for x in items.iter().filter(|x| export_roofs && (x["kind"] == "roof" || x["kind"] == "glazing")) {
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let tname = text(x, "type_name");
+        if x["kind"] == "glazing" {
+            let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+            let g = w.guid_of(doc, id, 0);
+            let el = w.element(Category::Roof, format!("IFCROOF('{g}',$,{},$,$,#{pl},$,{},.FREEFORM.)", s(&tname), s(&text(x, "mark"))));
+            w.done.insert(id, el);
+            w.contained.entry(Some(level)).or_default().push(el);
+            let mut parts = Vec::new();
+            let mut k = 0u64;
+            let (panels, mullions) = (w.class(panel_cat).is_some(), w.class(mullion_cat).is_some());
+            let all = x["parts"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            // As the source wrote them: per face its panels, then its mullions (kept in order).
+            for p in all {
+                let panel = p["kind"] == "panel";
+                if (panel && !panels) || (!panel && !mullions) {
+                    continue;
+                }
+                k += 1;
+                if p["tris"].is_null() {
+                    continue;
+                }
+                let ppl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+                let shape = brep_of(w, body, &tris_of(p), elev);
+                if panel {
+                    let g = w.guid_of(doc, id, 0x5041_0000 + k);
+                    parts.push(w.element(panel_cat, format!("IFCPLATE('{g}',$,{},$,$,#{ppl},#{shape},$,.CURTAIN_PANEL.)", s(&text(p, "type")))));
+                } else {
+                    let g = w.guid_of(doc, id, 0x4d55_0000 + k);
+                    parts.push(w.element(mullion_cat, format!("IFCMEMBER('{g}',$,{},$,$,#{ppl},#{shape},$,.MULLION.)", s(&text(p, "type")))));
+                }
+            }
+            if !parts.is_empty() {
+                w.rel(id.0 ^ 0x4357, "IFCRELAGGREGATES", format!("#{el},({})", refs(&parts)));
+            }
+            continue;
+        }
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let shape = brep_of(w, body, &tris_of(x), elev);
+        let sloped = x["sloped"].as_u64().unwrap_or(0) as usize;
+        let edges = x["edges"].as_u64().unwrap_or(0) as usize;
+        let extruded = x["extrusion"].as_object().map(|e| match e["points"].as_u64().unwrap_or(0) {
+            _ if e["curved"].as_bool().unwrap_or(false) => ".BARREL_ROOF.",
+            2 => ".SHED_ROOF.",
+            3 => ".GABLE_ROOF.",
+            _ => ".FREEFORM.",
+        });
+        let kind = match sloped {
+            _ if extruded.is_some() => extruded.unwrap_or(".FREEFORM."),
+            0 => ".FLAT_ROOF.",
+            n if n == edges => ".HIP_ROOF.",
+            2 => ".GABLE_ROOF.",
+            _ => ".USERDEFINED.",
+        };
+        let g = w.guid_of(doc, id, 0);
+        let el = w.element(Category::Roof, format!("IFCROOF('{g}',$,{},$,$,#{pl},#{shape},{},{kind})", s(&tname), s(&text(x, "mark"))));
+        w.done.insert(id, el);
+        w.contained.entry(Some(level)).or_default().push(el);
+        let set = w.layer_set_of(doc, body, id_of(x, "type_id"), &tname, &layers_of(x));
+        w.rel(set ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{set}"));
+    }
+    if w.class(Category::Soffit).is_none() {
+        return;
+    }
+    for x in items.iter().filter(|x| x["kind"] == "soffit") {
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let tname = text(x, "type_name");
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let shape = brep_of(w, body, &tris_of(x), elev);
+        let g = w.guid_of(doc, id, 0);
+        let el = w.element(Category::Soffit, format!("IFCCOVERING('{g}',$,{},$,'Soffit',#{pl},#{shape},{},.USERDEFINED.)", s(&tname), s(&text(x, "mark"))));
+        w.done.insert(id, el);
+        w.contained.entry(Some(level)).or_default().push(el);
+        let set = w.layer_set_of(doc, body, id_of(x, "type_id"), &tname, &layers_of(x));
+        let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS3.,.NEGATIVE.,{},$)", r(0.0)));
+        w.rel(u ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{u}"));
+        let q = [
+            w.add(format!("IFCQUANTITYAREA('NetArea',$,$,{},$)", r(f(x, "net_area")))),
+            w.add(format!("IFCQUANTITYLENGTH('Width',$,$,{},$)", r(f(x, "width")))),
+            w.add(format!("IFCQUANTITYLENGTH('Perimeter',$,$,{},$)", r(f(x, "perimeter")))),
+        ];
+        let g = w.guid_of(doc, id, 0x5154);
+        let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_CoveringBaseQuantities',$,$,({}))", refs(&q)));
+        w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{el}),#{qto}"));
+    }
+}
