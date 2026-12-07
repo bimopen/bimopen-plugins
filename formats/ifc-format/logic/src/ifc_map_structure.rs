@@ -6,7 +6,7 @@
 use crate::ifc_step::encode as s;
 use crate::ifc_write::{IfcWriter, r, refs};
 use bimopen_geom::{V2, V3};
-use bimopen_model::{Category, Document, ElementId};
+use bimopen_model::{Category, ElementId};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -46,7 +46,7 @@ fn brep(w: &mut IfcWriter, ctx: u64, v: &Value, z0: f64) -> u64 {
 
 /// Columns and pillars: the section extruded from the base to the top, turned with the column,
 /// with material, base quantities and types.
-pub fn columns(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn columns(data: &Value, w: &mut IfcWriter) {
     let body = w.body;
     let mut by_type: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
     let mut type_names: BTreeMap<ElementId, String> = BTreeMap::new();
@@ -98,7 +98,7 @@ pub fn columns(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Structural framing: beams (joists and purlins as joists), braces and chords as members,
 /// trusses as assemblies of their members; faceted solids, materials, base quantities, types.
-pub fn framing(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn framing(data: &Value, w: &mut IfcWriter) {
     let beam = Category::Kind("Beam");
     if w.class(beam).is_none() {
         return;
@@ -166,7 +166,7 @@ pub fn framing(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 }
 
 /// Footings: pads and strip footings as faceted solids, with material and types.
-pub fn footings(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn footings(data: &Value, w: &mut IfcWriter) {
     let cat = Category::Foundation;
     if w.class(cat).is_none() {
         return;

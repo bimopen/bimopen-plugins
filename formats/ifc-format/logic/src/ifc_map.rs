@@ -6,7 +6,7 @@
 use crate::ifc_step::encode as s;
 use crate::ifc_write::{IfcWriter, refs};
 use bimopen_geom::{V2, V3};
-use bimopen_model::{Document, ElementId};
+use bimopen_model::ElementId;
 use serde_json::Value;
 
 fn v3(p: &Value) -> V3 {
@@ -19,7 +19,7 @@ fn text(v: &Value, k: &str) -> String {
 
 /// 3D texts as building element proxies (their letters' solid in their material), model lines
 /// as annotations with their curve in space.
-pub fn model_lines(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn model_lines(data: &Value, w: &mut IfcWriter) {
     let body = w.body;
     let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
     for t in items.iter().filter(|t| t["kind"] == "text") {
@@ -80,7 +80,7 @@ fn v2(p: &Value) -> V2 {
 /// Walls: swept solids of their joined footprints with their location line, material layer sets,
 /// common properties and base quantities, and the openings voiding them; a curved wall as one
 /// IfcWall aggregating its pieces; the wall types.
-pub fn walls(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn walls(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::{OpeningVoid, bool_, r};
     use std::collections::BTreeMap;
     let wall_cat = bimopen_model::Category::Kind("Wall");
@@ -200,7 +200,7 @@ fn brep_of(w: &mut IfcWriter, ctx: u64, tris: &[[V3; 3]], z0: f64) -> u64 {
 
 /// Floors: slabs (a raft a base slab) with material layer sets, base quantities and common
 /// properties; the slab types.
-pub fn floors(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn floors(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::{bool_, r};
     use std::collections::BTreeMap;
     let cat = bimopen_model::Category::Kind("Floor");
@@ -256,7 +256,7 @@ pub fn floors(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Ceilings: coverings of type CEILING, their layers from the top down above the underside; the
 /// covering types.
-pub fn ceilings(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn ceilings(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use std::collections::BTreeMap;
     let cat = bimopen_model::Category::Kind("Ceiling");
@@ -307,7 +307,7 @@ pub fn ceilings(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Roofs: faceted solids of the slab, typed by shape, with their layer set; a sloped glazing as
 /// a roof aggregating its panels and mullions; soffits as coverings under the eaves.
-pub fn roofs(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn roofs(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     let (panel_cat, mullion_cat) = (Category::Kind("CurtainPanel"), Category::Kind("CurtainMullion"));
@@ -405,7 +405,7 @@ pub fn roofs(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 }
 
 /// Rooms: spaces aggregated into their storey, with base quantities.
-pub fn rooms(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn rooms(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use std::collections::BTreeMap;
     if w.class(bimopen_model::Category::Kind("Room")).is_none() {
@@ -448,7 +448,7 @@ pub fn rooms(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Curtain walls: each aggregates its panels (plates, or doors and windows) and mullions
 /// (members).
-pub fn curtain_walls(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn curtain_walls(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     if w.class(Category::Kind("Wall")).is_none() {
@@ -504,7 +504,7 @@ fn raised_tris(x: &Value, dz: f64) -> Vec<[V3; 3]> {
 
 /// Stairs: an IfcStair aggregating its flights and landings (a ramp: an IfcRamp, its runs
 /// IfcRampFlight); railings on their own; a multistory one in each storey it is repeated in.
-pub fn stairs(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn stairs(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     let (stair_cat, ramp_cat, railing_cat) = (Category::Kind("Stair"), Category::Kind("Ramp"), Category::Kind("Railing"));
@@ -603,7 +603,7 @@ pub fn stairs(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// The site: terrains and sub-areas as geographic elements of type TERRAIN (their «Export to
 /// IFC» and «Export to IFC As» respected), building pads as base slabs.
-pub fn site(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn site(data: &Value, w: &mut IfcWriter) {
     use bimopen_model::Category;
     let body = w.body;
     let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
@@ -631,7 +631,7 @@ pub fn site(_doc: &Document, data: &Value, w: &mut IfcWriter) {
     if w.class(Category::BuildingPad).is_none() {
         return;
     }
-    for x in items.iter().filter(|x| x["kind"] == "pad") {
+    for x in items.iter().filter(|x| x["kind"] == "building_pad") {
         let (id, level) = (id_of(x, "id"), id_of(x, "level"));
         let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
@@ -659,7 +659,7 @@ fn category_of(key: &str) -> Option<bimopen_model::Category> {
 
 /// Components: furniture and sanitary terminals as faceted solids; casework is furniture too,
 /// its object type saying what it is; site things geographic elements, parking spaces proxies.
-pub fn components(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn components(data: &Value, w: &mut IfcWriter) {
     use bimopen_model::Category;
     let body = w.body;
     for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "component") {
@@ -691,7 +691,7 @@ pub fn components(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// The doors (`opening` "Door") or windows ("Window"): each fills the void its host made, as
 /// IfcDoor or IfcWindow with its operation; their types.
-pub fn fills(_doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
+pub fn fills(data: &Value, w: &mut IfcWriter, opening: &str) {
     use crate::ifc_write::r;
     use std::collections::BTreeMap;
     let door = opening == "Door";
@@ -751,7 +751,7 @@ pub fn fills(_doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
 
 /// The cuts of floors, roofs and ceilings: each an IfcOpeningElement voiding its exported host,
 /// as tall as the part of the host it cuts, plumb or leaning as cut.
-pub fn cuts(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn cuts(data: &Value, w: &mut IfcWriter) {
     let body = w.body;
     let by_host: std::collections::BTreeMap<u64, &Value> =
         data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "cuts").filter_map(|x| Some((x["id"].as_u64()?, x))).collect();
@@ -784,7 +784,7 @@ pub fn cuts(_doc: &Document, data: &Value, w: &mut IfcWriter) {
 /// Imported shapes and their families' instances: their triangles as tessellations, as the class
 /// of their category (building element proxies while generic models), the class or family they
 /// came from as their object type.
-pub fn shapes(_doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn shapes(data: &Value, w: &mut IfcWriter) {
     use crate::ifc_write::r;
     use bimopen_model::Category;
     let body = w.body;
