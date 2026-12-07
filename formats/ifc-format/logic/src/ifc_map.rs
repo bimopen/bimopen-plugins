@@ -59,3 +59,123 @@ pub fn model_lines(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.contained.entry(Some(level)).or_default().push(el);
     }
 }
+
+fn id_of(v: &Value, k: &str) -> ElementId {
+    ElementId(v[k].as_u64().unwrap_or(0))
+}
+
+fn f(v: &Value, k: &str) -> f64 {
+    v[k].as_f64().unwrap_or(0.0)
+}
+
+fn v2(p: &Value) -> V2 {
+    V2::new(p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0))
+}
+
+/// Walls: swept solids of their joined footprints with their location line, material layer sets,
+/// common properties and base quantities, and the openings voiding them; a curved wall as one
+/// IfcWall aggregating its pieces; the wall types.
+pub fn walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::{OpeningVoid, bool_, r};
+    use std::collections::BTreeMap;
+    let wall_cat = bimopen_model::Category::Kind("Wall");
+    if w.class(wall_cat).is_none() {
+        return;
+    }
+    let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let (body, axis_ctx) = (w.body, w.axis_ctx);
+    let mut usages: Vec<(u64, Vec<u64>)> = Vec::new();
+    let mut wall_usage: BTreeMap<ElementId, usize> = BTreeMap::new();
+    let mut arc_parts: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
+    let mut by_type: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
+    let mut type_names: BTreeMap<ElementId, String> = BTreeMap::new();
+    for x in items.iter().filter(|x| x["kind"] == "wall") {
+        let (id, level, type_id) = (id_of(x, "id"), id_of(x, "level"), id_of(x, "type_id"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let (dir, a) = (v2(&x["dir"]), v2(&x["origin"]));
+        let (z0, z1, half) = (f(x, "z0"), f(x, "z1"), f(x, "half"));
+        let pl = w.placement(Some(storey_pl), (a.x, a.y, z0 - elev), dir);
+        let local: Vec<V2> = x["footprint"].as_array().map(|p| p.iter().map(v2).collect()).unwrap_or_default();
+        let body_rep = w.extrusion_rep(body, &local, &[], 0.0, z1 - z0, false);
+        let (p, q) = (w.pt2(V2::new(0.0, 0.0)), w.pt2(V2::new(f(x, "axis_length"), 0.0)));
+        let line = w.add(format!("IFCPOLYLINE((#{p},#{q}))"));
+        let axis_rep = w.add(format!("IFCSHAPEREPRESENTATION(#{axis_ctx},'Axis','Curve2D',(#{line}))"));
+        let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{axis_rep},#{body_rep}))"));
+        let g = w.guid_of(doc, id, 0);
+        let wall_e = w.element(wall_cat, format!("IFCWALL('{g}',$,{},$,$,#{pl},#{shape},{},.STANDARD.)", s(&text(x, "type")), s(&text(x, "mark"))));
+        w.done.insert(id, wall_e);
+        match x["part_of"].as_u64() {
+            Some(parent) => arc_parts.entry(ElementId(parent)).or_default().push(wall_e),
+            None => w.contained.entry(Some(level)).or_default().push(wall_e),
+        }
+        by_type.entry(type_id).or_default().push(wall_e);
+        if let Some(tname) = x["type_name"].as_str() {
+            type_names.insert(type_id, tname.to_string());
+            let layers: Vec<(String, f64, String)> = x["layers"]
+                .as_array()
+                .map(|a| a.iter().map(|l| (text(l, "material"), f(l, "thickness"), text(l, "function"))).collect())
+                .unwrap_or_default();
+            let set = w.layer_set_of(doc, body, type_id, tname, &layers);
+            let idx = *wall_usage.entry(type_id).or_insert_with(|| {
+                let u = w.add(format!("IFCMATERIALLAYERSETUSAGE(#{set},.AXIS2.,.NEGATIVE.,{},$)", r(half)));
+                usages.push((u, Vec::new()));
+                usages.len() - 1
+            });
+            usages[idx].1.push(wall_e);
+            w.property(wall_e, "Pset_WallCommon", "IsExternal", format!("IFCBOOLEAN({})", bool_(x["exterior"].as_bool().unwrap_or(false))));
+            w.property(wall_e, "Pset_WallCommon", "LoadBearing", format!("IFCBOOLEAN({})", bool_(x["load_bearing"].as_bool().unwrap_or(false))));
+        }
+        let area = f(x, "side_area");
+        let q = [
+            w.add(format!("IFCQUANTITYLENGTH('Length',$,$,{},$)", r(f(x, "length")))),
+            w.add(format!("IFCQUANTITYLENGTH('Height',$,$,{},$)", r(z1 - z0))),
+            w.add(format!("IFCQUANTITYLENGTH('Width',$,$,{},$)", r(half * 2.0))),
+            w.add(format!("IFCQUANTITYAREA('NetSideArea',$,$,{},$)", r(area))),
+            w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r(area * half * 2.0))),
+        ];
+        let g = w.guid_of(doc, id, 0x5154);
+        let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_WallBaseQuantities',$,$,({}))", refs(&q)));
+        w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{wall_e}),#{qto}"));
+        let mut seen = std::collections::BTreeSet::new();
+        for o in x["openings"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|o| seen.insert(o["id"].as_u64())) {
+            let oid = id_of(o, "id");
+            let (width, height) = (f(o, "s1") - f(o, "s0"), f(o, "z1") - f(o, "z0"));
+            let opl = w.placement(Some(pl), (f(o, "s0"), 0.0, f(o, "z0") - z0), V2::new(1.0, 0.0));
+            let d = half + 0.05;
+            let rect = [V2::new(0.0, -d), V2::new(width, -d), V2::new(width, d), V2::new(0.0, d)];
+            let oshape = w.extrusion(body, &rect, 0.0, height, false);
+            let g = w.guid_of(doc, oid, id.0 ^ 0x4f50);
+            let opening = w.add(format!("IFCOPENINGELEMENT('{g}',$,'Opening',$,$,#{opl},#{oshape},$,.OPENING.)"));
+            w.rel(oid.0 ^ id.0 ^ 0x4f51, "IFCRELVOIDSELEMENT", format!("#{wall_e},#{opening}"));
+            w.voids.insert(oid, OpeningVoid { entity: opening, placement: opl, width, height, level });
+        }
+    }
+    for (u, els) in usages {
+        w.rel(u ^ 0x4d4c, "IFCRELASSOCIATESMATERIAL", format!("({}),#{u}", refs(&els)));
+    }
+    for x in items.iter().filter(|x| x["kind"] == "arc") {
+        let (id, level, type_id) = (id_of(x, "id"), id_of(x, "level"), id_of(x, "type_id"));
+        let Some(parts) = arc_parts.get(&id).cloned() else { continue };
+        let Some(&(_, storey_pl, _)) = w.storeys.get(&level) else { continue };
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let g = w.guid_of(doc, id, 0);
+        let wall_e = w.element(wall_cat, format!("IFCWALL('{g}',$,{},$,$,#{pl},$,{},.STANDARD.)", s(&text(x, "type")), s(&text(x, "mark"))));
+        w.done.insert(id, wall_e);
+        w.contained.entry(Some(level)).or_default().push(wall_e);
+        by_type.entry(type_id).or_default().push(wall_e);
+        if let Some(n) = x["type_name"].as_str() {
+            type_names.entry(type_id).or_insert_with(|| n.to_string());
+        }
+        w.rel(id.0 ^ 0x4152, "IFCRELAGGREGATES", format!("#{wall_e},({})", refs(&parts)));
+        let q = w.add(format!("IFCQUANTITYLENGTH('Length',$,$,{},$)", r(f(x, "length"))));
+        let g = w.guid_of(doc, id, 0x5154);
+        let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_WallBaseQuantities',$,$,(#{q}))"));
+        w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{wall_e}),#{qto}"));
+    }
+    for (tid, objs) in &by_type {
+        let g = w.guid_of(doc, *tid, 0);
+        let name = s(type_names.get(tid).map(String::as_str).unwrap_or(""));
+        let ty = w.add(format!("IFCWALLTYPE('{g}',$,{name},$,$,$,$,$,$,.STANDARD.)"));
+        w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
+    }
+}

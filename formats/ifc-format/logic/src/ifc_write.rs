@@ -268,15 +268,20 @@ impl IfcWriter {
     }
     /// A type's material layer set, written once.
     pub fn layer_set(&mut self, doc: &Document, ctx: u64, type_id: ElementId, name: &str, layers: &[Layer]) -> u64 {
+        let raw: Vec<(String, f64, String)> = layers.iter().map(|l| (l.material.clone(), l.thickness, l.function.label().to_string())).collect();
+        self.layer_set_of(doc, ctx, type_id, name, &raw)
+    }
+    /// The same from each layer's material, thickness and function label.
+    pub fn layer_set_of(&mut self, doc: &Document, ctx: u64, type_id: ElementId, name: &str, layers: &[(String, f64, String)]) -> u64 {
         if let Some(id) = self.layer_sets.get(&type_id) {
             return *id;
         }
         let ids: Vec<u64> = layers
             .iter()
-            .map(|l| {
-                let name = if l.material.trim().is_empty() { bimopen_model::by_category_label().to_string() } else { l.material.clone() };
+            .map(|(material, thickness, function)| {
+                let name = if material.trim().is_empty() { bimopen_model::by_category_label().to_string() } else { material.clone() };
                 let m = self.material(doc, ctx, &name);
-                self.add(format!("IFCMATERIALLAYER(#{m},{},$,{},$,{},$)", r(l.thickness), s(&name), s(l.function.label())))
+                self.add(format!("IFCMATERIALLAYER(#{m},{},$,{},$,{},$)", r(*thickness), s(&name), s(function)))
             })
             .collect();
         let set = self.add(format!("IFCMATERIALLAYERSET(({}),{},$)", refs(&ids), s(name)));
