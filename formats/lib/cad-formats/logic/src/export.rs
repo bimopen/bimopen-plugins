@@ -167,19 +167,9 @@ pub fn export(doc: &Document, name: &str, opts: &bimopen_io::ExportOptions, cad:
 /// "Export rooms and areas as polylines": each room's and area's boundaries on the plan's level
 /// as closed polylines, on the rooms' and areas' layers.
 fn room_polylines(doc: &Document, r: &bimopen_regen::Regen, level: bimopen_model::ElementId, dl: &mut bimopen_regen::plan::DisplayList) {
-    let lvl = doc.plan_level(level).unwrap_or(level);
-    let mut add = |id, loops: Vec<&Vec<bimopen_geom::V2>>| {
+    for (id, loops) in bimopen_regen::kind::boundaries(doc, r, level) {
         for l in loops {
-            dl.items.push(Item { id: Some(id), pen: Pen::Cut, prim: Prim::Polyline { pts: l.clone(), closed: true }, look: None, pens: 0 });
-        }
-    };
-    for (id, g) in bimopen_room_logic::regen::rooms_of(r).iter().filter(|(_, g)| g.level == lvl) {
-        add(*id, std::iter::once(&g.outer).chain(&g.holes).collect());
-    }
-    for (id, g) in bimopen_area_logic::regen::areas_of(r) {
-        let on = doc.get(*id).and_then(bimopen_area_logic::kind::data).is_some_and(|d| matches!(d, bimopen_area::AreaData::Area(a) if a.level == lvl));
-        if on {
-            add(*id, std::iter::once(&g.outer).chain(&g.holes).collect());
+            dl.items.push(Item { id: Some(id), pen: Pen::Cut, prim: Prim::Polyline { pts: l, closed: true }, look: None, pens: 0 });
         }
     }
 }
