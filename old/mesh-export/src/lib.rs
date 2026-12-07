@@ -1,0 +1,147 @@
+// SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! OBJ and STL as an external command plugin: the 3D view's parts, read through the host's
+//! `parts` query, written as Wavefront OBJ (metres) or binary STL (millimetres).
+
+#[cfg(target_arch = "wasm32")]
+mod plugin {
+    wit_bindgen::generate!({ path: "../../crates/plugin/api/wit", world: "command-plugin" });
+    use bimopen::plugin::document;
+    use exports::bimopen::plugin::command::Guest;
+
+    struct MeshExport;
+
+    impl Guest for MeshExport {
+        fn manifest() -> String {
+            crate::manifest()
+        }
+        fn run(id: String, _args: String) -> Result<String, String> {
+            let parts = crate::parse(&document::query("parts", "{}")?);
+            let (name, bytes) = match id.as_str() {
+                "mesh-obj" => ("model.obj", crate::obj(&parts)),
+                "mesh-stl" => ("model.stl", crate::stl(&parts)),
+                _ => return Err(format!("unknown command {id}")),
+            };
+            document::save_file(name, &bytes);
+            Ok(format!("{} parts", parts.len()))
+        }
+        fn preview(_id: String, _args: String) -> String {
+            String::new()
+        }
+    }
+    export!(MeshExport);
+}
+
+use serde_json::{Value, json};
+use std::fmt::Write as _;
+
+/// One element's part, as the host's `parts` query gives it.
+pub struct Part {
+    /// The element's number.
+    pub id: u64,
+    /// Its category's name.
+    pub category: String,
+    /// Its material's name.
+    pub material: String,
+    /// Its triangles (metres).
+    pub tris: Vec<[[f64; 3]; 3]>,
+}
+
+/// The parts of a `parts` answer.
+pub fn parse(json: &str) -> Vec<Part> {
+    let v: Value = serde_json::from_str(json).unwrap_or(Value::Null);
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            let n: Vec<f64> = p["tris"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+            Part {
+                id: p["id"].as_u64().unwrap_or(0),
+                category: p["category"].as_str().unwrap_or("").into(),
+                material: p["material"].as_str().unwrap_or("").into(),
+                tris: n.chunks_exact(9).map(|c| [[c[0], c[1], c[2]], [c[3], c[4], c[5]], [c[6], c[7], c[8]]]).collect(),
+            }
+        })
+        .collect()
+}
+
+/// The plugin's commands, on File ▸ Export.
+pub fn manifest() -> String {
+    json!({
+        "panel": { "label": "Mesh export" },
+        "commands": [
+            { "id": "mesh-obj", "label": "OBJ…", "place": "export", "tip": "The 3D view as a Wavefront OBJ mesh, one group per element" },
+            { "id": "mesh-stl", "label": "STL…", "place": "export", "tip": "The 3D view's triangles as a binary STL, in millimetres" }
+        ]
+    })
+    .to_string()
+}
+
+fn ident(s: &str) -> String {
+    let o: String = s.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    if o.is_empty() { "_".into() } else { o }
+}
+
+fn indexed(tris: &[[[f64; 3]; 3]]) -> (Vec<[f64; 3]>, Vec<[usize; 3]>) {
+    let mut seen = std::collections::HashMap::new();
+    let mut pts = Vec::new();
+    let idx = tris
+        .iter()
+        .map(|t| {
+            t.map(|p| {
+                *seen.entry(p.map(f64::to_bits)).or_insert_with(|| {
+                    pts.push(p);
+                    pts.len() - 1
+                })
+            })
+        })
+        .collect();
+    (pts, idx)
+}
+
+/// Wavefront OBJ: a group per element part, named after its category and number, with its material.
+pub fn obj(parts: &[Part]) -> Vec<u8> {
+    let mut s = String::from("# BIMopen\n");
+    let mut base = 1usize;
+    for p in parts {
+        let (pts, idx) = indexed(&p.tris);
+        let _ = writeln!(s, "g {}_{}\nusemtl {}", ident(&p.category), p.id, ident(&p.material));
+        for v in &pts {
+            let _ = writeln!(s, "v {} {} {}", v[0], v[1], v[2]);
+        }
+        for t in idx {
+            let _ = writeln!(s, "f {} {} {}", t[0] + base, t[1] + base, t[2] + base);
+        }
+        base += pts.len();
+    }
+    s.into_bytes()
+}
+
+fn normal(t: &[[f64; 3]; 3]) -> [f64; 3] {
+    let (a, b) = ([t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]], [t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]]);
+    let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if l > 1e-15 { [n[0] / l, n[1] / l, n[2] / l] } else { [0.0; 3] }
+}
+
+/// Binary STL in millimetres.
+pub fn stl(parts: &[Part]) -> Vec<u8> {
+    let tris: Vec<_> = parts.iter().flat_map(|p| p.tris.iter()).collect();
+    let mut o = Vec::with_capacity(84 + tris.len() * 50);
+    let mut head = *b"BIMopen STL, millimetres                                                        ";
+    head[79] = b' ';
+    o.extend_from_slice(&head);
+    o.extend_from_slice(&(tris.len() as u32).to_le_bytes());
+    for t in tris {
+        for v in normal(t) {
+            o.extend_from_slice(&(v as f32).to_le_bytes());
+        }
+        for p in t {
+            for v in p {
+                o.extend_from_slice(&((v * 1000.0) as f32).to_le_bytes());
+            }
+        }
+        o.extend_from_slice(&[0, 0]);
+    }
+    o
+}

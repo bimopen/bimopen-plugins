@@ -5,46 +5,13 @@
 
 use bimopen_geom::V3;
 use bimopen_io::ExportOptions;
-use bimopen_model::{Document, ElementId};
+use bimopen_model::Document;
 
-/// One element's part: its triangles in model coordinates.
-pub struct Part {
-    /// The element.
-    pub id: ElementId,
-    /// Its category's name.
-    pub category: String,
-    /// Its material's name (else its colour as `RRGGBB`).
-    pub material: String,
-    /// Its colour (linear rgba).
-    pub color: [f32; 4],
-    /// Its triangles.
-    pub tris: Vec<[V3; 3]>,
-}
+pub use bimopen_regen::model3d::Part;
 
 /// The parts the 3D view of `eo` shows (`{3D}` when it names none), section box applied.
 pub fn parts(doc: &Document, eo: &ExportOptions) -> Vec<Part> {
-    let view = eo.view3d_view;
-    let r = bimopen_regen::regen(doc);
-    let mut items: Vec<_> =
-        bimopen_regen::model3d::build(doc, &r).into_iter().filter(|i| doc.shows(view, i.id) && doc.category_visible(view, i.category)).collect();
-    if let Some(b) = view.and_then(|v| doc.view_3d(v)).and_then(|v| v.section_box).filter(|b| b.active) {
-        items.retain(|i| bimopen_regen::model3d::touches_box(i, &b));
-    }
-    items
-        .into_iter()
-        .filter(|i| !i.shape.tris.is_empty())
-        .map(|i| {
-            let tris = i.shape.tris.iter().map(|t| t.p.map(|p| i.place.as_ref().map_or(p, |x| x.point(p)))).collect();
-            let material = match i.material.and_then(|m| doc.material(m)) {
-                Some(m) => m.name.clone(),
-                None => {
-                    let c = i.color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
-                    format!("{:02X}{:02X}{:02X}", c[0], c[1], c[2])
-                }
-            };
-            Part { id: i.id, category: i.category.label().to_string(), material, color: i.color, tris }
-        })
-        .collect()
+    bimopen_regen::model3d::parts(doc, eo.view3d_view)
 }
 
 /// The unit normal of a triangle (zero when degenerate).
