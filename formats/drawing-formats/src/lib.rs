@@ -62,6 +62,10 @@ mod plugin {
                     let info: serde_json::Value = serde_json::from_str(&document::query("info", "{}")?).unwrap_or_default();
                     let project = info["name"].as_str().unwrap_or("").to_string();
                     let ask = |q: serde_json::Value| -> Result<Vec<crate::View>, String> { crate::views(&document::query("drawings", &q.to_string())?) };
+                    if o["print"].is_object() {
+                        document::save_file(&path, &crate::pdf::print(&o["print"])?);
+                        return Ok(path);
+                    }
                     let sheets: Vec<serde_json::Value> = o["sheets"].as_array().cloned().unwrap_or_default();
                     let (views, title) = if sheets.is_empty() {
                         let mut q = crate::drawings_args(&o);
@@ -186,46 +190,45 @@ impl View {
 /// The views of a `drawings` answer.
 pub fn views(json: &str) -> Result<Vec<View>, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    v.as_array()
-        .ok_or("drawings")?
-        .iter()
-        .map(|w| {
-            let dl: DisplayList = serde_json::from_value(w["dl"].clone()).map_err(|e| e.to_string())?;
-            let meta = w["meta"]
+    v.as_array().ok_or("drawings")?.iter().map(view).collect()
+}
+
+/// One view of the host's answer.
+pub fn view(w: &Value) -> Result<View, String> {
+    let dl: DisplayList = serde_json::from_value(w["dl"].clone()).map_err(|e| e.to_string())?;
+    let meta = w["meta"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|m| Meta {
+            cat: m["cat"].as_str().map(|k| (k.to_string(), m["label"].as_str().unwrap_or("").to_string())),
+            type_name: m["type"].as_str().map(str::to_string),
+            rgb: std::array::from_fn(|i| m["rgb"][i].as_u64().unwrap_or(0) as u8),
+            phase: m["phase"].as_str().unwrap_or("").to_string(),
+            pdf: m["pdf"].clone(),
+            outline: m["outline"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .map(|m| Meta {
-                    cat: m["cat"].as_str().map(|k| (k.to_string(), m["label"].as_str().unwrap_or("").to_string())),
-                    type_name: m["type"].as_str().map(str::to_string),
-                    rgb: std::array::from_fn(|i| m["rgb"][i].as_u64().unwrap_or(0) as u8),
-                    phase: m["phase"].as_str().unwrap_or("").to_string(),
-                    pdf: m["pdf"].clone(),
-                    outline: m["outline"]
-                        .as_array()
+                .map(|l| {
+                    l.as_array()
                         .into_iter()
                         .flatten()
-                        .map(|l| {
-                            l.as_array()
-                                .into_iter()
-                                .flatten()
-                                .map(|q| bimopen_geom::V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0)))
-                                .collect()
-                        })
-                        .collect(),
+                        .map(|q| bimopen_geom::V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0)))
+                        .collect()
                 })
-                .collect();
-            Ok(View {
-                id: w["id"].as_u64().unwrap_or(0),
-                name: w["name"].as_str().unwrap_or("").to_string(),
-                scale: w["scale"].as_f64().unwrap_or(1.0),
-                dl,
-                meta,
-                svg: w["svg"].as_str().unwrap_or("").to_string(),
-                paper: w["paper"].as_array().map(|p| bimopen_geom::V2::new(p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0))),
-            })
+                .collect(),
         })
-        .collect()
+        .collect();
+    Ok(View {
+        id: w["id"].as_u64().unwrap_or(0),
+        name: w["name"].as_str().unwrap_or("").to_string(),
+        scale: w["scale"].as_f64().unwrap_or(1.0),
+        dl,
+        meta,
+        svg: w["svg"].as_str().unwrap_or("").to_string(),
+        paper: w["paper"].as_array().map(|p| bimopen_geom::V2::new(p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0))),
+    })
 }
 
 /// The plugin's commands, on File ▸ Export.

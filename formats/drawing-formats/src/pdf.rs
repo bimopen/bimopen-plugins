@@ -75,3 +75,24 @@ pub fn page(v: &View) -> Page {
 pub fn export(views: &[View], title: &str) -> Vec<u8> {
     bimopen_pdf_write::document(&views.iter().map(page).collect::<Vec<_>>(), title)
 }
+
+/// The PDF of the pages a print makes (the host's `print`: each page a view on its paper, or an
+/// image over it).
+pub fn print(p: &Value) -> Result<Vec<u8>, String> {
+    use base64::Engine as _;
+    let mut pages = Vec::new();
+    for pg in p["pages"].as_array().ok_or("no pages")? {
+        let im = &pg["image"];
+        if im.is_array() {
+            let paper = pts(&serde_json::json!([pg["paper"]]))[0];
+            let mut page = Page::new(paper.x * 1000.0, paper.y * 1000.0);
+            let rgb = base64::engine::general_purpose::STANDARD.decode(im[2].as_str().unwrap_or("")).map_err(|e| e.to_string())?;
+            let at = pts(&serde_json::json!([im[3], im[4]]));
+            page.image(im[0].as_u64().unwrap_or(0) as u32, im[1].as_u64().unwrap_or(0) as u32, rgb, at[0], at[1]);
+            pages.push(page);
+        } else {
+            pages.push(page(&crate::view(pg)?));
+        }
+    }
+    Ok(bimopen_pdf_write::document(&pages, p["title"].as_str().unwrap_or("")))
+}
