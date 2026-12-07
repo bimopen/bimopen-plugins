@@ -74,11 +74,7 @@ pub fn read_sat(text: &str) -> Result<Vec<Vec<[V3; 3]>>, String> {
     let kind = |p: &P| rec(p).map(|r| r.entity_type.as_str());
     // The record's first pointer to an entity of kind `k` (layouts differ between versions).
     let ptr = |r: &acadrust::entities::acis::SatRecord, k: &str, nth: usize| {
-        r.tokens
-            .iter()
-            .filter_map(|t| if let SatToken::Pointer(p) = t { Some(*p) } else { None })
-            .filter(|p| kind(p) == Some(k))
-            .nth(nth)
+        r.tokens.iter().filter_map(|t| if let SatToken::Pointer(p) = t { Some(*p) } else { None }).filter(|p| kind(p) == Some(k)).nth(nth)
     };
     let point = |v: P| -> Option<V3> {
         let pt = rec(&ptr(rec(&v)?, "point", 0)?)?;
@@ -133,7 +129,8 @@ pub fn read_sat(text: &str) -> Result<Vec<Vec<[V3; 3]>>, String> {
         let la = (ax.x * ax.x + ax.y * ax.y + ax.z * ax.z).sqrt();
         let ax = ax * (1.0 / la);
         let ay = V3::new(n.y * ax.z - n.z * ax.y, n.z * ax.x - n.x * ax.z, n.x * ax.y - n.y * ax.x);
-        let flat: Vec<bimopen_geom::V2> = pts.iter().map(|p| bimopen_geom::V2::new(p.x * ax.x + p.y * ax.y + p.z * ax.z, p.x * ay.x + p.y * ay.y + p.z * ay.z)).collect();
+        let flat: Vec<bimopen_geom::V2> =
+            pts.iter().map(|p| bimopen_geom::V2::new(p.x * ax.x + p.y * ax.y + p.z * ax.z, p.x * ay.x + p.y * ay.y + p.z * ay.z)).collect();
         let shell = ptr(face, "shell", 0).map_or(-1, |s| s.0);
         let lump = rec(&P(shell)).and_then(|s| ptr(s, "lump", 0)).map_or(shell, |l| l.0);
         let k = *lump_of.entry(lump).or_insert_with(|| {

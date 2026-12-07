@@ -180,7 +180,7 @@ mod guest {
 
     impl Guest for Context {
         fn manifest() -> String {
-            r#"{"commands":[{"id":"context","job":true,"label":"Surrounding context","tip":"Buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors)","ok":"OK",
+            r#"{"commands":[{"id":"context","place":"item-after:pad","job":true,"label":"Surrounding context","tip":"Buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors)","ok":"OK",
                 "dialog":[{"key":"location","label":"Location…","kind":"app","open":"sun-settings"},{"key":"radius","label":"Radius","kind":"number","default":200},{"key":"source","label":"Source (optional)","kind":"text","default":"","placeholder":"Empty: OpenStreetMap around the project location; or a file or a URL"}]}]}"#
                 .into()
         }
