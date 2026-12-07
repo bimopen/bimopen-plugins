@@ -4,11 +4,9 @@
 //! level per CAD layer, colours in the file's own colour table; master unit metre, sub unit
 //! millimetre, 10 positional units per millimetre.
 
-use crate::views::{arc_points, chosen, drawn, layer};
+use crate::{View, arc_points};
 use bimopen_geom::V2;
-use bimopen_io::{ExportOptions, IoError};
-use bimopen_model::Document;
-use bimopen_regen::plan::Prim;
+use bimopen_kernel::display::Prim;
 
 /// Positional units per metre.
 const UOR: f64 = 10_000.0;
@@ -77,14 +75,13 @@ fn color_table(colors: &[[u8; 3]]) -> Vec<u8> {
     element(5, 1, 0, &[], &body)
 }
 
-/// The chosen view as a DGN.
-pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>, IoError> {
-    let v = chosen(doc, eo)?;
+/// The view as a DGN; `map`: the project's export layers.
+pub fn export(v: &View, map: Option<&serde_json::Value>) -> Vec<u8> {
     let mut levels: Vec<String> = Vec::new();
     let mut colors: Vec<[u8; 3]> = Vec::new();
     let mut els: Vec<Vec<u8>> = Vec::new();
-    for it in drawn(&v.dl) {
-        let (name, c) = layer(doc, &v.dl, it);
+    for (it, m) in v.drawn() {
+        let (name, c) = (m.layer(map, it), m.rgb);
         let level = match levels.iter().position(|l| *l == name) {
             Some(i) => i,
             None => {
@@ -151,7 +148,7 @@ pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>
     out.extend(color_table(&colors));
     els.into_iter().for_each(|e| out.extend(e));
     out.extend_from_slice(&[0xFF, 0xFF]);
-    Ok(out)
+    out
 }
 
 #[cfg(test)]

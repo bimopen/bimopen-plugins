@@ -1,11 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! HTML: the views as one web page, an index of the views and each view as a drawing (SVG).
-
-use crate::views::all;
-use bimopen_io::{ExportOptions, IoError};
-use bimopen_model::Document;
-use std::fmt::Write;
+//! The web-page pieces of the room/area report and the gbXML: escaping, the head, a drawing inline.
 
 /// Text safe in HTML.
 pub fn esc(s: &str) -> String {
@@ -27,21 +22,4 @@ pub fn inline_svg(dl: &bimopen_regen::plan::DisplayList, scale: f64, title: &str
         Some(i) => s[i..].to_string(),
         None => s,
     }
-}
-
-/// The views of `eo` (every plan, section and sheet when it names none) as one HTML page.
-pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>, IoError> {
-    let title = if doc.info.name.trim().is_empty() { "BIMopen" } else { doc.info.name.trim() };
-    let views = all(doc, eo);
-    let mut s = head(title);
-    s.push_str("<nav>");
-    for v in &views {
-        let _ = write!(s, "<a href=\"#v{}\">{}</a>", v.id.0, esc(&v.name));
-    }
-    s.push_str("</nav>\n");
-    for v in &views {
-        let _ = writeln!(s, "<section id=\"v{}\"><h2>{}</h2>{}</section>", v.id.0, esc(&v.name), inline_svg(&v.dl, v.scale, &v.name));
-    }
-    s.push_str("</body></html>\n");
-    Ok(s.into_bytes())
 }

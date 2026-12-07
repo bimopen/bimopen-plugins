@@ -1,0 +1,18 @@
+[package]
+name = "drawing-formats"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "BIMopen external plugin: drawings of the views as DGN, DWFx, HTML and DWG/DXF"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wit-bindgen = "0.46"
+serde_json = "1"
+bimopen-kernel = { workspace = true }
+bimopen-geom = { workspace = true }
+bimopen-cad-layers = { workspace = true }
+bimopen-zip = { workspace = true }

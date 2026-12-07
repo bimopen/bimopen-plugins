@@ -1,16 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Export formats as format plugins: 3D (SAT; OBJ, STL, STEP and FBX are the external mesh-formats plugin), 2D (DGN, DWFx), web pages
-//! (HTML views, room/area report) and energy analysis (gbXML).
+//! Export formats as format plugins: the room/area report and the energy analysis (gbXML); the 3D
+//! formats are the external mesh-formats plugin, DGN, DWFx and HTML the drawing-formats plugin.
 
 pub mod batch;
 pub mod cmd;
-pub mod dgn;
-pub mod dwfx;
 pub mod gbxml;
 pub mod html;
 pub mod report;
-pub mod views;
 
 use bimopen_io::format::FormatPlugin;
 
@@ -21,9 +18,6 @@ macro_rules! export_only {
     };
 }
 
-export_only!(DGN, "DGN", &["dgn"], dgn::export);
-export_only!(DWFX, "DWFx", &["dwfx"], dwfx::export);
-export_only!(HTML, "HTML", &["html"], html::export);
 export_only!(REPORT, "Rapporto locali/aree", &["htm"], report::export);
 export_only!(GBXML, "gbXML", &["xml", "gbxml"], gbxml::export);
 
@@ -34,8 +28,7 @@ pub fn register() {
 }
 
 /// The plugin's formats, as Add-Ins lists them.
-pub static GROUP: bimopen_io::format::FormatGroup =
-    bimopen_io::format::FormatGroup { id: "export-formats", formats: &[ &DGN, &DWFX, &HTML, &REPORT, &GBXML] };
+pub static GROUP: bimopen_io::format::FormatGroup = bimopen_io::format::FormatGroup { id: "export-formats", formats: &[&REPORT, &GBXML] };
 
 /// An I/O error from a message.
 pub(crate) fn err(m: impl Into<String>) -> bimopen_io::IoError {

@@ -3,12 +3,10 @@
 //! DWFx: the views as an XPS fixed document, one page per view at its scale, one named canvas
 //! (layer) per CAD layer; texts as filled outlines.
 
-use crate::views::{all, arc_points, drawn, layer};
+use crate::{View, arc_points};
 use bimopen_geom::V2;
-use bimopen_io::zip::{Entry, Method, write};
-use bimopen_io::{ExportOptions, IoError};
-use bimopen_model::Document;
-use bimopen_regen::plan::Prim;
+use bimopen_kernel::display::Prim;
+use bimopen_zip::{Entry, Method, write};
 use std::fmt::Write;
 
 /// XPS units (1/96 inch) per paper metre.
@@ -25,14 +23,14 @@ fn canvas_name(s: &str) -> String {
 }
 
 /// One page of a view: its XAML.
-fn page(doc: &Document, v: &crate::views::View) -> (String, [f64; 3]) {
-    let items: Vec<_> = drawn(&v.dl).collect();
+fn page(v: &View, map: Option<&serde_json::Value>) -> (String, [f64; 3]) {
+    let items: Vec<_> = v.drawn().collect();
     let (mut lo, mut hi) = (V2::new(f64::MAX, f64::MAX), V2::new(f64::MIN, f64::MIN));
     let mut grow = |p: V2| {
         lo = V2::new(lo.x.min(p.x), lo.y.min(p.y));
         hi = V2::new(hi.x.max(p.x), hi.y.max(p.y));
     };
-    for it in &items {
+    for (it, _) in &items {
         match &it.prim {
             Prim::Line(a, b) => {
                 grow(*a);
@@ -69,8 +67,8 @@ fn page(doc: &Document, v: &crate::views::View) -> (String, [f64; 3]) {
         d
     };
     let mut layers: Vec<(String, String)> = Vec::new();
-    for it in items {
-        let (name, c) = layer(doc, &v.dl, it);
+    for (it, m) in items {
+        let (name, c) = (m.layer(map, it), m.rgb);
         let col = format!("#FF{:02X}{:02X}{:02X}", c[0], c[1], c[2]);
         let stroke = |d: String| format!("<Path Data=\"{d}\" Stroke=\"{col}\" StrokeThickness=\"0.75\" StrokeLineJoin=\"Round\" />");
         let fill = |d: String| format!("<Path Data=\"{d}\" Fill=\"{col}\" />");
@@ -80,16 +78,13 @@ fn page(doc: &Document, v: &crate::views::View) -> (String, [f64; 3]) {
             Prim::Fill(pts) if pts.len() > 2 => fill(path(pts, true)),
             Prim::Arc { c, r, a0, a1 } => stroke(path(&arc_points(*c, *r, *a0, *a1), false)),
             Prim::Circle { c, r } => stroke(path(&arc_points(*c, *r, 0.0, std::f64::consts::TAU), true)),
-            Prim::Text { p, height, text, align, angle, .. } => {
+            Prim::Text { p, angle, .. } => {
                 let (s, co) = angle.sin_cos();
                 let turn = |q: V2| {
                     let d = q - *p;
                     *p + V2::new(d.x * co - d.y * s, d.x * s + d.y * co)
                 };
-                let d: String = bimopen_regen::glyphs::outlines(text, *p, *height, *align)
-                    .iter()
-                    .map(|l| path(&l.iter().map(|q| turn(*q)).collect::<Vec<_>>(), true))
-                    .collect();
+                let d: String = m.outline.iter().map(|l| path(&l.iter().map(|q| turn(*q)).collect::<Vec<_>>(), true)).collect();
                 if d.is_empty() {
                     continue;
                 }
@@ -112,9 +107,8 @@ fn page(doc: &Document, v: &crate::views::View) -> (String, [f64; 3]) {
     (s, [k, lo.x - margin, hi.y + margin])
 }
 
-/// The views of `eo` (every plan, section and sheet when it names none) as a DWFx.
-pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>, IoError> {
-    let views = all(doc, eo);
+/// The views as a DWFx; `map`: the project's export layers.
+pub fn export(views: &[View], map: Option<&serde_json::Value>) -> Result<Vec<u8>, String> {
     let mut entries = vec![
         Entry {
             name: "[Content_Types].xml".into(),
@@ -145,13 +139,13 @@ pub fn export(doc: &Document, _name: &str, eo: &ExportOptions) -> Result<Vec<u8>
     let mut props = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Views>");
     for (i, v) in views.iter().enumerate() {
         let _ = write!(fdoc, "<PageContent Source=\"Pages/{}.fpage\"/>", i + 1);
-        let (body, [k, x0, y1]) = page(doc, v);
-        let _ = write!(props, "<View page=\"{}\" id=\"{}\" name=\"{}\" scale=\"{}\" k=\"{k}\" x0=\"{x0}\" y1=\"{y1}\"/>", i + 1, v.id.0, esc(&v.name), v.scale);
+        let (body, [k, x0, y1]) = page(v, map);
+        let _ = write!(props, "<View page=\"{}\" id=\"{}\" name=\"{}\" scale=\"{}\" k=\"{k}\" x0=\"{x0}\" y1=\"{y1}\"/>", i + 1, v.id, esc(&v.name), v.scale);
         entries.push(Entry { name: format!("Documents/1/Pages/{}.fpage", i + 1), bytes: body.into_bytes() });
     }
     fdoc.push_str("</FixedDocument>");
     props.push_str("</Views>");
     entries.push(Entry { name: "Documents/1/FixedDocument.fdoc".into(), bytes: fdoc.into_bytes() });
     entries.push(Entry { name: "Documents/1/Views.xml".into(), bytes: props.into_bytes() });
-    Ok(write(&entries, Method::Deflated, 0)?)
+    write(&entries, Method::Deflated, 0).map_err(|e| e.to_string())
 }

@@ -14,41 +14,7 @@ fn out(name: &str) -> Vec<u8> {
 }
 
 #[test]
-fn dgn_elements_walk_to_the_end_marker() {
-    let b = out("a.dgn");
-    assert_eq!(&b[0..4], &[8, 9, 0xFE, 2]);
-    let (mut at, mut lines, mut texts) = (0, 0, 0);
-    while !(b[at] == 0xFF && b[at + 1] == 0xFF) {
-        let words = u16::from_le_bytes([b[at + 2], b[at + 3]]) as usize + 2;
-        match b[at + 1] & 0x7F {
-            3 | 4 | 6 => lines += 1,
-            17 => texts += 1,
-            _ => {}
-        }
-        at += words * 2;
-    }
-    assert_eq!(at + 2, b.len());
-    assert!(lines > 20 && texts > 0, "{lines} {texts}");
-}
-
-#[test]
-fn dwfx_is_a_fixed_document_with_a_page_per_view() {
-    let b = out("a.dwfx");
-    let names = bimopen_io::zip::names(&b).unwrap();
-    assert!(names.contains(&"[Content_Types].xml".to_string()) && names.contains(&"FixedDocumentSequence.fdseq".to_string()));
-    let pages = names.iter().filter(|n| n.ends_with(".fpage")).count();
-    let doc = sample();
-    assert_eq!(pages, doc.levels().len() + doc.section_views().count() + doc.sheets().count());
-    let entries = bimopen_io::zip::read(&b).unwrap();
-    let p1 = entries.iter().find(|e| e.name.ends_with("/1.fpage")).unwrap();
-    let x = String::from_utf8(p1.bytes.clone()).unwrap();
-    assert!(x.contains("<Canvas Name=\"L_A_WALL\"") && x.contains("<Path"));
-}
-
-#[test]
-fn html_report_and_gbxml() {
-    let h = String::from_utf8(out("a.html")).unwrap();
-    assert!(h.contains("<nav>") && h.matches("<svg").count() >= sample().levels().len());
+fn report_and_gbxml() {
     let r = String::from_utf8(out("a.htm")).unwrap();
     let rooms = bimopen_room_logic::kind::rooms(&sample()).count();
     assert!(rooms > 0 && r.contains("<table>"), "{rooms}");
@@ -61,7 +27,7 @@ fn html_report_and_gbxml() {
 #[test]
 fn files_for_other_programs() {
     let Ok(dir) = std::env::var("BIMOPEN_EXPORT_DIR") else { return };
-    for e in ["dgn", "dwfx", "html", "htm", "xml"] {
+    for e in ["htm", "xml"] {
         std::fs::write(format!("{dir}/sample.{e}"), out(&format!("sample.{e}"))).unwrap();
     }
 }
