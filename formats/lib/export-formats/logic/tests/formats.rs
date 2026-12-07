@@ -14,20 +14,17 @@ fn out(name: &str) -> Vec<u8> {
 }
 
 #[test]
-fn report_and_gbxml() {
+fn the_room_and_area_report() {
     let r = String::from_utf8(out("a.htm")).unwrap();
     let rooms = bimopen_room_logic::kind::rooms(&sample()).count();
     assert!(rooms > 0 && r.contains("<table>"), "{rooms}");
-    let g = String::from_utf8(out("a.xml")).unwrap();
-    assert_eq!(g.matches("<Space ").count(), rooms);
-    assert!(g.contains("surfaceType=\"InteriorWall\"") && g.contains("surfaceType=\"ExteriorWall\"") && g.contains("surfaceType=\"Roof\""));
 }
 
 /// With `BIMOPEN_EXPORT_DIR` set, the sample in every format there, for other programs to open.
 #[test]
 fn files_for_other_programs() {
     let Ok(dir) = std::env::var("BIMOPEN_EXPORT_DIR") else { return };
-    for e in ["htm", "xml"] {
+    for e in ["htm"] {
         std::fs::write(format!("{dir}/sample.{e}"), out(&format!("sample.{e}"))).unwrap();
     }
 }

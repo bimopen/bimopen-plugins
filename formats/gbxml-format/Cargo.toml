@@ -1,0 +1,16 @@
+[package]
+name = "gbxml-format"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "BIMopen external plugin: the energy model or the rooms as gbXML"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wit-bindgen = "0.46"
+serde_json = "1"
+roxmltree = "0.20"
+bimopen-geom = { workspace = true }
