@@ -17,7 +17,7 @@ pub mod step;
 pub mod stl;
 pub mod views;
 
-use bimopen_io::format::{FormatPlugin, register as reg};
+use bimopen_io::format::FormatPlugin;
 
 macro_rules! export_only {
     ($id:ident, $name:expr, $ext:expr, $f:path) => {
@@ -40,10 +40,12 @@ export_only!(GBXML, "gbXML", &["xml", "gbxml"], gbxml::export);
 /// Registers every export format (once).
 pub fn register() {
     bimopen_engine::register_commands(&cmd::Commands);
-    for f in [&OBJ, &STL, &STEP, &SAT, &FBX, &DGN, &DWFX, &HTML, &REPORT, &GBXML] {
-        reg(f);
-    }
+    bimopen_io::format::register_group(&GROUP);
 }
+
+/// The plugin's formats, as Add-Ins lists them.
+pub static GROUP: bimopen_io::format::FormatGroup =
+    bimopen_io::format::FormatGroup { id: "export-formats", formats: &[&OBJ, &STL, &STEP, &SAT, &FBX, &DGN, &DWFX, &HTML, &REPORT, &GBXML] };
 
 /// An I/O error from a message.
 pub(crate) fn err(m: impl Into<String>) -> bimopen_io::IoError {

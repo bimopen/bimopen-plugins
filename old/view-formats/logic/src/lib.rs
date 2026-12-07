@@ -3,7 +3,7 @@
 //! View formats as built-in plugins: schedules as CSV/TXT, views and sheets as PDF, SVG and
 //! images (PNG, JPEG, BMP, TIFF).
 
-use bimopen_io::format::{FormatPlugin, register as reg};
+use bimopen_io::format::FormatPlugin;
 use bimopen_io::{ExportOptions, ImageSettings, IoError, export_image_rgb, ext, print_pdf, sketchy_lighting};
 use bimopen_model::{Document, ElementId};
 use bimopen_regen::plan::PensExt as _;
@@ -24,10 +24,11 @@ export_only!(IMAGE, "JPEG/BMP/TIFF", &["jpg", "jpeg", "bmp", "tif", "tiff"]);
 
 /// Registers the view formats (once).
 pub fn register() {
-    for f in [&CSV, &PDF, &SVG, &PNG, &IMAGE] {
-        reg(f);
-    }
+    bimopen_io::format::register_group(&GROUP);
 }
+
+/// The plugin's formats, as Add-Ins lists them.
+pub static GROUP: bimopen_io::format::FormatGroup = bimopen_io::format::FormatGroup { id: "view-formats", formats: &[&CSV, &PDF, &SVG, &PNG, &IMAGE] };
 
 /// Exports a schedule, a view or a sheet in the format the name's extension says.
 pub fn export(doc: &Document, name: &str, opts: &ExportOptions) -> Result<Vec<u8>, IoError> {
