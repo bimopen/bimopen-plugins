@@ -6,6 +6,11 @@
 
 use std::collections::HashMap;
 
+/// A catalogue key (the reader's errors), marked for the translation scan; the caller translates.
+const fn k(key: &'static str) -> &'static str {
+    key
+}
+
 /// A value of a STEP entity's argument list.
 #[derive(Clone, Debug, PartialEq)]
 /// A reference to an entity (`#12`).
@@ -235,9 +240,9 @@ pub struct Step<'a> {
 impl<'a> Step<'a> {
     /// Indexes a file. Fails when it has no DATA section, or is too large to index (4 GB).
     pub fn index(b: &'a [u8]) -> Result<Step<'a>, String> {
-        let start = b.windows(5).position(|w| w == b"DATA;").ok_or_else(|| bimopen_i18n::tr("file IFC non valido: manca la sezione DATA").to_string())?;
+        let start = b.windows(5).position(|w| w == b"DATA;").ok_or_else(|| k("file IFC non valido: manca la sezione DATA").to_string())?;
         if b.len() > u32::MAX as usize {
-            return Err(bimopen_i18n::tr("file IFC troppo grande").to_string());
+            return Err(k("file IFC troppo grande").to_string());
         }
         let mut classes: Vec<String> = Vec::new();
         let mut class_of: HashMap<&[u8], u16> = HashMap::new();
@@ -292,7 +297,7 @@ impl<'a> Step<'a> {
                         // IFC has about a thousand classes; more names than an index holds is
                         // not an IFC file.
                         if classes.len() >= u16::MAX as usize {
-                            return Err(bimopen_i18n::tr("file IFC non valido: troppe classi").to_string());
+                            return Err(k("file IFC non valido: troppe classi").to_string());
                         }
                         let c = classes.len() as u16;
                         classes.push(String::from_utf8_lossy(name).to_uppercase());

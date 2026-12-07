@@ -48,6 +48,7 @@ pub mod fbx;
 pub mod read;
 pub mod scene;
 pub mod step;
+pub mod step_read;
 
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -94,7 +95,8 @@ pub fn manifest() -> String {
             { "name": "OBJ", "extensions": ["obj"], "import": "mesh-import" },
             { "name": "glTF", "extensions": ["glb"], "import": "mesh-import" },
             { "name": "USD", "extensions": ["usdz", "usda"], "import": "mesh-import" },
-            { "name": "FBX", "extensions": ["fbx"], "import": "mesh-import" }
+            { "name": "FBX", "extensions": ["fbx"], "import": "mesh-import" },
+            { "name": "STEP", "extensions": ["stp", "step"], "import": "mesh-import" }
         ],
         "commands": [
             { "id": "mesh-import", "label": "Mesh import", "place": "none", "tip": "" },
@@ -186,6 +188,7 @@ pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String
         "glb" => ("glTF", metres(scene::read_glb_objects(bytes)?)),
         "usdz" | "usda" => ("USD", metres(scene::read_usd_objects(bytes, path)?)),
         "fbx" => ("FBX", metres(scene::read_fbx_objects(bytes)?)),
+        "stp" | "step" => ("STEP", metres(step_read::read_step(bytes)?)),
         _ => return Err(format!("not a mesh file: {path}")),
     };
     let scene = matches!(ext.as_str(), "glb" | "usdz" | "usda" | "fbx");

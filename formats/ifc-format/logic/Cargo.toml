@@ -17,3 +17,4 @@ bimopen-geom = { workspace = true }
 bimopen-model = { workspace = true }
 bimopen-i18n = { workspace = true }
 serde_json = { workspace = true }
+bimopen-step-file = { workspace = true }

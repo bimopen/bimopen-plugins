@@ -12,7 +12,7 @@
 //! from their boundary.
 
 use crate::ifc_step::{Arg, Step};
-use bimopen_geom::{Mesh, V2, V3, bridge_holes, point_in_polygon, polygon_area, triangulate};
+use bimopen_geom::{Mesh, V2, V3, point_in_polygon, polygon_area, push_face};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -1151,49 +1151,6 @@ fn fan(m: &mut Mesh, poly: &[V3]) {
     }
 }
 
-/// A planar face from its loops (the outer first), triangulated in its plane; its front is
-/// where the outer loop runs counter-clockwise.
-pub fn push_face(m: &mut Mesh, loops: &[Vec<V3>]) {
-    let Some(outer) = loops.first().filter(|l| l.len() >= 3) else { return };
-    if loops.len() == 1 && outer.len() == 3 {
-        m.push_tri(outer[0], outer[1], outer[2]);
-        return;
-    }
-    // Newell's normal.
-    let mut n = V3::ZERO;
-    for i in 0..outer.len() {
-        let (a, b) = (outer[i], outer[(i + 1) % outer.len()]);
-        n = n + V3::new((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y));
-    }
-    let n = n.normalized();
-    if n.len() < 0.5 {
-        return;
-    }
-    let x = if n.z.abs() < 0.9 { V3::new(0.0, 0.0, 1.0).cross(n) } else { V3::new(1.0, 0.0, 0.0).cross(n) }.normalized();
-    let y = n.cross(x);
-    let o = outer[0];
-    let mut back: HashMap<(u64, u64), V3> = HashMap::new();
-    let mut flat = |l: &Vec<V3>| -> Vec<V2> {
-        l.iter()
-            .map(|p| {
-                let q = V2::new((*p - o).dot(x), (*p - o).dot(y));
-                back.insert((q.x.to_bits(), q.y.to_bits()), *p);
-                q
-            })
-            .collect()
-    };
-    let outer2 = flat(outer);
-    let holes: Vec<Vec<V2>> = loops[1..].iter().filter(|l| l.len() >= 3).map(&mut flat).collect();
-    if polygon_area(&outer2).abs() < 1e-14 {
-        return;
-    }
-    let pts = if holes.is_empty() { outer2 } else { bridge_holes(&outer2, &holes) };
-    let at = |q: V2| back.get(&(q.x.to_bits(), q.y.to_bits())).copied().unwrap_or(o + x * q.x + y * q.y);
-    // `triangulate` answers counter-clockwise in (x, y): the side `n` faces.
-    for t in triangulate(&pts) {
-        m.push_tri(at(pts[t[0]]), at(pts[t[1]]), at(pts[t[2]]));
-    }
-}
 
 /// A tube of radius `r` along a path.
 fn sweep_disk(m: &mut Mesh, path: &[V3], r: f64) {
