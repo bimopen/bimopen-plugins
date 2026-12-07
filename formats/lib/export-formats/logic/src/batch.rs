@@ -4,7 +4,6 @@
 //! in the job's order; the views of a named view/sheet set (else every sheet, else every
 //! level's plan); a log line each.
 
-use bimopen_io::ExportOptions;
 use bimopen_model::ElementId;
 
 /// One project's result: the PDF's name and bytes, or why it failed; and its log line.
@@ -31,8 +30,14 @@ pub fn print(job: &[(String, Vec<u8>)], set: &str, reverse: bool) -> Vec<Printed
                     return Err(bimopen_i18n::tr("nessuna vista o tavola da stampare").to_string());
                 }
                 let n = items.len();
-                let eo = ExportOptions { print: Some(doc.documentation.print.clone()), items, reverse, ..Default::default() };
-                bimopen_io::write(&doc, &format!("{stem}.pdf"), &eo).map(|b| (format!("{stem}.pdf"), b, n)).map_err(|e| e.to_string())
+                // «Print» of the project's views and sheets, written by the plugin that writes PDF.
+                let file = format!("{stem}.pdf");
+                let a = serde_json::json!({ "print": true, "items": items.iter().map(|i| i.0).collect::<Vec<_>>(), "reverse": reverse });
+                let mut s = bimopen_engine::Session::with_document(doc);
+                match s.export_external(&file, &a) {
+                    Some(r) => r.map(|b| (file, b, n)).map_err(|e| e.to_string()),
+                    None => Err(bimopen_i18n::trf("formato non supportato: {what}", &[("what", &".pdf")]).to_string()),
+                }
             });
             match pdf {
                 Ok((file, b, n)) => Printed {
