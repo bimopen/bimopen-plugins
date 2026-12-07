@@ -441,3 +441,158 @@ pub fn rooms(doc: &Document, data: &Value, w: &mut IfcWriter) {
         }
     }
 }
+
+/// Curtain walls: each aggregates its panels (plates, or doors and windows) and mullions
+/// (members).
+pub fn curtain_walls(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::r;
+    use bimopen_model::Category;
+    if w.class(Category::Kind("Wall")).is_none() {
+        return;
+    }
+    let (panel_cat, mullion_cat) = (Category::Kind("CurtainPanel"), Category::Kind("CurtainMullion"));
+    let body = w.body;
+    let (panels, mullions) = (w.class(panel_cat).is_some(), w.class(mullion_cat).is_some());
+    for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "curtain") {
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let gid = w.guid_of(doc, id, 0);
+        let cw = w.add(format!("IFCCURTAINWALL('{gid}',$,{},$,$,#{pl},$,{},.NOTDEFINED.)", s(&text(x, "type")), s(&text(x, "mark"))));
+        w.done.insert(id, cw);
+        w.contained.entry(Some(level)).or_default().push(cw);
+        let mut parts = Vec::new();
+        for p in x["panels"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|_| panels) {
+            let ppl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+            let shape = brep_of(w, body, &tris_of(p), elev);
+            let g = w.guid_of(doc, id, 0x5041_0000 + p["index"].as_u64().unwrap_or(0));
+            let pname = s(&text(p, "type"));
+            let (pw, ph) = (f(p, "width"), f(p, "height"));
+            parts.push(match p["kind"].as_str() {
+                Some("door") => w.add(format!("IFCDOOR('{g}',$,{pname},$,$,#{ppl},#{shape},$,{},{},.DOOR.,.SINGLE_SWING_LEFT.,$)", r(ph), r(pw))),
+                Some("window") => w.add(format!("IFCWINDOW('{g}',$,{pname},$,$,#{ppl},#{shape},$,{},{},.WINDOW.,.SINGLE_PANEL.,$)", r(ph), r(pw))),
+                _ => w.element(panel_cat, format!("IFCPLATE('{g}',$,{pname},$,$,#{ppl},#{shape},$,.CURTAIN_PANEL.)")),
+            });
+        }
+        for m in x["mullions"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|_| mullions) {
+            let mpl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+            let shape = brep_of(w, body, &tris_of(m), elev);
+            let g = w.guid_of(doc, id, 0x4d55_0000 + m["index"].as_u64().unwrap_or(0));
+            parts.push(w.element(mullion_cat, format!("IFCMEMBER('{g}',$,{},$,$,#{mpl},#{shape},$,.MULLION.)", s(&text(m, "type")))));
+        }
+        if !parts.is_empty() {
+            w.rel(id.0 ^ 0x4357, "IFCRELAGGREGATES", format!("#{cw},({})", refs(&parts)));
+        }
+    }
+}
+
+fn raised_tris(x: &Value, dz: f64) -> Vec<[V3; 3]> {
+    tris_of(x)
+        .into_iter()
+        .map(|t| {
+            t.map(|mut p| {
+                p.z += dz;
+                p
+            })
+        })
+        .collect()
+}
+
+/// Stairs: an IfcStair aggregating its flights and landings (a ramp: an IfcRamp, its runs
+/// IfcRampFlight); railings on their own; a multistory one in each storey it is repeated in.
+pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::r;
+    use bimopen_model::Category;
+    let (stair_cat, ramp_cat, railing_cat) = (Category::Kind("Stair"), Category::Kind("Ramp"), Category::Kind("Railing"));
+    let body = w.body;
+    let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
+    for x in items.iter().filter(|x| x["kind"] == "stair") {
+        let id = id_of(x, "id");
+        let ramp = x["ramp"].as_bool().unwrap_or(false);
+        let cat = if ramp { ramp_cat } else { stair_cat };
+        if w.class(cat).is_none() {
+            continue;
+        }
+        let name = text(x, "type");
+        let flights = x["flights"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        let turn = (flights.len() == 2).then(|| v2(&flights[0]["dir"]).dot(v2(&flights[1]["dir"])));
+        let kind = match (flights.len(), turn) {
+            (1, _) => ".STRAIGHT_RUN_STAIR.",
+            (2, Some(d)) if d < -0.9 => ".HALF_TURN_STAIR.",
+            (2, Some(d)) if d.abs() < 0.1 => ".QUARTER_TURN_STAIR.",
+            (2, Some(d)) if d > 0.9 => ".STRAIGHT_RUN_STAIR.",
+            _ => ".USERDEFINED.",
+        };
+        for (k, sv) in x["storeys"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().enumerate() {
+            let (base, dz) = (ElementId(sv[0].as_u64().unwrap_or(0)), sv[1].as_f64().unwrap_or(0.0));
+            let Some(&(_, storey_pl, elev)) = w.storeys.get(&base) else { continue };
+            let key = id.0 ^ ((k as u64) << 40);
+            let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+            let g = w.guid_of(doc, id, (k as u64) << 40);
+            let stair = if ramp {
+                let kind = match (flights.len(), turn) {
+                    (1, _) => ".STRAIGHT_RUN_RAMP.",
+                    (2, Some(d)) if d < -0.9 => ".HALF_TURN_RAMP.",
+                    (2, Some(d)) if d.abs() < 0.1 => ".QUARTER_TURN_RAMP.",
+                    (2, Some(d)) if d > 0.9 => ".TWO_STRAIGHT_RUN_RAMP.",
+                    _ => ".USERDEFINED.",
+                };
+                w.element(ramp_cat, format!("IFCRAMP('{g}',$,{},$,$,#{pl},$,{},{kind})", s(&name), s(&text(x, "mark"))))
+            } else {
+                w.element(stair_cat, format!("IFCSTAIR('{g}',$,{},$,$,#{pl},$,{},{kind})", s(&name), s(&text(x, "mark"))))
+            };
+            if k == 0 {
+                w.done.insert(id, stair);
+            }
+            w.contained.entry(Some(base)).or_default().push(stair);
+            let mut parts = Vec::new();
+            for (i, fl) in flights.iter().enumerate() {
+                let fpl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+                let shape = brep_of(w, body, &raised_tris(fl, dz), elev);
+                let g = w.guid_of(doc, id, ((k as u64) << 40) ^ (0x5346_0000 + i as u64));
+                if ramp {
+                    parts.push(w.add(format!("IFCRAMPFLIGHT('{g}',$,{},$,$,#{fpl},#{shape},$,.STRAIGHT.)", s(&format!("{name} {}", i + 1)))));
+                    continue;
+                }
+                let risers = fl["risers"].as_u64().unwrap_or(0);
+                parts.push(w.add(format!(
+                    "IFCSTAIRFLIGHT('{g}',$,{},$,$,#{fpl},#{shape},$,{},{},{},{},.STRAIGHT.)",
+                    s(&format!("{name} {}", i + 1)),
+                    risers,
+                    risers.saturating_sub(1),
+                    r(f(fl, "riser")),
+                    r(f(fl, "tread"))
+                )));
+            }
+            for (i, lm) in x["landings"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().enumerate() {
+                let lpl = w.placement(Some(pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+                let wrapped = serde_json::json!({ "tris": lm });
+                let shape = brep_of(w, body, &raised_tris(&wrapped, dz), elev);
+                let g = w.guid_of(doc, id, ((k as u64) << 40) ^ (0x534c_0000 + i as u64));
+                parts.push(w.add(format!("IFCSLAB('{g}',$,{},$,$,#{lpl},#{shape},$,.LANDING.)", s(&format!("{name} {}", bimopen_i18n::tr("Pianerottolo"))))));
+            }
+            if !parts.is_empty() {
+                w.rel(key ^ 0x5341, "IFCRELAGGREGATES", format!("#{stair},({})", refs(&parts)));
+            }
+        }
+    }
+    if w.class(railing_cat).is_none() {
+        return;
+    }
+    for x in items.iter().filter(|x| x["kind"] == "railing") {
+        let id = id_of(x, "id");
+        for (k, sv) in x["storeys"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().enumerate() {
+            let (level, dz) = (ElementId(sv[0].as_u64().unwrap_or(0)), sv[1].as_f64().unwrap_or(0.0));
+            let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+            let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+            let shape = brep_of(w, body, &raised_tris(x, dz), elev);
+            let g = w.guid_of(doc, id, (k as u64) << 40);
+            let kind = if x["hosted"].as_bool().unwrap_or(false) { ".HANDRAIL." } else { ".GUARDRAIL." };
+            let el = w.element(railing_cat, format!("IFCRAILING('{g}',$,{},$,$,#{pl},#{shape},{},{kind})", s(&text(x, "type")), s(&text(x, "mark"))));
+            if k == 0 {
+                w.done.insert(id, el);
+            }
+            w.contained.entry(Some(level)).or_default().push(el);
+        }
+    }
+}
