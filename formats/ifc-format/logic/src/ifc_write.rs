@@ -384,29 +384,3 @@ pub fn r(v: f64) -> String {
 pub fn bool_(b: bool) -> &'static str {
     if b { ".T." } else { ".F." }
 }
-
-/// A tool's exporter: writes its elements (marking them in `done`). Stage 0 runs before stage 1
-/// (hosts before what fills their openings).
-pub struct IfcExporter {
-    /// When it runs (stage 0 first).
-    pub stage: u8,
-    /// What it writes.
-    pub write: fn(&Document, &mut IfcWriter),
-}
-
-static EXPORTERS: std::sync::RwLock<Vec<&'static IfcExporter>> = std::sync::RwLock::new(Vec::new());
-
-/// Adds a tool's exporter (once).
-pub fn register_ifc_exporter(e: &'static IfcExporter) {
-    let mut v = EXPORTERS.write().unwrap_or_else(|e| e.into_inner());
-    if !v.iter().any(|x| std::ptr::eq(*x, e)) {
-        v.push(e);
-    }
-}
-
-/// The registered exporters, by stage.
-pub fn ifc_exporters() -> Vec<&'static IfcExporter> {
-    let mut v = EXPORTERS.read().unwrap_or_else(|e| e.into_inner()).clone();
-    v.sort_by_key(|e| e.stage);
-    v
-}
