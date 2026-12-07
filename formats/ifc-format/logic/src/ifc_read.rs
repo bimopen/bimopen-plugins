@@ -46,7 +46,7 @@ const NOT_PHYSICAL: [&str; 10] = [
 ];
 
 /// What an import read and made, for the notes and for testing it over sample files.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ImportReport {
     /// The products with a shape, by class.
     pub products: BTreeMap<String, usize>,
@@ -69,6 +69,7 @@ pub struct ImportReport {
 }
 
 /// A room read from a space: its level's storey, where it is, number and name.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct ISpace {
     /// Its storey (the file's entity number).
     pub storey: Option<u32>,
@@ -83,6 +84,7 @@ pub struct ISpace {
 }
 
 /// A product kept as its geometry.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct IShape {
     /// Its storey (the file's entity number).
     pub storey: Option<u32>,
@@ -287,6 +289,7 @@ fn products(s: &Step) -> Vec<u64> {
 
 /// What an IFC file holds for an import: its storeys, the spaces and the shapes kept as
 /// geometry.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Read {
     pub levels: Vec<(u32, String, f64)>,
     pub spaces: Vec<ISpace>,
