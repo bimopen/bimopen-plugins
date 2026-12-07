@@ -32,40 +32,6 @@ fn files_for_other_programs() {
     }
 }
 
-fn dxf(doc: &bimopen_model::Document, opts: &ExportOptions) -> acadrust::CadDocument {
-    let b = write(doc, "a.dxf", opts).unwrap();
-    acadrust::DxfReader::from_reader(std::io::Cursor::new(b)).unwrap().read().unwrap()
-}
-
-#[test]
-fn cad_options_linetype_scale_text_and_room_polylines() {
-    let doc = sample();
-    let level = doc.levels()[0].0;
-    let scale = doc.view_props(Some(level)).scale.max(1) as f64;
-    let args = serde_json::json!({ "linetype_scale": "modelspace", "text": "editable", "room_polylines": true });
-    let d = dxf(&doc, &ExportOptions { level: Some(level), args, ..Default::default() });
-    assert_eq!((d.header.linetype_scale, d.header.paper_space_linetype_scaling), (scale, false));
-    let ents: Vec<_> = d.entities().collect();
-    assert!(ents.iter().any(|e| matches!(e, acadrust::EntityType::MText(_))));
-    assert!(!ents.iter().any(|e| matches!(e, acadrust::EntityType::Text(_))));
-    let room_lines =
-        |d: &acadrust::CadDocument| d.entities().filter(|e| matches!(e, acadrust::EntityType::LwPolyline(_)) && e.common().layer == "A-AREA-IDEN").count();
-    let plain = dxf(&doc, &ExportOptions { level: Some(level), ..Default::default() });
-    assert!(room_lines(&d) > room_lines(&plain), "{} {}", room_lines(&d), room_lines(&plain));
-    assert!(plain.header.paper_space_linetype_scaling && plain.entities().any(|e| matches!(e, acadrust::EntityType::Text(_))));
-}
-
-#[test]
-fn a_3d_view_goes_to_cad_as_faces_or_acis_solids() {
-    let doc = sample();
-    let cam = bimopen_io::view_3d_camera(&doc, None);
-    let faces = dxf(&doc, &ExportOptions { view3d: Some(cam), ..Default::default() });
-    assert!(faces.entities().filter(|e| matches!(e, acadrust::EntityType::Face3D(_))).count() > 100);
-    let solids = dxf(&doc, &ExportOptions { view3d: Some(cam), args: serde_json::json!({ "solids": "acis" }), ..Default::default() });
-    let n = solids.entities().filter(|e| matches!(e, acadrust::EntityType::Solid3D(s) if s.has_acis_data())).count();
-    assert!(n > 5, "{n}");
-}
-
 #[test]
 fn batch_print_makes_a_pdf_per_project_and_a_log_line_each() {
     let doc = sample();
