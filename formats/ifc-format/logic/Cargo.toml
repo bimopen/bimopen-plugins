@@ -15,6 +15,8 @@ workspace = true
 [dependencies]
 bimopen-geom = { workspace = true }
 bimopen-model = { workspace = true }
+bimopen-imported-shape = { workspace = true }
 bimopen-i18n = { workspace = true }
 serde_json = { workspace = true }
+serde = { workspace = true }
 bimopen-step-file = { workspace = true }

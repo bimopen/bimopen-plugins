@@ -1151,7 +1151,6 @@ fn fan(m: &mut Mesh, poly: &[V3]) {
     }
 }
 
-
 /// A tube of radius `r` along a path.
 fn sweep_disk(m: &mut Mesh, path: &[V3], r: f64) {
     if path.len() < 2 || r <= 0.0 {
