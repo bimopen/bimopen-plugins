@@ -15,7 +15,14 @@ mod plugin {
         fn manifest() -> String {
             crate::manifest()
         }
-        fn run(id: String, _args: String) -> Result<String, String> {
+        fn run(id: String, args: String) -> Result<String, String> {
+            if id == "mesh-import" {
+                let a: serde_json::Value = serde_json::from_str(&args).unwrap_or_default();
+                let path = a["path"].as_str().ok_or("no file")?;
+                let (cmd, msg) = crate::import_args(path, &document::read_file(path)?, &a)?;
+                document::run("importmesh", &cmd.to_string());
+                return Ok(msg);
+            }
             let parts = crate::parse(&document::query("parts", "{}")?);
             let (name, bytes) = match id.as_str() {
                 "mesh-obj" => ("model.obj", crate::obj(&parts)),
@@ -38,6 +45,7 @@ mod plugin {
 }
 
 pub mod fbx;
+pub mod read;
 pub mod step;
 
 use serde_json::{Value, json};
@@ -80,7 +88,12 @@ pub fn parse(json: &str) -> Vec<Part> {
 pub fn manifest() -> String {
     json!({
         "panel": { "label": "Mesh export" },
+        "formats": [
+            { "name": "STL", "extensions": ["stl"], "import": "mesh-import" },
+            { "name": "OBJ", "extensions": ["obj"], "import": "mesh-import" }
+        ],
         "commands": [
+            { "id": "mesh-import", "label": "Mesh import", "place": "none", "tip": "" },
             { "id": "mesh-obj", "label": "OBJ…", "place": "export", "tip": "The 3D view as a Wavefront OBJ mesh, one group per element" },
             { "id": "mesh-stl", "label": "STL…", "place": "export", "tip": "The 3D view's triangles as a binary STL, in millimetres" },
             { "id": "mesh-step", "label": "STEP…", "place": "export", "tip": "The 3D view as a STEP file of faceted solids, one per element" },
@@ -157,4 +170,29 @@ pub fn stl(parts: &[Part]) -> Vec<u8> {
         o.extend_from_slice(&[0, 0]);
     }
     o
+}
+
+/// The `importmesh` command for the file at `path`: its objects, the format's name and the import's
+/// options (level, offset, unit or factor, link); and what to say.
+pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(Value, String), String> {
+    let ext = path.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let (format, objs) = match ext.as_str() {
+        "stl" => ("STL", read::read_stl(bytes)?),
+        "obj" => ("OBJ", read::read_obj(bytes)?),
+        _ => return Err(format!("not a mesh file: {path}")),
+    };
+    let tris: usize = objs.iter().map(|o| o.1.len()).sum();
+    // The file's name as the user chose it (the host may pass a copy at `path`).
+    let name = a["name"].as_str().unwrap_or(path);
+    let mut cmd = json!({ "name": name, "format": format, "parts": objs });
+    for k in ["level", "offset", "unit", "factor", "link"] {
+        if !a[k].is_null() {
+            cmd[k] = a[k].clone();
+        }
+    }
+    // Millimetres when the import names no unit, as for the other mesh files.
+    if a["unit"].is_null() && a["factor"].is_null() {
+        cmd["unit"] = json!("mm");
+    }
+    Ok((cmd, format!("{}: {} objects, {tris} triangles", name.rsplit(['/', '\\']).next().unwrap_or(name), objs.len())))
 }

@@ -1,0 +1,1 @@
+{ "id": "mesh-formats", "version": "0.1.0", "api": "0.4", "world": "command", "name": "Mesh formats (OBJ, STL, STEP, FBX)", "license": "AGPL-3.0-or-later" }

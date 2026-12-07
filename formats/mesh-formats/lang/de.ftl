@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# mesh-export plugin strings: `id = text`; ids from the English text.
+# mesh-formats plugin strings: `id = text`; ids from the English text.
 s000 = Netz-Export
 s001 = Die 3D-Ansicht als STEP-Datei facettierter Volumenkörper, einer je Element
 s002 = Die 3D-Ansicht als Wavefront-OBJ-Netz, eine Gruppe je Element

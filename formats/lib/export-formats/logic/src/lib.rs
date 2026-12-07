@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Export formats as format plugins: 3D (SAT; OBJ, STL, STEP and FBX are the external mesh-export plugin), 2D (DGN, DWFx), web pages
+//! Export formats as format plugins: 3D (SAT; OBJ, STL, STEP and FBX are the external mesh-formats plugin), 2D (DGN, DWFx), web pages
 //! (HTML views, room/area report) and energy analysis (gbXML).
 
 pub mod batch;

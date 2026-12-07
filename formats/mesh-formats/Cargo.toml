@@ -1,9 +1,9 @@
 [package]
-name = "mesh-export"
+name = "mesh-formats"
 version = "0.1.0"
 edition = "2024"
 license = "AGPL-3.0-or-later"
-description = "BIMopen external plugin: OBJ and STL export of the 3D view"
+description = "BIMopen external plugin: OBJ, STL, STEP and FBX export and import"
 publish = false
 
 

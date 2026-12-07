@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# mesh-export plugin strings: `id = text`; ids from the English text.
+# mesh-formats plugin strings: `id = text`; ids from the English text.
 s000 = 메시 내보내기
 s001 = 3D 뷰를 면 처리된 솔리드의 STEP 파일로, 요소마다 하나
 s002 = 3D 뷰를 Wavefront OBJ 메시로, 요소마다 한 그룹

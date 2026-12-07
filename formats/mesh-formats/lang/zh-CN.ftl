@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# mesh-export plugin strings: `id = text`; ids from the English text.
+# mesh-formats plugin strings: `id = text`; ids from the English text.
 s000 = 网格导出
 s001 = 将三维视图导出为小平面实体的 STEP 文件，每个图元一个
 s002 = 将三维视图导出为 Wavefront OBJ 网格，每个图元一组
