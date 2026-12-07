@@ -29,15 +29,15 @@ fn files_for_other_programs() {
     }
 }
 
+/// Each project of the job gets a log line; with no plugin writing PDF loaded here (the UI test
+/// loads drawing-formats and prints), a readable project fails on the format, a broken one on reading.
 #[test]
-fn batch_print_makes_a_pdf_per_project_and_a_log_line_each() {
+fn batch_print_logs_a_line_per_project() {
     let doc = sample();
     let bpr = write(&doc, "a.bpr", &ExportOptions::default()).unwrap();
-    let job = vec![("uno.bpr".to_string(), bpr.clone()), ("rotto.bpr".to_string(), b"no".to_vec()), ("due.bpr".to_string(), bpr)];
+    let job = vec![("uno.bpr".to_string(), bpr), ("rotto.bpr".to_string(), b"no".to_vec())];
     let done = bimopen_export_formats_logic::batch::print(&job, "", false);
-    assert_eq!(done.len(), 3);
-    let (name, pdf) = done[0].pdf.as_ref().expect("printed");
-    assert!(name == "uno.pdf" && pdf.starts_with(b"%PDF"));
+    assert_eq!(done.len(), 2);
+    assert!(done[0].pdf.as_ref().is_err_and(|e| e.contains(".pdf")) && done[0].log.starts_with("uno.bpr"));
     assert!(done[1].pdf.is_err() && done[1].log.starts_with("rotto.bpr"));
-    assert!(done[2].pdf.is_ok());
 }

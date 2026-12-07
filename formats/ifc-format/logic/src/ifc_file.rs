@@ -309,9 +309,9 @@ fn phase_properties(w: &mut IfcWriter, e: &Value, entity: u64, class: &str, phas
     if let Some(status) = bimopen_model::phase_status(c, d, phase) {
         w.property(entity, &common_pset(&class.to_uppercase()), "Status", format!("IFCLABEL('{}')", status.ifc()));
     }
-    let t = |k: &str| e[k].as_str().unwrap_or("").to_string();
-    w.property(entity, "BIMopen_Phases", "PhaseCreated", format!("IFCLABEL({})", s(&t("created_name"))));
-    w.property(entity, "BIMopen_Phases", "PhaseDemolished", format!("IFCLABEL({})", s(&t("demolished_name"))));
+    let field = |k: &str| e[k].as_str().unwrap_or("").to_string();
+    w.property(entity, "BIMopen_Phases", "PhaseCreated", format!("IFCLABEL({})", s(&field("created_name"))));
+    w.property(entity, "BIMopen_Phases", "PhaseDemolished", format!("IFCLABEL({})", s(&field("demolished_name"))));
 }
 
 /// The common property set of an IFC class, by the standard's naming.

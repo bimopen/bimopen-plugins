@@ -86,9 +86,9 @@ impl IfcWriter {
         let mut material_defs = BTreeMap::new();
         for m in p["materials"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
             let c = |i: usize| m["color"][i].as_u64().unwrap_or(0) as u8;
-            let t = |k: &str| m[k].as_str().unwrap_or("").to_string();
-            let v = (t("name"), t("description"), t("class"), [c(0), c(1), c(2)], m["transparency"].as_u64().unwrap_or(0) as u8);
-            material_defs.entry(t("name").trim().to_ascii_lowercase()).or_insert(v);
+            let field = |k: &str| m[k].as_str().unwrap_or("").to_string();
+            let v = (field("name"), field("description"), field("class"), [c(0), c(1), c(2)], m["transparency"].as_u64().unwrap_or(0) as u8);
+            material_defs.entry(field("name").trim().to_ascii_lowercase()).or_insert(v);
         }
         let categories = p["categories"]
             .as_object()
