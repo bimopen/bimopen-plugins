@@ -11,5 +11,8 @@ pub mod solids;
 
 /// Registers the DWG / DXF export format.
 pub fn register() {
-    bimopen_io::format::register(&export::FORMAT);
+    bimopen_io::format::register_group(&GROUP);
 }
+
+/// The plugin's formats, as Add-Ins lists them.
+pub static GROUP: bimopen_io::format::FormatGroup = bimopen_io::format::FormatGroup { id: "cad-formats", formats: &[&export::FORMAT] };
