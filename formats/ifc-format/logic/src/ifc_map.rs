@@ -637,7 +637,8 @@ pub fn site(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let shape = brep_of(w, body, &tris_of(x), elev);
         let g = w.guid_of(doc, id, 0);
-        let slab = w.element(Category::BuildingPad, format!("IFCSLAB('{g}',$,{},$,$,#{pl},#{shape},{},.BASESLAB.)", s(&text(x, "type_name")), s(&text(x, "mark"))));
+        let slab =
+            w.element(Category::BuildingPad, format!("IFCSLAB('{g}',$,{},$,$,#{pl},#{shape},{},.BASESLAB.)", s(&text(x, "type_name")), s(&text(x, "mark"))));
         w.done.insert(id, slab);
         w.contained.entry(Some(level)).or_default().push(slab);
     }
@@ -745,5 +746,101 @@ pub fn fills(doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
         };
         let ty = w.add(line);
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
+    }
+}
+
+/// The cuts of floors, roofs and ceilings: each an IfcOpeningElement voiding its exported host,
+/// as tall as the part of the host it cuts, plumb or leaning as cut.
+pub fn cuts(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    let body = w.body;
+    let by_host: std::collections::BTreeMap<u64, &Value> =
+        data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "cuts").filter_map(|x| Some((x["id"].as_u64()?, x))).collect();
+    for (host, host_el) in w.done.clone() {
+        let Some(x) = by_host.get(&host.0) else { continue };
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&id_of(x, "level")) else { continue };
+        for c in x["cuts"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            let (z0, z1) = (f(c, "z0"), f(c, "z1"));
+            let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+            let shape = match c["outline"].as_array() {
+                Some(o) => {
+                    let pts: Vec<V2> = o.iter().map(v2).collect();
+                    w.extrusion(body, &pts, z0 - elev, z1 - z0, false)
+                }
+                None => brep_of(w, body, &tris_of(c), elev),
+            };
+            let cid = id_of(c, "id");
+            let g = w.guid_of(doc, cid, host.0 ^ 0x4f54);
+            let name = match c["by"].as_str() {
+                Some("shaft") => bimopen_i18n::tr("Apertura cavedio"),
+                Some("cut") => bimopen_i18n::tr("Taglio apertura"),
+                _ => bimopen_i18n::tr("Apertura"),
+            };
+            let opening = w.add(format!("IFCOPENINGELEMENT('{g}',$,{},$,$,#{pl},#{shape},{},.OPENING.)", s(name), s(&text(c, "mark"))));
+            w.rel(cid.0 ^ host.0 ^ 0x4f55, "IFCRELVOIDSELEMENT", format!("#{host_el},#{opening}"));
+        }
+    }
+}
+
+/// Imported shapes and their families' instances: their triangles as tessellations, as the class
+/// of their category (building element proxies while generic models), the class or family they
+/// came from as their object type.
+pub fn shapes(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use crate::ifc_write::r;
+    use bimopen_model::Category;
+    let body = w.body;
+    for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "shape") {
+        let Ok(cat) = serde_json::from_value::<Category>(x["category"].clone()) else { continue };
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let class = if cat == Category::GenericModel {
+            Some("IfcBuildingElementProxy".to_string())
+        } else {
+            match w.class(cat) {
+                Some(c) => Some(c),
+                None => continue,
+            }
+        };
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let mut items = Vec::new();
+        for part in x["parts"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
+            let tris = part["tris"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            if tris.is_empty() {
+                continue;
+            }
+            let coords: Vec<String> = part["points"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+                .iter()
+                .map(|p| format!("({},{},{})", r(p[0].as_f64().unwrap_or(0.0)), r(p[1].as_f64().unwrap_or(0.0)), r(p[2].as_f64().unwrap_or(0.0) - elev)))
+                .collect();
+            let list = w.add(format!("IFCCARTESIANPOINTLIST3D(({}))", coords.join(",")));
+            let tl: Vec<String> = tris
+                .iter()
+                .map(|t| format!("({},{},{})", t[0].as_u64().unwrap_or(0) + 1, t[1].as_u64().unwrap_or(0) + 1, t[2].as_u64().unwrap_or(0) + 1))
+                .collect();
+            let item = w.add(format!("IFCTRIANGULATEDFACESET(#{list},$,$,({}),$)", tl.join(",")));
+            if let Some(c) = part["color"].as_array() {
+                let ch = |i: usize| c.get(i).and_then(Value::as_u64).unwrap_or(0) as f64;
+                let [cr, cg, cb] = [ch(0), ch(1), ch(2)].map(|c| r(c / 255.0));
+                let colour = w.add(format!("IFCCOLOURRGB($,{cr},{cg},{cb})"));
+                let rendering = w.add(format!("IFCSURFACESTYLERENDERING(#{colour},{},$,$,$,$,$,$,.NOTDEFINED.)", r(1.0 - ch(3) / 255.0)));
+                let style = w.add(format!("IFCSURFACESTYLE($,.BOTH.,(#{rendering}))"));
+                w.add(format!("IFCSTYLEDITEM(#{item},(#{style}),$)"));
+            }
+            items.push(item);
+        }
+        if items.is_empty() {
+            continue;
+        }
+        let rep = w.add(format!("IFCSHAPEREPRESENTATION(#{body},'Body','Tessellation',({}))", refs(&items)));
+        let shape = w.add(format!("IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))"));
+        let g = w.guid_of(doc, id, 0);
+        let entity = class.unwrap_or_default().to_ascii_uppercase();
+        let tail = if matches!(entity.as_str(), "IFCDOOR" | "IFCWINDOW") { "$,$,$,$,$" } else { "$" };
+        let line = format!("{entity}('{g}',$,{},$,{},#{pl},#{shape},{},{tail})", s(&text(x, "name")), s(&text(x, "object_type")), s(&text(x, "mark")));
+        let el = if cat == Category::GenericModel { w.add(line) } else { w.element(cat, line) };
+        w.done.insert(id, el);
+        w.contained.entry(Some(level)).or_default().push(el);
     }
 }
