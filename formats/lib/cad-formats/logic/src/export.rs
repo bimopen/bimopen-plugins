@@ -201,122 +201,22 @@ pub fn category_key(c: Category) -> String {
 /// The layer of an item: the project's export layers, else by its category (the usual AIA
 /// names).
 pub fn cad_layer(doc: &Document, it: &Item) -> String {
-    use Category as C;
-    let cat = it.id.and_then(|id| doc.get(id)).map(|e| e.category(doc));
-    // A modifier first: the category's cut or projection lines on their own layer.
-    let modifier = if it.pen == bimopen_regen::plan::Pen::Cut { "cut" } else { "projection" };
-    if let Some(name) = cat.and_then(|c| doc.extras.get(LAYER_MAP)?.get(format!("{}:{modifier}", category_key(c)))?.as_str().map(str::to_string)) {
-        return name;
-    }
-    if let Some(name) = cat.and_then(|c| doc.extras.get(LAYER_MAP)?.get(category_key(c))?.as_str().map(str::to_string)) {
-        return name;
-    }
-    if let Some(C::ModelLine) = cat {
-        // A 3D line on the model layer of its line style.
-        let style = it.id.and_then(|id| bimopen_model_line_logic::kind::model_line(doc, id)).map(|l| doc.type_name(l.line_style)).unwrap_or_default();
-        return format!("A-MODL-{}", ascii_layer(&style));
-    }
-    match cat {
-        Some(c) => aia_layer(c),
-        None if matches!(it.prim, Prim::Text { .. }) => "A-ANNO-TEXT".into(),
-        None if matches!(it.pen, Pen::Grid) => "S-GRID".into(),
-        None => "0".into(),
-    }
+    let e = it.id.and_then(|id| doc.get(id));
+    let cat = e.map(|e| e.category(doc)).map(|c| (category_key(c), c.label()));
+    let style = e.filter(|e| e.category(doc) == Category::ModelLine).and_then(|e| e.type_id()).map(|t| doc.type_name(t));
+    bimopen_cad_layers::cad_layer(
+        doc.extras.get(LAYER_MAP),
+        cat.as_ref().map(|(k, l)| (k.as_str(), *l)),
+        style.as_deref(),
+        it.pen == Pen::Cut,
+        matches!(it.prim, Prim::Text { .. }),
+        matches!(it.pen, Pen::Grid),
+    )
 }
 
 /// A category's layer by the usual AIA names (discipline, major group, minor group).
 pub fn aia_layer(cat: Category) -> String {
-    use Category as C;
-    let name = match cat {
-        C::Kind(k) => match k {
-            "Wall" => "A-WALL",
-            "Door" => "A-DOOR",
-            "Window" => "A-GLAZ",
-            "CurtainPanel" => "A-GLAZ-CWMG",
-            "CurtainMullion" => "A-GLAZ-MULL",
-            "Floor" => "A-FLOR",
-            "Stair" => "A-FLOR-STRS",
-            "Ramp" => "A-FLOR-RAMP",
-            "Railing" => "A-FLOR-HRAL",
-            "Column" | "ArchColumn" => "S-COLS",
-            "Beam" => "S-BEAM",
-            "Room" | "RoomSeparation" => "A-AREA-IDEN",
-            _ => return format!("A-{}", ascii_layer(C::Kind(k).label())),
-        },
-        C::Roof => "A-ROOF",
-        C::Furniture => "I-FURN",
-        C::Plumbing => "P-SANR-FIXT",
-        C::Casework => "A-FLOR-CASE",
-        C::GenericModel => "A-GENM",
-        C::ModelLine => "A-MODL",
-        C::Area | C::AreaBoundary => "A-AREA",
-        C::Grid => "S-GRID",
-        C::Level => "A-ANNO-LEVL",
-        C::Dimension => "A-ANNO-DIMS",
-        C::TextNote => "A-ANNO-TEXT",
-        C::Tag => "A-ANNO-TAGS",
-        C::DetailLine | C::DetailComponent | C::RepeatingDetail | C::Insulation => "A-DETL",
-        C::FilledRegion => "A-DETL-PATT",
-        C::SectionView | C::DetailView => "A-ANNO-SYMB",
-        C::RefPlane => "A-ANNO-REFR",
-        C::TitleBlock => "A-ANNO-TTLB",
-        C::Viewport => "A-ANNO-VPRT",
-        C::CadImport => "A-XREF",
-        other => return format!("A-{}", ascii_layer(other.label())),
-    };
-    name.to_string()
+    bimopen_cad_layers::aia_layer(&category_key(cat), cat.label())
 }
 
-/// A layer naming standard of «Export layers».
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LayerStandard {
-    /// AIA: discipline, major and minor group (`A-WALL`).
-    Aia,
-    /// ISO 13567: fixed fields agent (2), element (6), presentation (2) (`A-WALL--M-`).
-    Iso13567,
-    /// BS 1192: role, classification, presentation and description (`A-WALL-M_Walls`).
-    Bs1192,
-}
-
-impl LayerStandard {
-    /// The standard of a command's key.
-    pub fn parse(key: &str) -> Option<LayerStandard> {
-        match key.to_ascii_lowercase().replace([' ', '_', '-'], "").as_str() {
-            "aia" => Some(LayerStandard::Aia),
-            "iso13567" | "iso" => Some(LayerStandard::Iso13567),
-            "bs1192" | "bs" => Some(LayerStandard::Bs1192),
-            _ => None,
-        }
-    }
-
-    /// A category's layer by this standard, derived from its AIA fields.
-    pub fn layer(self, cat: Category) -> String {
-        let aia = aia_layer(cat);
-        let mut parts = aia.splitn(3, '-');
-        let (agent, major, minor) = (parts.next().unwrap_or("A"), parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-        match self {
-            LayerStandard::Aia => aia,
-            LayerStandard::Iso13567 => {
-                let element: String = format!("{major}{minor}").chars().chain(std::iter::repeat('-')).take(6).collect();
-                format!("{:-<2}{element}M-", agent)
-            }
-            LayerStandard::Bs1192 => format!("{agent}-{major}-M_{}", category_key(cat)),
-        }
-    }
-}
-
-/// A category's name as layer letters: upper case, no accents, no spaces.
-pub fn ascii_layer(label: &str) -> String {
-    label
-        .chars()
-        .map(|c| match c {
-            'à' | 'á' => 'A',
-            'è' | 'é' => 'E',
-            'ì' | 'í' => 'I',
-            'ò' | 'ó' => 'O',
-            'ù' | 'ú' => 'U',
-            c if c.is_ascii_alphanumeric() => c.to_ascii_uppercase(),
-            _ => '-',
-        })
-        .collect()
-}
+pub use bimopen_cad_layers::{LayerStandard, ascii_layer};

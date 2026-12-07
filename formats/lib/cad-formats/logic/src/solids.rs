@@ -16,7 +16,6 @@ pub fn parts(doc: &Document, eo: &ExportOptions) -> Vec<Part> {
 
 pub use bimopen_geom::triangle_normal as normal;
 
-
 /// A name safe in the formats' identifiers: letters, digits and `_`.
 pub fn ident(s: &str) -> String {
     let o: String = s.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();

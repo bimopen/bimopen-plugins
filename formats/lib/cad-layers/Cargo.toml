@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "bimopen-cad-layers"
+description = "BIMopen CAD layer names of the 2D exports (export layers, AIA, ISO 13567, BS 1192)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
