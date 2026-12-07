@@ -27,8 +27,3 @@ pub fn register() {
 
 /// The plugin's formats, as Add-Ins lists them.
 pub static GROUP: bimopen_io::format::FormatGroup = bimopen_io::format::FormatGroup { id: "export-formats", formats: &[&REPORT] };
-
-/// An I/O error from a message.
-pub(crate) fn err(m: impl Into<String>) -> bimopen_io::IoError {
-    bimopen_io::IoError::Other(m.into())
-}
