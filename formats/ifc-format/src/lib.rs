@@ -23,15 +23,18 @@ mod plugin {
                 );
                 let (project, elements, bodies) = (q("model_project", "{}")?, q("model_elements", "{}")?, q("model_bodies", "{}")?);
                 let mut options = q("setting", r#"{"key":"ifc_export"}"#)?;
+                // The export's own options (`args` of the command `export`) over the project's.
                 let a: serde_json::Value = serde_json::from_str(&args).unwrap_or_default();
-                match (options.as_object_mut(), a.as_object()) {
+                let own = if a["args"].is_object() { a["args"].clone() } else { a.clone() };
+                match (options.as_object_mut(), own.as_object()) {
                     (Some(m), Some(o)) => m.extend(o.clone()),
-                    _ if a.is_object() => options = a.clone(),
+                    _ if own.is_object() => options = own.clone(),
                     _ => {}
                 }
                 let date = q("today", "{}")?.as_str().unwrap_or("").to_string();
                 let m = bimopen_ifc_format_logic::ifc_file::Model { project: &project, kinds: &kinds, elements: &elements, bodies: &bodies };
-                let file = a["file"].as_str().unwrap_or("model.ifc");
+                let path = a["path"].as_str().or(a["file"].as_str()).unwrap_or("model.ifc");
+                let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
                 document::save_file(file, bimopen_ifc_format_logic::ifc_file::write(&m, &options, file, &date).as_bytes());
                 return Ok(String::new());
             }
@@ -56,7 +59,7 @@ use serde_json::{Value, json};
 
 /// The plugin's commands: the import, not yet in any menu (the host's Import IFC is the way).
 pub fn manifest() -> String {
-    json!({ "commands": [{ "id": "ifc-import", "label": "IFC import", "place": "none", "tip": "" }, { "id": "ifc-export", "label": "IFC export", "place": "none", "tip": "" }] }).to_string()
+    json!({ "formats": [{ "name": "IFC", "extensions": ["ifc"], "export": "ifc-export" }], "commands": [{ "id": "ifc-import", "label": "IFC import", "place": "none", "tip": "" }, { "id": "ifc-export", "label": "IFC export", "place": "none", "tip": "" }] }).to_string()
 }
 
 /// `importifc`'s arguments for a file read here: the import's own (`a`) plus the read and schema.
