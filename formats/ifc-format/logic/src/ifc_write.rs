@@ -55,6 +55,8 @@ pub struct IfcWriter {
     uids: BTreeMap<ElementId, u128>,
     /// The project's materials by name: description, class, colour and transparency.
     material_defs: BTreeMap<String, (String, String, String, [u8; 3], u8)>,
+    /// The registered categories' IFC class and label, by key.
+    categories: BTreeMap<String, (Option<String>, String)>,
 }
 
 /// What the writer needs of the project (generic data, as a plugin queries it): its name, its
@@ -88,7 +90,12 @@ impl IfcWriter {
             let v = (t("name"), t("description"), t("class"), [c(0), c(1), c(2)], m["transparency"].as_u64().unwrap_or(0) as u8);
             material_defs.entry(t("name").trim().to_ascii_lowercase()).or_insert(v);
         }
+        let categories = p["categories"]
+            .as_object()
+            .map(|m| m.iter().map(|(k, v)| (k.clone(), (v["ifc"].as_str().map(str::to_string), v["label"].as_str().unwrap_or(k).to_string()))).collect())
+            .unwrap_or_default();
         IfcWriter {
+            categories,
             project_uid: hex(&p["project_uid"]),
             uids,
             material_defs,
@@ -121,6 +128,13 @@ impl IfcWriter {
     /// same in every export.
     pub fn guid_of(&self, _doc: &Document, id: ElementId, role: u64) -> String {
         self.guid_id(id, role)
+    }
+    /// A category's label, as the project's data gives it for the kinds' own ones.
+    pub fn category_label(&self, cat: Category) -> String {
+        match cat {
+            Category::Kind(k) => self.categories.get(k).map_or_else(|| cat.label().to_string(), |c| c.1.clone()),
+            _ => cat.label().to_string(),
+        }
     }
     /// The same from the project's data.
     pub fn guid_id(&self, id: ElementId, role: u64) -> String {
@@ -170,7 +184,10 @@ impl IfcWriter {
         match self.classes.get(key.as_str()).and_then(serde_json::Value::as_str) {
             Some(c) if c.eq_ignore_ascii_case("none") || c.is_empty() => None,
             Some(c) => Some(c.to_string()),
-            None => Some(cat.ifc_class().unwrap_or("IfcBuildingElementProxy").to_string()),
+            None => match cat {
+                Category::Kind(k) if self.categories.contains_key(k) => Some(self.categories[k].0.clone().unwrap_or_else(|| "IfcBuildingElementProxy".to_string())),
+                _ => Some(cat.ifc_class().unwrap_or("IfcBuildingElementProxy").to_string()),
+            },
         }
     }
     /// An element of a category, as its class says: the standard entity, or an

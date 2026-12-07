@@ -148,7 +148,7 @@ pub fn write(m: &Model, a: &Value, file: &str, date: &str) -> String {
             _ => "",
         };
         let g = w.guid_id(*id, 0);
-        let el = w.add(format!("{}('{g}',$,{},$,{tag},#{pl},#{pds},${attrs})", class.to_uppercase(), s(&format!("{}:{}", cat.label(), id.0))));
+        let el = w.add(format!("{}('{g}',$,{},$,{tag},#{pl},#{pds},${attrs})", class.to_uppercase(), s(&format!("{}:{}", w.category_label(cat), id.0))));
         w.contained.entry(level).or_default().push(el);
         w.done.insert(*id, el);
         classes.insert(*id, class);
