@@ -34,11 +34,9 @@ pub fn page(v: &View) -> Page {
                 Prim::Image { lo, hi, .. } => {
                     use base64::Engine as _;
                     let im = &p["image"];
-                    if let (Some(iw), Some(ih), Some(Ok(rgb))) = (
-                        im[0].as_u64(),
-                        im[1].as_u64(),
-                        im[2].as_str().map(|s| base64::engine::general_purpose::STANDARD.decode(s)),
-                    ) {
+                    if let (Some(iw), Some(ih), Some(Ok(rgb))) =
+                        (im[0].as_u64(), im[1].as_u64(), im[2].as_str().map(|s| base64::engine::general_purpose::STANDARD.decode(s)))
+                    {
                         page.image(iw as u32, ih as u32, rgb, *lo, *hi);
                     }
                 }

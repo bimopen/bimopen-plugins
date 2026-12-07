@@ -211,11 +211,7 @@ pub fn view(w: &Value) -> Result<View, String> {
                 .into_iter()
                 .flatten()
                 .map(|l| {
-                    l.as_array()
-                        .into_iter()
-                        .flatten()
-                        .map(|q| bimopen_geom::V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0)))
-                        .collect()
+                    l.as_array().into_iter().flatten().map(|q| bimopen_geom::V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0))).collect()
                 })
                 .collect(),
         })

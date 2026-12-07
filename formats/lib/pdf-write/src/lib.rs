@@ -155,4 +155,3 @@ fn run_length(data: &[u8]) -> Vec<u8> {
     out.push(128);
     out
 }
-
