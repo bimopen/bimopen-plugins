@@ -6,7 +6,7 @@
 use crate::ifc_step::encode as s;
 use crate::ifc_write::{IfcWriter, r, refs};
 use bimopen_geom::{V2, V3};
-use bimopen_model::{Category, Document, ElementId};
+use bimopen_model::{Category, ElementId};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -46,7 +46,7 @@ fn brep(w: &mut IfcWriter, ctx: u64, v: &Value, z0: f64) -> u64 {
 
 /// Columns and pillars: the section extruded from the base to the top, turned with the column,
 /// with material, base quantities and types.
-pub fn columns(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn columns(data: &Value, w: &mut IfcWriter) {
     let body = w.body;
     let mut by_type: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
     let mut type_names: BTreeMap<ElementId, String> = BTreeMap::new();
@@ -66,14 +66,14 @@ pub fn columns(doc: &Document, data: &Value, w: &mut IfcWriter) {
             .map(|a| a.iter().map(|q| V2::new(q[0].as_f64().unwrap_or(0.0), q[1].as_f64().unwrap_or(0.0))).collect())
             .unwrap_or_default();
         let shape = w.extrusion(body, &outline, 0.0, z1 - z0, false);
-        let g = w.guid_of(doc, id, 0);
+        let g = w.guid_id(id, 0);
         let tname = text(c, "type_name");
         let el = w.element(cat, format!("IFCCOLUMN('{g}',$,{},$,$,#{pl},#{shape},{},.COLUMN.)", s(&tname), s(&text(c, "mark"))));
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
         by_type.entry(type_id).or_default().push(el);
         type_names.insert(type_id, tname);
-        let m = w.material(doc, body, &material_name(c));
+        let m = w.material_named(body, &material_name(c));
         materials.entry(m).or_default().push(el);
         let area = f(c, "area");
         let q = [
@@ -81,7 +81,7 @@ pub fn columns(doc: &Document, data: &Value, w: &mut IfcWriter) {
             w.add(format!("IFCQUANTITYAREA('CrossSectionArea',$,$,{},$)", r(area))),
             w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r(area * (z1 - z0)))),
         ];
-        let g = w.guid_of(doc, id, 0x5154);
+        let g = w.guid_id(id, 0x5154);
         let qto = w.add(format!("IFCELEMENTQUANTITY('{g}',$,'Qto_ColumnBaseQuantities',$,$,({}))", refs(&q)));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{el}),#{qto}"));
     }
@@ -89,7 +89,7 @@ pub fn columns(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.rel(m ^ 0x434d, "IFCRELASSOCIATESMATERIAL", format!("({}),#{m}", refs(&els)));
     }
     for (tid, objs) in &by_type {
-        let g = w.guid_of(doc, *tid, 0);
+        let g = w.guid_id(*tid, 0);
         let name = s(type_names.get(tid).map(String::as_str).unwrap_or(""));
         let ty = w.add(format!("IFCCOLUMNTYPE('{g}',$,{name},$,$,$,$,$,$,.COLUMN.)"));
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
@@ -98,7 +98,7 @@ pub fn columns(doc: &Document, data: &Value, w: &mut IfcWriter) {
 
 /// Structural framing: beams (joists and purlins as joists), braces and chords as members,
 /// trusses as assemblies of their members; faceted solids, materials, base quantities, types.
-pub fn framing(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn framing(data: &Value, w: &mut IfcWriter) {
     let beam = Category::Kind("Beam");
     if w.class(beam).is_none() {
         return;
@@ -113,7 +113,7 @@ pub fn framing(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let shape = brep(w, body, x, elev);
-        let gu = w.guid_of(doc, id, 0);
+        let gu = w.guid_id(id, 0);
         let (tname, mark) = (s(&text(x, "type_name")), s(&text(x, "mark")));
         let line = match x["role"].as_str().unwrap_or("beam") {
             "brace" => format!("IFCMEMBER('{gu}',$,{tname},$,$,#{pl},#{shape},{mark},.BRACE.)"),
@@ -129,7 +129,7 @@ pub fn framing(doc: &Document, data: &Value, w: &mut IfcWriter) {
         }
         by_type.entry(type_id).or_default().push(el);
         type_names.insert(type_id, text(x, "type_name"));
-        let m = w.material(doc, body, &material_name(x));
+        let m = w.material_named(body, &material_name(x));
         materials.entry(m).or_default().push(el);
         let (area, cut) = (f(x, "area"), f(x, "cut"));
         let q = [
@@ -137,7 +137,7 @@ pub fn framing(doc: &Document, data: &Value, w: &mut IfcWriter) {
             w.add(format!("IFCQUANTITYAREA('CrossSectionArea',$,$,{},$)", r(area))),
             w.add(format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", r(area * cut))),
         ];
-        let gq = w.guid_of(doc, id, 0x5154);
+        let gq = w.guid_id(id, 0x5154);
         let qset = if x["brace"].as_bool().unwrap_or(false) { "Qto_MemberBaseQuantities" } else { "Qto_BeamBaseQuantities" };
         let qto = w.add(format!("IFCELEMENTQUANTITY('{gq}',$,'{qset}',$,$,({}))", refs(&q)));
         w.rel(id.0 ^ 0x5155, "IFCRELDEFINESBYPROPERTIES", format!("(#{el}),#{qto}"));
@@ -148,7 +148,7 @@ pub fn framing(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let Some(parts) = members_of.get(&id) else { continue };
         let parts = refs(parts);
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
-        let gu = w.guid_of(doc, id, 0);
+        let gu = w.guid_id(id, 0);
         let asm = w.add(format!("IFCELEMENTASSEMBLY('{gu}',$,{},$,$,#{pl},$,{},.NOTDEFINED.,.TRUSS.)", s(&text(t, "type")), s(&text(t, "mark"))));
         w.done.insert(id, asm);
         w.contained.entry(Some(level)).or_default().push(asm);
@@ -158,7 +158,7 @@ pub fn framing(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.rel(m ^ 0x4652, "IFCRELASSOCIATESMATERIAL", format!("({}),#{m}", refs(&els)));
     }
     for (tid, objs) in &by_type {
-        let g = w.guid_of(doc, *tid, 0);
+        let g = w.guid_id(*tid, 0);
         let name = s(type_names.get(tid).map(String::as_str).unwrap_or(""));
         let ty = w.add(format!("IFCBEAMTYPE('{g}',$,{name},$,$,$,$,$,$,.BEAM.)"));
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
@@ -166,7 +166,7 @@ pub fn framing(doc: &Document, data: &Value, w: &mut IfcWriter) {
 }
 
 /// Footings: pads and strip footings as faceted solids, with material and types.
-pub fn footings(doc: &Document, data: &Value, w: &mut IfcWriter) {
+pub fn footings(data: &Value, w: &mut IfcWriter) {
     let cat = Category::Foundation;
     if w.class(cat).is_none() {
         return;
@@ -179,18 +179,18 @@ pub fn footings(doc: &Document, data: &Value, w: &mut IfcWriter) {
         let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
         let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
         let shape = brep(w, body, x, elev);
-        let gu = w.guid_of(doc, id, 0);
+        let gu = w.guid_id(id, 0);
         let kind = if x["kind"] == "pad" { ".PAD_FOOTING." } else { ".STRIP_FOOTING." };
         let el = w.element(cat, format!("IFCFOOTING('{gu}',$,{},$,$,#{pl},#{shape},{},{kind})", s(&text(x, "type")), s(&text(x, "mark"))));
         w.done.insert(id, el);
         w.contained.entry(Some(level)).or_default().push(el);
         by_type.entry(ty).or_default().push(el);
         types.insert(ty, (text(x, "type_name"), if x["type_kind"] == "pad" { ".PAD_FOOTING." } else { ".STRIP_FOOTING." }));
-        let m = w.material(doc, body, &material_name(x));
+        let m = w.material_named(body, &material_name(x));
         w.rel(m ^ id.0 ^ 0x464f, "IFCRELASSOCIATESMATERIAL", format!("(#{el}),#{m}"));
     }
     for (tid, objs) in &by_type {
-        let g = w.guid_of(doc, *tid, 0);
+        let g = w.guid_id(*tid, 0);
         let (name, kind) = types.get(tid).cloned().unwrap_or_default();
         let ty = w.add(format!("IFCFOOTINGTYPE('{g}',$,{},$,$,$,$,$,$,{kind})", s(&name)));
         w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
