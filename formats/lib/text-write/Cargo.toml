@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "bimopen-text-write"
+description = "BIMopen delimited text: fields, delimiters and text qualifiers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

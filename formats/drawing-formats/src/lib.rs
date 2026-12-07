@@ -81,6 +81,14 @@ mod plugin {
                     document::save_file(&path, &crate::pdf::export(&views, &title));
                     Ok(path)
                 }
+                "drawing-csv" => {
+                    let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
+                    let path = o["path"].as_str().unwrap_or("schedule.csv").to_string();
+                    let s = &o["schedule"];
+                    let rows: Vec<Vec<String>> = serde_json::from_str(&document::query("schedule", &s.to_string())?).map_err(|e| e.to_string())?;
+                    document::save_file(&path, crate::text_options(s).text(&rows).as_bytes());
+                    Ok(path)
+                }
                 "drawing-image" => {
                     let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
                     let path = o["path"].as_str().unwrap_or("image.png").to_string();
@@ -232,6 +240,7 @@ pub fn manifest() -> String {
             { "name": "SVG", "extensions": ["svg"], "export": "drawing-svg" },
             { "name": "PDF", "extensions": ["pdf"], "export": "drawing-pdf" },
             { "name": "PNG", "extensions": ["png"], "export": "drawing-image" },
+            { "name": "CSV", "extensions": ["csv", "txt"], "export": "drawing-csv" },
             { "name": "JPEG/BMP/TIFF", "extensions": ["jpg", "jpeg", "bmp", "tif", "tiff"], "export": "drawing-image" }
         ],
         "commands": [
@@ -312,4 +321,20 @@ pub fn image(path: &str, px: &Value) -> Result<Vec<u8>, String> {
         "tif" | "tiff" => f::tiff(w, h, &rgb()),
         _ => f::png_rgba(w, h, rgba)?,
     })
+}
+
+/// «Export Schedule»'s options as the host gives them.
+pub fn text_options(s: &Value) -> bimopen_text_write::TextExport {
+    use bimopen_text_write::{Qualifier, TextExport};
+    TextExport {
+        delimiter: s["delimiter"].as_str().and_then(|d| d.chars().next()).unwrap_or(';'),
+        qualifier: match s["qualifier"].as_str() {
+            Some("Double") => Qualifier::Double,
+            Some("Single") => Qualifier::Single,
+            Some("None") => Qualifier::None,
+            _ => Qualifier::WhenNeeded,
+        },
+        all_headings: s["all_headings"].as_bool().unwrap_or(true),
+        group_rows: s["group_rows"].as_bool().unwrap_or(true),
+    }
 }

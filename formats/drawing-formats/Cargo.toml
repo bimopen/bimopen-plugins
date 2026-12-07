@@ -19,4 +19,5 @@ bimopen-zip = { workspace = true }
 bimopen-dxf-write = { workspace = true }
 bimopen-pdf-write = { workspace = true }
 bimopen-image-write = { workspace = true }
+bimopen-text-write = { workspace = true }
 base64 = "0.22"

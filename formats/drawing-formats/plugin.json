@@ -1,1 +1,1 @@
-{ "id": "drawing-formats", "version": "0.1.0", "api": "0.4", "world": "command", "name": "Drawing formats (DGN, DWFx, HTML, DWG/DXF, SVG, PDF, images)", "license": "AGPL-3.0-or-later" }
+{ "id": "drawing-formats", "version": "0.1.0", "api": "0.4", "world": "command", "name": "Drawing formats (DGN, DWFx, HTML, DWG/DXF, SVG, PDF, images, CSV)", "license": "AGPL-3.0-or-later" }
