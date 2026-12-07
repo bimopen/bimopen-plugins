@@ -158,7 +158,6 @@ fn pdf(doc: &Document, opts: &ExportOptions, r: &bimopen_regen::Regen, level: &d
     Ok(document(&[page], &format!("{} — {}", doc.info.name, doc.type_name(view))))
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
