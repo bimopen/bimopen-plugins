@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "bimopen-dxf-write"
+description = "BIMopen DWG and DXF writer: display lists and 3D parts, export settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bimopen-kernel = { workspace = true }
+bimopen-geom = { workspace = true }
+bimopen-acis = { workspace = true }
+bimopen-cad-layers = { workspace = true }
+acadrust = { version = "0.6.4", default-features = false }
+serde_json = { workspace = true }

@@ -29,3 +29,4 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 bimopen-acis = { workspace = true }
 bimopen-cad-layers = { workspace = true }
+bimopen-dxf-write = { workspace = true }

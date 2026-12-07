@@ -4,7 +4,9 @@
 
 pub use bimopen_acis as acis;
 pub mod dxf;
-pub mod dxf_write;
+pub use bimopen_dxf_write as dxf_write;
+#[cfg(test)]
+mod dxf_write_tests;
 pub mod export;
 pub mod maps;
 pub mod solids;

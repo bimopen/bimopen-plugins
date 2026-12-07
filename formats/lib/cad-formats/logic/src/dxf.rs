@@ -11,69 +11,7 @@ use bimopen_model::Curve2;
 use std::collections::HashMap;
 use std::io::Cursor;
 
-/// What one unit of the file is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum CadUnit {
-    #[default]
-    /// Millimetres.
-    Millimetre,
-    /// Centimetres.
-    Centimetre,
-    /// Decimetres.
-    Decimetre,
-    /// Metres.
-    Metre,
-    /// Inches.
-    Inch,
-    /// Feet.
-    Foot,
-}
-
-impl CadUnit {
-    /// Every unit, from the smallest metric one.
-    pub const ALL: [CadUnit; 6] = [CadUnit::Millimetre, CadUnit::Centimetre, CadUnit::Decimetre, CadUnit::Metre, CadUnit::Inch, CadUnit::Foot];
-    /// Metres in one unit.
-    pub fn metres(self) -> f64 {
-        match self {
-            CadUnit::Millimetre => 0.001,
-            CadUnit::Centimetre => 0.01,
-            CadUnit::Decimetre => 0.1,
-            CadUnit::Metre => 1.0,
-            CadUnit::Inch => 0.0254,
-            CadUnit::Foot => 0.3048,
-        }
-    }
-    /// The code of $INSUNITS.
-    pub(crate) fn insunits(self) -> i16 {
-        match self {
-            CadUnit::Inch => 1,
-            CadUnit::Foot => 2,
-            CadUnit::Millimetre => 4,
-            CadUnit::Centimetre => 5,
-            CadUnit::Metre => 6,
-            CadUnit::Decimetre => 14,
-        }
-    }
-    fn from_insunits(code: i16) -> Option<CadUnit> {
-        CadUnit::ALL.into_iter().find(|u| u.insunits() == code)
-    }
-    /// Its short name ("mm", "cm", …).
-    pub fn key(self) -> &'static str {
-        match self {
-            CadUnit::Millimetre => "mm",
-            CadUnit::Centimetre => "cm",
-            CadUnit::Decimetre => "dm",
-            CadUnit::Metre => "m",
-            CadUnit::Inch => "in",
-            CadUnit::Foot => "ft",
-        }
-    }
-    /// The unit whose short name is `s`, ignoring case and spaces.
-    pub fn parse(s: &str) -> Option<CadUnit> {
-        let s = s.trim().to_ascii_lowercase();
-        CadUnit::ALL.into_iter().find(|u| u.key() == s)
-    }
-}
+pub use bimopen_dxf_write::CadUnit;
 
 /// What a read gives: the drawing in metres and the unit the file declared (if any).
 pub struct ReadResult {
