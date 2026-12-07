@@ -600,3 +600,45 @@ pub fn stairs(doc: &Document, data: &Value, w: &mut IfcWriter) {
         }
     }
 }
+
+/// The site: terrains and sub-areas as geographic elements of type TERRAIN (their «Export to
+/// IFC» and «Export to IFC As» respected), building pads as base slabs.
+pub fn site(doc: &Document, data: &Value, w: &mut IfcWriter) {
+    use bimopen_model::Category;
+    let body = w.body;
+    let items = data.as_array().map(Vec::as_slice).unwrap_or(&[]);
+    for x in items.iter().filter(|x| x["kind"] == "terrain" || x["kind"] == "subarea") {
+        let cat = if x["kind"] == "terrain" { Category::Terrain } else { Category::SubArea };
+        if x["export"].as_bool() == Some(false) || w.class(cat).is_none() {
+            continue;
+        }
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let tris = tris_of(x);
+        if tris.is_empty() {
+            continue;
+        }
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let shape = brep_of(w, body, &tris, elev);
+        let g = w.guid_of(doc, id, 0);
+        let (entity, predefined) = (text(x, "entity"), text(x, "predefined"));
+        let entity = if entity.is_empty() { "IFCGEOGRAPHICELEMENT".to_string() } else { entity.to_uppercase() };
+        let predefined = if predefined.is_empty() { "TERRAIN".to_string() } else { predefined.to_uppercase() };
+        let el = w.element(cat, format!("{entity}('{g}',$,{},$,$,#{pl},#{shape},{},.{predefined}.)", s(&text(x, "name")), s(&text(x, "mark"))));
+        w.done.insert(id, el);
+        w.contained.entry(Some(level)).or_default().push(el);
+    }
+    if w.class(Category::BuildingPad).is_none() {
+        return;
+    }
+    for x in items.iter().filter(|x| x["kind"] == "pad") {
+        let (id, level) = (id_of(x, "id"), id_of(x, "level"));
+        let Some(&(_, storey_pl, elev)) = w.storeys.get(&level) else { continue };
+        let pl = w.placement(Some(storey_pl), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let shape = brep_of(w, body, &tris_of(x), elev);
+        let g = w.guid_of(doc, id, 0);
+        let slab = w.element(Category::BuildingPad, format!("IFCSLAB('{g}',$,{},$,$,#{pl},#{shape},{},.BASESLAB.)", s(&text(x, "type_name")), s(&text(x, "mark"))));
+        w.done.insert(id, slab);
+        w.contained.entry(Some(level)).or_default().push(slab);
+    }
+}
