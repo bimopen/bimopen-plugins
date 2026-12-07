@@ -89,7 +89,6 @@ pub fn read_obj(b: &[u8]) -> Result<Vec<(String, Vec<[[f64; 3]; 3]>)>, String> {
     Ok(out)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

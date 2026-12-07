@@ -6,7 +6,6 @@
 use bimopen_geom::V3;
 use serde_json::Value;
 
-
 type M4 = [f64; 16];
 
 use bimopen_gltf_container::{IDENTITY, mul, node_matrix};
@@ -25,7 +24,13 @@ pub fn read_glb_objects(b: &[u8]) -> Result<Vec<(String, Vec<[V3; 3]>)>, String>
         let v = &g["bufferViews"][a["bufferView"].as_u64()? as usize];
         let start = v["byteOffset"].as_u64().unwrap_or(0) as usize + a["byteOffset"].as_u64().unwrap_or(0) as usize;
         let n = a["count"].as_u64()? as usize;
-        let comps = match a["type"].as_str()? { "SCALAR" => 1, "VEC2" => 2, "VEC3" => 3, "VEC4" => 4, _ => return None };
+        let comps = match a["type"].as_str()? {
+            "SCALAR" => 1,
+            "VEC2" => 2,
+            "VEC3" => 3,
+            "VEC4" => 4,
+            _ => return None,
+        };
         let (size, read): (usize, fn(&[u8]) -> f64) = match a["componentType"].as_u64()? {
             5126 => (4, |s| f32::from_le_bytes([s[0], s[1], s[2], s[3]]) as f64),
             5125 => (4, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]) as f64),
@@ -64,13 +69,15 @@ pub fn read_glb_objects(b: &[u8]) -> Result<Vec<(String, Vec<[V3; 3]>)>, String>
         n["children"].as_array().is_none_or(|c| c.is_empty())
     }
     let mut out = Vec::new();
-    let roots: Vec<u64> = g["scenes"][g["scene"].as_u64().unwrap_or(0) as usize]["nodes"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
+    let roots: Vec<u64> =
+        g["scenes"][g["scene"].as_u64().unwrap_or(0) as usize]["nodes"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
     let mut stack: Vec<(u64, M4)> = roots.into_iter().map(|r| (r, IDENTITY)).collect();
     while let Some((i, parent)) = stack.pop() {
         let Some(n) = nodes.get(i as usize) else { continue };
         let m = mul(&parent, &node_matrix(n));
         let kids: Vec<u64> = n["children"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
-        let parts = !kids.is_empty() && kids.iter().all(|k| nodes.get(*k as usize).is_some_and(|c| leaf(c) && c["mesh"].is_u64() && c["name"].as_str().is_none_or(str::is_empty)));
+        let parts = !kids.is_empty()
+            && kids.iter().all(|k| nodes.get(*k as usize).is_some_and(|c| leaf(c) && c["mesh"].is_u64() && c["name"].as_str().is_none_or(str::is_empty)));
         if n["mesh"].is_u64() && kids.is_empty() || parts {
             let mut tris = Vec::new();
             if let Some(mesh) = n["mesh"].as_u64() {
@@ -90,9 +97,6 @@ pub fn read_glb_objects(b: &[u8]) -> Result<Vec<(String, Vec<[V3; 3]>)>, String>
     out.reverse();
     Ok(out)
 }
-
-
-
 
 /// A prim of a text USD layer.
 #[derive(Default)]
@@ -213,8 +217,6 @@ pub fn read_usd_objects(b: &[u8], name: &str) -> Result<Vec<(String, Vec<[V3; 3]
     read_usda_objects(&String::from_utf8_lossy(&layer.bytes))
 }
 
-
-
 /// A property of a binary FBX node.
 #[derive(Clone, Debug)]
 enum FbxProp {
@@ -253,14 +255,23 @@ impl FbxNode {
     }
     /// A `Properties70` value: its numbers.
     fn p70(&self, name: &str) -> Vec<f64> {
-        self.kid("Properties70").into_iter().flat_map(|p| &p.kids).find(|p| p.props.first().is_some_and(|n| n.text() == name)).map(|p| p.props[4..].iter().filter_map(FbxProp::num).collect()).unwrap_or_default()
+        self.kid("Properties70")
+            .into_iter()
+            .flat_map(|p| &p.kids)
+            .find(|p| p.props.first().is_some_and(|n| n.text() == name))
+            .map(|p| p.props[4..].iter().filter_map(FbxProp::num).collect())
+            .unwrap_or_default()
     }
 }
 
 fn fbx_nodes(b: &[u8], mut at: usize, end: usize, wide: bool, depth: usize) -> Result<(Vec<FbxNode>, usize), String> {
     let bad = || "FBX".to_string();
     let u = |i: usize, w: bool| -> Result<u64, String> {
-        Ok(if w { u64::from_le_bytes(b.get(i..i + 8).ok_or_else(bad)?.try_into().map_err(|_| bad())?) } else { u32::from_le_bytes(b.get(i..i + 4).ok_or_else(bad)?.try_into().map_err(|_| bad())?) as u64 })
+        Ok(if w {
+            u64::from_le_bytes(b.get(i..i + 8).ok_or_else(bad)?.try_into().map_err(|_| bad())?)
+        } else {
+            u32::from_le_bytes(b.get(i..i + 4).ok_or_else(bad)?.try_into().map_err(|_| bad())?) as u64
+        })
     };
     let mut out = Vec::new();
     let w = if wide { 8 } else { 4 };
@@ -292,7 +303,11 @@ fn fbx_nodes(b: &[u8], mut at: usize, end: usize, wide: bool, depth: usize) -> R
                     let (count, enc, len) = (u(i, false)? as usize, u(i + 4, false)?, u(i + 8, false)? as usize);
                     let raw = scalar(i + 12, len)?;
                     let data = if enc == 1 { miniz_oxide::inflate::decompress_to_vec_zlib(raw).map_err(|_| bad())? } else { raw.to_vec() };
-                    let size = match t { b'd' | b'l' => 8, b'b' => 1, _ => 4 };
+                    let size = match t {
+                        b'd' | b'l' => 8,
+                        b'b' => 1,
+                        _ => 4,
+                    };
                     let v = (0..count)
                         .filter_map(|k| data.get(k * size..k * size + size))
                         .map(|c| match t {
@@ -392,4 +407,3 @@ pub fn read_fbx_objects(b: &[u8]) -> Result<Vec<(String, Vec<[V3; 3]>)>, String>
     }
     Ok(out)
 }
-

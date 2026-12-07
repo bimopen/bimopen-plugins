@@ -208,7 +208,10 @@ pub fn import_args(path: &str, bytes: &[u8], a: &Value) -> Result<(&'static str,
         "usdz" | "usda" => ("USD", metres(scene::read_usd_objects(bytes, path)?)),
         "fbx" => ("FBX", metres(scene::read_fbx_objects(bytes)?)),
         "stp" | "step" => ("STEP", metres(step_read::read_step(bytes)?)),
-        "sat" => ("SAT", metres(bimopen_acis::read_sat(&String::from_utf8_lossy(bytes))?.into_iter().enumerate().map(|(i, t)| (format!("Lump {}", i + 1), t)).collect())),
+        "sat" => (
+            "SAT",
+            metres(bimopen_acis::read_sat(&String::from_utf8_lossy(bytes))?.into_iter().enumerate().map(|(i, t)| (format!("Lump {}", i + 1), t)).collect()),
+        ),
         _ => return Err(format!("not a mesh file: {path}")),
     };
     let scene = matches!(ext.as_str(), "glb" | "usdz" | "usda" | "fbx");
@@ -235,6 +238,7 @@ fn metres(o: Vec<(String, Vec<[bimopen_geom::V3; 3]>)>) -> Objects {
 /// ACIS SAT: the parts as one body, a lump per part, in millimetres.
 pub fn sat(parts: &[Part]) -> Vec<u8> {
     use bimopen_geom::V3;
-    let lumps: Vec<Vec<[V3; 3]>> = parts.iter().map(|p| p.tris.iter().map(|t| t.map(|v| V3::new(v[0] * 1000.0, v[1] * 1000.0, v[2] * 1000.0))).collect()).collect();
+    let lumps: Vec<Vec<[V3; 3]>> =
+        parts.iter().map(|p| p.tris.iter().map(|t| t.map(|v| V3::new(v[0] * 1000.0, v[1] * 1000.0, v[2] * 1000.0))).collect()).collect();
     bimopen_acis::body(&lumps).to_sat_string().into_bytes()
 }

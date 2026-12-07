@@ -3,9 +3,9 @@
 //! ACIS bodies from triangles: a lump per part whose faces are its planar triangles, written
 //! through acadrust's SAT records (DWG/DXF 3D solids and the SAT export).
 
-use bimopen_geom::triangle_normal as normal;
 use acadrust::entities::acis::{SatDocument, SatPointer as P, SatToken, Sense, Sidedness};
 use bimopen_geom::V3;
+use bimopen_geom::triangle_normal as normal;
 
 /// Records each triangle adds: 3 points, 3 vertices, 3 curves, 3 edges, 3 coedges, a loop,
 /// a plane and a face.

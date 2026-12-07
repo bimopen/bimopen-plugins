@@ -15,7 +15,9 @@ pub fn read_las(b: &[u8]) -> Result<Vec<[f64; 4]>, String> {
     pd.points()
         .step_by(step)
         .map(|p| p.map_err(|e| e.to_string()))
-        .map(|p| p.map(|p| [p.x, p.y, p.z, p.color.map_or(-1.0, |c| f64::from(u32::from(c.red >> 8) << 16 | u32::from(c.green >> 8) << 8 | u32::from(c.blue >> 8)))]))
+        .map(|p| {
+            p.map(|p| [p.x, p.y, p.z, p.color.map_or(-1.0, |c| f64::from(u32::from(c.red >> 8) << 16 | u32::from(c.green >> 8) << 8 | u32::from(c.blue >> 8)))])
+        })
         .collect()
 }
 
