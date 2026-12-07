@@ -9,3 +9,5 @@ s004 = Mantieni le coordinate del file
 s005 = Scegli un file LandXML
 s006 = Il file non ha allineamenti
 s007 = {n} allineamenti, {m} m
+plugin-name = Allineamento civile
+plugin-description = Allineamenti da dati di progettazione civile (LandXML): la geometria orizzontale come linee di modello.

@@ -4,11 +4,7 @@
  "api": "0.4",
  "world": "both",
  "name": "Drywall",
- "description": {
-  "en": "Drywall wall types drawn with the Wall tool: frame, boards, insulation and consumables as schedule fields.",
-  "en-GB": "Plasterboard wall types drawn with the Wall tool: frame, boards, insulation and consumables as schedule fields.",
-  "it": "Tipi di muro in cartongesso disegnati con lo strumento Muro: orditura, lastre, isolante e consumabili come campi degli abachi."
- },
+ "description": "Drywall wall types drawn with the Wall tool: frame, boards, insulation and consumables as schedule fields.",
  "author": "Antonio Sanna",
  "email": "atsanna@antoniosanna.dev",
  "website": "https://bimopen.it",

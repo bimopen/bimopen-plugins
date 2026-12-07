@@ -9,3 +9,5 @@ s004 = Koordinaten der Datei beibehalten
 s005 = LandXML-Datei wählen
 s006 = Die Datei hat keine Achsen
 s007 = {n} Achsen, {m} m
+plugin-name = Achse
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

@@ -153,3 +153,5 @@ s148 = ID punto
 s149 = X e Y di un punto cliccato nel disegno (ID)
 s150 = Scegli punto
 s900 = Seleziona un DWG o DXF importato o collegato
+plugin-name = Modifica CAD
+plugin-description = Modifica linee, testi e layer dei disegni CAD importati.

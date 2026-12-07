@@ -30,3 +30,5 @@ s025 = Jednotky
 s026 = Pohledy a výkresy
 s027 = Viditelné v aktivním pohledu
 s028 = tabulek: {n}
+plugin-name = Export do databáze
+plugin-description = Exportovat model do databáze SQLite.

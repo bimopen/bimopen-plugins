@@ -9,3 +9,5 @@ s004 = Сохранить координаты файла
 s005 = Выберите файл LandXML
 s006 = В файле нет осей
 s007 = {n} осей, {m} м
+plugin-name = Ось трассы
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

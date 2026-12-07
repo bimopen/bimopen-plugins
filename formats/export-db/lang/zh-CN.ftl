@@ -30,3 +30,5 @@ s025 = 单位
 s026 = 视图和图纸
 s027 = 在活动视图中可见
 s028 = {n} 个表
+plugin-name = 导出到数据库
+plugin-description = 将模型导出到 SQLite 数据库。

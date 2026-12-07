@@ -152,3 +152,5 @@ s147 = Click an object to see its properties. The BIM model underneath is not pi
 s148 = ID point
 s149 = The X and Y of a point picked in the drawing (ID)
 s150 = Pick point
+plugin-name = CAD の編集
+plugin-description = 読み込んだ CAD 図面の線、文字、画層を編集します。

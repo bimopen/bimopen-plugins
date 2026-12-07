@@ -1,1 +1,9 @@
-{ "id": "gbxml-format", "version": "0.1.0", "api": "0.4", "world": "command", "name": "gbXML", "license": "AGPL-3.0-or-later" }
+{
+ "id": "gbxml-format",
+ "version": "0.1.0",
+ "api": "0.4",
+ "world": "command",
+ "name": "gbXML",
+ "license": "AGPL-3.0-or-later",
+ "description": "Energy model import and export in gbXML."
+}

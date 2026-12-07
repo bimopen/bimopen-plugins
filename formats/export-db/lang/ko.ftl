@@ -30,3 +30,5 @@ s025 = 단위
 s026 = 뷰 및 시트
 s027 = 활성 뷰에서 보이는 항목
 s028 = 테이블 {n}개
+plugin-name = 데이터베이스로 내보내기
+plugin-description = 모델을 SQLite 데이터베이스로 내보냅니다.

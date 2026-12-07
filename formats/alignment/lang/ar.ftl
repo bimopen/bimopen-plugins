@@ -9,3 +9,5 @@ s004 = الاحتفاظ بإحداثيات الملف
 s005 = اختر ملف LandXML
 s006 = لا يحتوي الملف على محاور
 s007 = {n} محاور، {m} م
+plugin-name = المحور
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

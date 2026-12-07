@@ -5,3 +5,5 @@ s000 = Formatos de desenho
 s001 = A vista como desenho DGN 2D, um nível por camada CAD
 s002 = As vistas como documento DWFx, uma página por vista e uma camada por camada CAD
 s003 = As vistas como uma página web, cada uma como desenho
+plugin-name = Formatos de desenho
+plugin-description = Vistas e folhas em DWG/DXF, DGN, DWFx, HTML, SVG, PDF e imagens; tabelas em CSV; Imprimir.

@@ -30,3 +30,5 @@ s025 = Units
 s026 = Views and sheets
 s027 = Visible in active view
 s028 = {n} tables
+plugin-name = Export for database
+plugin-description = Export the model to a SQLite database.

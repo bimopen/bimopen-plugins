@@ -9,3 +9,5 @@ s004 = 파일 좌표 유지
 s005 = LandXML 파일 선택
 s006 = 파일에 선형이 없음
 s007 = 선형 {n}개, {m} m
+plugin-name = 선형
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.
