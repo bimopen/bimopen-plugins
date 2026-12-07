@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! View formats as built-in plugins: schedules as CSV/TXT, views and sheets as PDF, SVG and
-//! images (PNG, JPEG, BMP, TIFF).
+//! View formats as built-in plugins: schedules as CSV/TXT, views and sheets as PDF and images
+//! (PNG, JPEG, BMP, TIFF); SVG is the drawing-formats plugin's.
 
 use bimopen_io::format::FormatPlugin;
 use bimopen_io::{ExportOptions, ImageSettings, IoError, export_image_rgb, ext, print_pdf, sketchy_lighting};
 use bimopen_model::{Document, ElementId};
 use bimopen_regen::plan::PensExt as _;
-use bimopen_render::{raster, svg};
+use bimopen_render::raster;
 
 macro_rules! export_only {
     ($id:ident, $name:expr, $ext:expr) => {
@@ -18,7 +18,6 @@ macro_rules! export_only {
 
 export_only!(CSV, "CSV", &["csv", "txt"]);
 export_only!(PDF, "PDF", &["pdf"]);
-export_only!(SVG, "SVG", &["svg"]);
 export_only!(PNG, "PNG", &["png"]);
 export_only!(IMAGE, "JPEG/BMP/TIFF", &["jpg", "jpeg", "bmp", "tif", "tiff"]);
 
@@ -28,7 +27,7 @@ pub fn register() {
 }
 
 /// The plugin's formats, as Add-Ins lists them.
-pub static GROUP: bimopen_io::format::FormatGroup = bimopen_io::format::FormatGroup { id: "view-formats", formats: &[&CSV, &PDF, &SVG, &PNG, &IMAGE] };
+pub static GROUP: bimopen_io::format::FormatGroup = bimopen_io::format::FormatGroup { id: "view-formats", formats: &[&CSV, &PDF, &PNG, &IMAGE] };
 
 /// Exports a schedule, a view or a sheet in the format the name's extension says.
 pub fn export(doc: &Document, name: &str, opts: &ExportOptions) -> Result<Vec<u8>, IoError> {
@@ -48,23 +47,6 @@ pub fn export(doc: &Document, name: &str, opts: &ExportOptions) -> Result<Vec<u8
             Some(s) => print_pdf(doc, opts, s),
             None => Ok(pdf(doc, opts, &r(), &level)?),
         },
-        "svg" if !opts.sheets.is_empty() => {
-            let id = opts.sheets[0];
-            let title = format!("{} — {}", doc.info.name, doc.type_name(id));
-            Ok(svg::plan_svg(&bimopen_regen::sheet::sheet_for_print(doc, &r(), id, None), 1.0, &title).into_bytes())
-        }
-        "svg" if opts.section.is_some() => {
-            let id = opts.section.expect("checked");
-            let title = format!("{} — {}", doc.info.name, doc.type_name(id));
-            let scale = opts.scale.unwrap_or(doc.view_props(Some(id)).scale.max(1) as f64);
-            Ok(svg::plan_svg(&bimopen_regen::section::view_for_print(doc, &r(), id), scale, &title).into_bytes())
-        }
-        "svg" => {
-            let lvl = level()?;
-            let title = format!("{} — {}", doc.info.name, doc.type_name(lvl));
-            let scale = opts.scale.unwrap_or(doc.view_props(Some(lvl)).scale.max(1) as f64);
-            Ok(svg::plan_svg(&bimopen_regen::plan::plan(doc, &r(), lvl), scale, &title).into_bytes())
-        }
         "png" | "jpg" | "jpeg" | "bmp" | "tif" | "tiff" if opts.image.is_some() => export_image(doc, name, opts, opts.image.as_ref().expect("checked")),
         "png" => {
             let pm = if let Some(&id) = opts.sheets.first() {
@@ -175,7 +157,7 @@ mod tests {
             }
         })
         .unwrap();
-        for name in ["pianta.svg", "pianta.pdf"] {
+        for name in ["pianta.pdf"] {
             let out = export(&d, name, &ExportOptions::default()).unwrap();
             let text = String::from_utf8_lossy(&out);
             assert!(!text.contains("NaN") && !text.contains("inf"), "{name}");

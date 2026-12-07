@@ -43,6 +43,18 @@ mod plugin {
                     document::save_file("drawings.html", &crate::html::export(&views, info["name"].as_str().unwrap_or("")));
                     Ok(format!("{} views", views.len()))
                 }
+                "drawing-svg" => {
+                    let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
+                    let path = o["path"].as_str().unwrap_or("drawing.svg").to_string();
+                    let mut q = crate::drawings_args(&o);
+                    q["boundaries"] = serde_json::json!(false);
+                    q["svg"] = serde_json::json!(true);
+                    q["titled"] = serde_json::json!(true);
+                    q["scale"] = o["scale"].clone();
+                    let v = crate::views(&document::query("drawings", &q.to_string())?)?.into_iter().next().ok_or("no view")?;
+                    document::save_file(&path, v.svg.as_bytes());
+                    Ok(path)
+                }
                 "drawing-dxf" => {
                     let o: serde_json::Value = serde_json::from_str(&_args).unwrap_or_default();
                     let path = o["path"].as_str().unwrap_or("drawing.dxf").to_string();
@@ -177,7 +189,8 @@ pub fn manifest() -> String {
             { "name": "DWG / DXF", "extensions": ["dxf", "dwg"], "export": "drawing-dxf" },
             { "name": "DGN", "extensions": ["dgn"], "export": "drawing-dgn" },
             { "name": "DWFx", "extensions": ["dwfx"], "export": "drawing-dwfx" },
-            { "name": "HTML", "extensions": ["html"], "export": "drawing-html" }
+            { "name": "HTML", "extensions": ["html"], "export": "drawing-html" },
+            { "name": "SVG", "extensions": ["svg"], "export": "drawing-svg" }
         ],
         "commands": [
             { "id": "drawing-dxf", "label": "DWG / DXF", "place": "none", "tip": "" },
