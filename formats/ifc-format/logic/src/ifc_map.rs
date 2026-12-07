@@ -687,3 +687,63 @@ pub fn components(doc: &Document, data: &Value, w: &mut IfcWriter) {
         w.contained.entry(Some(level)).or_default().push(el);
     }
 }
+
+/// The doors (`opening` "Door") or windows ("Window"): each fills the void its host made, as
+/// IfcDoor or IfcWindow with its operation; their types.
+pub fn fills(doc: &Document, data: &Value, w: &mut IfcWriter, opening: &str) {
+    use crate::ifc_write::r;
+    use std::collections::BTreeMap;
+    let door = opening == "Door";
+    if w.class(bimopen_model::Category::Kind(if door { "Door" } else { "Window" })).is_none() {
+        return;
+    }
+    let body = w.body;
+    let mut by_type: BTreeMap<ElementId, Vec<u64>> = BTreeMap::new();
+    let mut types: BTreeMap<ElementId, (String, u64, String)> = BTreeMap::new();
+    for x in data.as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter(|x| x["kind"] == "opening" && x["opening"] == opening) {
+        let (id, tid) = (id_of(x, "id"), id_of(x, "type_id"));
+        let Some(v) = w.voids.get(&id).copied() else { continue };
+        let (width, height) = (v.width, v.height);
+        let fpl = w.placement(Some(v.placement), (0.0, 0.0, 0.0), V2::new(1.0, 0.0));
+        let panel = [V2::new(0.0, -0.03), V2::new(width, -0.03), V2::new(width, 0.03), V2::new(0.0, 0.03)];
+        let fshape = w.extrusion(body, &panel, 0.0, height, false);
+        let g = w.guid_of(doc, id, 0);
+        let (name, mark) = (s(&text(x, "type")), s(&text(x, "mark")));
+        let parts = x["parts"].as_u64().unwrap_or(1);
+        let own = Some(text(x, "operation")).filter(|o| !o.is_empty()).map(|o| format!(".{o}."));
+        let line = if door {
+            let op_type = own.unwrap_or_else(|| {
+                match (parts >= 2, x["flip_hand"].as_bool().unwrap_or(false)) {
+                    (true, _) => ".DOUBLE_DOOR_SINGLE_SWING.",
+                    (false, false) => ".SINGLE_SWING_LEFT.",
+                    (false, true) => ".SINGLE_SWING_RIGHT.",
+                }
+                .to_string()
+            });
+            format!("IFCDOOR('{g}',$,{name},$,$,#{fpl},#{fshape},{mark},{},{},.DOOR.,{op_type},$)", r(height), r(width))
+        } else {
+            let part = own.unwrap_or_else(|| if parts >= 2 { ".DOUBLE_PANEL_VERTICAL." } else { ".SINGLE_PANEL." }.to_string());
+            format!("IFCWINDOW('{g}',$,{name},$,$,#{fpl},#{fshape},{mark},{},{},.WINDOW.,{part},$)", r(height), r(width))
+        };
+        let fill = w.add(line);
+        w.rel(id.0 ^ 0x4649, "IFCRELFILLSELEMENT", format!("#{},#{fill}", v.entity));
+        w.done.insert(id, fill);
+        w.contained.entry(Some(v.level)).or_default().push(fill);
+        by_type.entry(tid).or_default().push(fill);
+        types.insert(tid, (text(x, "type_name"), parts, text(x, "operation")));
+    }
+    for (tid, objs) in &by_type {
+        let Some((tname, parts, operation)) = types.get(tid) else { continue };
+        let g = w.guid_of(doc, *tid, 0);
+        let name = s(tname);
+        let line = if door {
+            let op = Some(operation.as_str()).filter(|o| !o.is_empty()).unwrap_or(if *parts >= 2 { "DOUBLE_DOOR_SINGLE_SWING" } else { "SINGLE_SWING_LEFT" });
+            format!("IFCDOORTYPE('{g}',$,{name},$,$,$,$,$,$,.DOOR.,.{op}.,.F.,$)")
+        } else {
+            let op = Some(operation.as_str()).filter(|o| !o.is_empty()).unwrap_or(if *parts >= 2 { "DOUBLE_PANEL_VERTICAL" } else { "SINGLE_PANEL" });
+            format!("IFCWINDOWTYPE('{g}',$,{name},$,$,$,$,$,$,.WINDOW.,.{op}.,.F.,$)")
+        };
+        let ty = w.add(line);
+        w.rel(tid.0 ^ 0x5459, "IFCRELDEFINESBYTYPE", format!("({}),#{ty}", refs(objs)));
+    }
+}
