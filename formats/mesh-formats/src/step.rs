@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! STEP (AP214): the 3D view as one product whose shape is a faceted B-rep per element, in
+//! STEP, AP214: the 3D view as one product whose shape is a faceted B-rep per element, in
 //! millimetres.
 
 use crate::{Part, indexed, normal};
