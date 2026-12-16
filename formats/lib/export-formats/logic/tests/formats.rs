@@ -24,9 +24,7 @@ fn the_room_and_area_report() {
 #[test]
 fn files_for_other_programs() {
     let Ok(dir) = std::env::var("BIMOPEN_EXPORT_DIR") else { return };
-    for e in ["htm"] {
-        std::fs::write(format!("{dir}/sample.{e}"), out(&format!("sample.{e}"))).unwrap();
-    }
+    std::fs::write(format!("{dir}/sample.htm"), out("sample.htm")).unwrap();
 }
 
 #[test]
