@@ -104,7 +104,6 @@ struct Prim {
     kind: String,
     ty: String,
     name: String,
-    parent: Option<usize>,
     children: Vec<usize>,
     xform: Option<M4>,
     reference: Option<String>,
@@ -129,7 +128,7 @@ pub fn read_usda_objects(text: &str) -> Result<Vec<(String, Vec<[V3; 3]>)>, Stri
             let q = rest.find('"').ok_or("USD")?;
             let name = rest[q + 1..].split('"').next().unwrap_or("").to_string();
             let parent = *stack.last().ok_or("USD")?;
-            prims.push(Prim { kind: kind.into(), ty: rest[..q].trim().into(), name, parent: Some(parent), ..Default::default() });
+            prims.push(Prim { kind: kind.into(), ty: rest[..q].trim().into(), name, ..Default::default() });
             let id = prims.len() - 1;
             prims[parent].children.push(id);
             pending = Some(id);
