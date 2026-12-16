@@ -3,7 +3,7 @@
 //! The STEP reader of the plugin's import: B-rep shells triangulated, or faceted solids.
 
 /// The shells of a STEP file, each triangulated: (name, triangles).
-pub fn read_step(b: &[u8]) -> Result<Vec<(String, Vec<[bimopen_geom::V3; 3]>)>, String> {
+pub fn read_step(b: &[u8]) -> Result<Vec<crate::Object3>, String> {
     use truck_meshalgo::prelude::*;
     let text = std::str::from_utf8(b).map_err(|e| e.to_string())?;
     let Some(table) = truck_stepio::r#in::Table::from_step(text) else { return read_faceted_step(b) };
@@ -22,7 +22,7 @@ pub fn read_step(b: &[u8]) -> Result<Vec<(String, Vec<[bimopen_geom::V3; 3]>)>, 
 }
 
 /// The faceted solids (FACETED_BREP of POLY_LOOP faces) of a STEP file, which the B-rep reader skips.
-fn read_faceted_step(b: &[u8]) -> Result<Vec<(String, Vec<[bimopen_geom::V3; 3]>)>, String> {
+fn read_faceted_step(b: &[u8]) -> Result<Vec<crate::Object3>, String> {
     use bimopen_geom::V3;
     use bimopen_step_file::{Arg, Step};
     let s = Step::index(b)?;

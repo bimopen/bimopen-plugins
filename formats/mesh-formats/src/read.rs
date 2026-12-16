@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The readers of the formats the plugin imports: (object name, triangles) in the file's units.
 
+/// A named object and its triangles.
+type NamedTris = (String, Vec<[[f64; 3]; 3]>);
+
 /// The STL objects of a file: (name, triangles).
-pub fn read_stl(b: &[u8]) -> Result<Vec<(String, Vec<[[f64; 3]; 3]>)>, String> {
+pub fn read_stl(b: &[u8]) -> Result<Vec<NamedTris>, String> {
     let ascii = b.starts_with(b"solid") && std::str::from_utf8(b).is_ok_and(|t| t.contains("facet"));
     if ascii {
         let t = std::str::from_utf8(b).map_err(|e| e.to_string())?;
@@ -52,7 +55,7 @@ pub fn read_stl(b: &[u8]) -> Result<Vec<(String, Vec<[[f64; 3]; 3]>)>, String> {
 }
 
 /// The OBJ objects of a file (`o`/`g`): (name, triangles), polygons fanned.
-pub fn read_obj(b: &[u8]) -> Result<Vec<(String, Vec<[[f64; 3]; 3]>)>, String> {
+pub fn read_obj(b: &[u8]) -> Result<Vec<NamedTris>, String> {
     let t = String::from_utf8_lossy(b);
     let mut vs: Vec<[f64; 3]> = Vec::new();
     let mut out: Vec<(String, Vec<[[f64; 3]; 3]>)> = vec![(String::new(), Vec::new())];

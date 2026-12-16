@@ -308,7 +308,9 @@ fn rooms(q: Query, s: &mut String, levels: &Value, name: &str, storeys: impl Fn(
     let lowest = levels.as_array().and_then(|a| a.first()).map(|l| l["id"].clone());
     let sid = |r: &Value| format!("sp-{}", r["id"]);
     let mut walls: Vec<Surface> = Vec::new();
-    let mut edge_at: std::collections::HashMap<((i64, i64), (i64, i64), i64), usize> = std::collections::HashMap::new();
+    /// An edge of a room in plan (mm) and its bottom height (mm).
+    type EdgeKey = ((i64, i64), (i64, i64), i64);
+    let mut edge_at: std::collections::HashMap<EdgeKey, usize> = std::collections::HashMap::new();
     let mut surfaces: Vec<Surface> = Vec::new();
     for r in &rooms {
         let (z0, z1) = (f(&r["z0"]), f(&r["z1"]));

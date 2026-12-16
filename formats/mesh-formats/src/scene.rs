@@ -16,7 +16,7 @@ fn apply(m: &M4, p: [f64; 3]) -> V3 {
 }
 
 /// The objects of a `.glb`: (name, triangles in metres, Z up).
-pub fn read_glb_objects(b: &[u8]) -> Result<Vec<(String, Vec<[V3; 3]>)>, String> {
+pub fn read_glb_objects(b: &[u8]) -> Result<Vec<crate::Object3>, String> {
     let (g, bin) = bimopen_gltf_container::read_glb(b).map_err(|e| format!("{e:?}"))?;
     let nodes = g["nodes"].as_array().cloned().unwrap_or_default();
     let accessor = |i: u64| -> Option<(Vec<f64>, usize)> {
@@ -62,7 +62,7 @@ pub fn read_glb_objects(b: &[u8]) -> Result<Vec<(String, Vec<[V3; 3]>)>, String>
                 Some((ix, 1)) => ix.into_iter().map(|i| i as usize).collect(),
                 _ => (0..pos.len() / 3).collect(),
             };
-            out.extend(idx.chunks_exact(3).filter(|t| t.iter().all(|i| i * 3 + 2 < pos.len())).map(|t| [pt(t[0]), pt(t[1]), pt(t[2])]));
+            out.extend(idx.as_chunks::<3>().0.iter().filter(|t| t.iter().all(|i| i * 3 + 2 < pos.len())).map(|t| [pt(t[0]), pt(t[1]), pt(t[2])]));
         }
     };
     fn leaf(n: &Value) -> bool {
@@ -117,7 +117,7 @@ fn usd_numbers(s: &str) -> Vec<f64> {
 }
 
 /// The objects of a text USD layer: (name, triangles in metres, Z up).
-pub fn read_usda_objects(text: &str) -> Result<Vec<(String, Vec<[V3; 3]>)>, String> {
+pub fn read_usda_objects(text: &str) -> Result<Vec<crate::Object3>, String> {
     let mut prims = vec![Prim::default()];
     let (mut stack, mut pending): (Vec<usize>, Option<usize>) = (vec![0], None);
     let (mut up_y, mut scale) = (false, 1.0);
@@ -207,7 +207,7 @@ pub fn read_usda_objects(text: &str) -> Result<Vec<(String, Vec<[V3; 3]>)>, Stri
 }
 
 /// The objects of a `.usdz` (its first text layer) or a `.usda`.
-pub fn read_usd_objects(b: &[u8], name: &str) -> Result<Vec<(String, Vec<[V3; 3]>)>, String> {
+pub fn read_usd_objects(b: &[u8], name: &str) -> Result<Vec<crate::Object3>, String> {
     if name.to_ascii_lowercase().ends_with(".usda") {
         return read_usda_objects(&String::from_utf8_lossy(b));
     }
@@ -354,7 +354,7 @@ fn fbx_local(m: &FbxNode) -> M4 {
 }
 
 /// The mesh models of a binary FBX: (name, triangles in metres, Z up).
-pub fn read_fbx_objects(b: &[u8]) -> Result<Vec<(String, Vec<[V3; 3]>)>, String> {
+pub fn read_fbx_objects(b: &[u8]) -> Result<Vec<crate::Object3>, String> {
     if b.get(0..21) != Some(b"Kaydara FBX Binary  \0") {
         return Err("text FBX is not supported".to_string());
     }

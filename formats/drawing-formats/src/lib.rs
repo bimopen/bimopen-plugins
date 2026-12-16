@@ -287,7 +287,7 @@ pub fn parts(json: &str) -> Vec<Part3> {
             Part3 {
                 category: p["category"].as_str().unwrap_or("").into(),
                 color: std::array::from_fn(|i| p["color"][i].as_f64().unwrap_or(1.0) as f32),
-                tris: n.chunks_exact(9).map(|c| [q(&c[0..3]), q(&c[3..6]), q(&c[6..9])]).collect(),
+                tris: n.as_chunks::<9>().0.iter().map(|c| [q(&c[0..3]), q(&c[3..6]), q(&c[6..9])]).collect(),
             }
         })
         .collect()

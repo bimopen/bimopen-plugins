@@ -3,6 +3,9 @@
 //! OBJ, STL, STEP and FBX as an external command plugin: the 3D view's parts, read through the
 //! host's `parts` query, written by writers of its own.
 
+/// A named object read from a file and its triangles.
+pub type Object3 = (String, Vec<[bimopen_geom::V3; 3]>);
+
 #[cfg(target_arch = "wasm32")]
 mod plugin {
     wit_bindgen::generate!({ path: "../../crates/plugin/api/wit", world: "command-plugin" });
@@ -84,7 +87,7 @@ pub fn parse(json: &str) -> Vec<Part> {
                 category: p["category"].as_str().unwrap_or("").into(),
                 material: p["material"].as_str().unwrap_or("").into(),
                 color: std::array::from_fn(|i| p["color"][i].as_f64().unwrap_or(1.0) as f32),
-                tris: n.chunks_exact(9).map(|c| [[c[0], c[1], c[2]], [c[3], c[4], c[5]], [c[6], c[7], c[8]]]).collect(),
+                tris: n.as_chunks::<9>().0.iter().map(|c| [[c[0], c[1], c[2]], [c[3], c[4], c[5]], [c[6], c[7], c[8]]]).collect(),
             }
         })
         .collect()

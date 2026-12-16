@@ -277,6 +277,12 @@ pub fn jpeg(w: u32, h: u32, rgb: &[u8], quality: u8) -> Vec<u8> {
     out
 }
 
+/// A PNG of RGBA pixels (`w × h`, rows top to bottom, premultiplied as tiny-skia keeps them).
+pub fn png_rgba(w: u32, h: u32, rgba: Vec<u8>) -> Result<Vec<u8>, String> {
+    let size = tiny_skia::IntSize::from_wh(w, h).ok_or("empty image")?;
+    tiny_skia::Pixmap::from_vec(rgba, size).ok_or("wrong size")?.encode_png().map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,10 +297,4 @@ mod tests {
         let j = jpeg(10, 7, &rgb, 90);
         assert!(j.starts_with(&[0xff, 0xd8]) && j.ends_with(&[0xff, 0xd9]));
     }
-}
-
-/// A PNG of RGBA pixels (`w × h`, rows top to bottom, premultiplied as tiny-skia keeps them).
-pub fn png_rgba(w: u32, h: u32, rgba: Vec<u8>) -> Result<Vec<u8>, String> {
-    let size = tiny_skia::IntSize::from_wh(w, h).ok_or("empty image")?;
-    tiny_skia::Pixmap::from_vec(rgba, size).ok_or("wrong size")?.encode_png().map_err(|e| e.to_string())
 }
