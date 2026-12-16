@@ -9,3 +9,5 @@ s004 = ファイルの座標を保持
 s005 = LandXML ファイルを選択
 s006 = ファイルに線形がありません
 s007 = {n} 線形、{m} m
+plugin-name = 線形
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

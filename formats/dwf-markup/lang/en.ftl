@@ -11,3 +11,5 @@ s006 = Markup DWF
 s007 = Save DWF markup
 s008 = The comments and clouds of the views, edited in the project, written back into a copy of the DWFx
 s009 = {n} markups saved
+plugin-name = DWF markup
+plugin-description = Import DWF markups: the comments and clouds drawn on an exported DWFx come back on their sheets and views.

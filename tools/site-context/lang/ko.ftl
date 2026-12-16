@@ -11,3 +11,5 @@ s006 = No network or no answer from OpenStreetMap
 s007 = OpenStreetMap has no buildings or roads within the radius
 s008 = {n} buildings, {m} roads added
 s009 = 위치…
+plugin-name = 대지 주변
+plugin-description = Surrounding context: buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors, ODbL).

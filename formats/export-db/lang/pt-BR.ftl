@@ -30,3 +30,5 @@ s025 = Unidades
 s026 = Vistas e folhas
 s027 = Visíveis na vista ativa
 s028 = {n} tabelas
+plugin-name = Exportar para banco de dados
+plugin-description = Exportar o modelo para um banco de dados SQLite.

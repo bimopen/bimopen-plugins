@@ -9,3 +9,5 @@ s004 = Keep the file's coordinates
 s005 = Choose a LandXML file
 s006 = The file has no alignments
 s007 = {n} alignments, {m} m
+plugin-name = Alignment
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

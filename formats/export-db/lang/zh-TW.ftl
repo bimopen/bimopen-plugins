@@ -30,3 +30,5 @@ s025 = 單位
 s026 = 視圖與圖紙
 s027 = 在作用中視圖中可見
 s028 = {n} 個表格
+plugin-name = 匯出至資料庫
+plugin-description = 將模型匯出至 SQLite 資料庫。

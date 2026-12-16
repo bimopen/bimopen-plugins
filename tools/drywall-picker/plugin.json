@@ -1,1 +1,9 @@
-{ "id": "drywall-picker", "version": "0.1.0", "api": "0.4", "world": "command", "name": "Drywall system picker", "license": "AGPL-3.0-or-later" }
+{
+ "id": "drywall-picker",
+ "version": "0.1.0",
+ "api": "0.4",
+ "world": "command",
+ "name": "Drywall system picker",
+ "license": "AGPL-3.0-or-later",
+ "description": "Choose a drywall system from the manufacturers' catalogues."
+}

@@ -9,3 +9,5 @@ s004 = Mantener las coordenadas del archivo
 s005 = Elige un archivo LandXML
 s006 = El archivo no tiene alineaciones
 s007 = {n} alineaciones, {m} m
+plugin-name = Eje
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

@@ -11,3 +11,5 @@ s006 = Kein Netz oder keine Antwort von OpenStreetMap
 s007 = OpenStreetMap hat im Radius keine Gebäude oder Straßen
 s008 = {n} Gebäude, {m} Straßen hinzugefügt
 s009 = Standort…
+plugin-name = Grundstücksumfeld
+plugin-description = Surrounding context: buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors, ODbL).

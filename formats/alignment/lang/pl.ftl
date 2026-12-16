@@ -9,3 +9,5 @@ s004 = Zachowaj współrzędne pliku
 s005 = Wybierz plik LandXML
 s006 = Plik nie ma osi
 s007 = {n} osi, {m} m
+plugin-name = Oś trasy
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

@@ -1,1 +1,10 @@
-{ "id": "alignment", "version": "0.1.0", "api": "0.4", "world": "command", "name": "Alignment", "description": { "en": "Alignments from civil design data (LandXML): their horizontal geometry as model lines.", "it": "Allineamenti da dati di progettazione civile (LandXML): la geometria orizzontale come linee di modello." }, "author": "Antonio Sanna", "license": "AGPL-3.0-or-later" }
+{
+ "id": "alignment",
+ "version": "0.1.0",
+ "api": "0.4",
+ "world": "command",
+ "name": "Alignment",
+ "description": "Alignments from civil design data (LandXML): their horizontal geometry as model lines.",
+ "author": "Antonio Sanna",
+ "license": "AGPL-3.0-or-later"
+}

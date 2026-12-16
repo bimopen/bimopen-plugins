@@ -3,3 +3,5 @@
 # gbxml-format plugin strings: `id = text`; ids from the English text.
 s000 = The energy model, or the rooms, as gbXML for energy analysis
 s001 = gbXML
+plugin-name = gbXML
+plugin-description = Energy model import and export in gbXML.

@@ -3,3 +3,5 @@
 # gbxml-format plugin strings: `id = text`; ids from the English text.
 s000 = نموذج الطاقة أو الغرف بصيغة gbXML لتحليل الطاقة
 s001 = gbXML
+plugin-name = gbXML
+plugin-description = استيراد نموذج الطاقة وتصديره بصيغة gbXML.

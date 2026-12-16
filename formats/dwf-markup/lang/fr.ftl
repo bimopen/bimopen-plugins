@@ -11,3 +11,5 @@ s006 = Annotations DWF
 s007 = Enregistrer les annotations DWF
 s008 = Les commentaires et nuages des vues, modifiés dans le projet, réécrits dans une copie du DWFx
 s009 = {n} annotations enregistrées
+plugin-name = Annotations DWF
+plugin-description = Import DWF markups: the comments and clouds drawn on an exported DWFx come back on their sheets and views.

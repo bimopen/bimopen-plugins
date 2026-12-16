@@ -1,1 +1,9 @@
-{ "id": "component-library", "version": "0.1.0", "api": "0.4", "world": "command", "name": "Component library", "license": "AGPL-3.0-or-later" }
+{
+ "id": "component-library",
+ "version": "0.1.0",
+ "api": "0.4",
+ "world": "command",
+ "name": "Component library",
+ "license": "AGPL-3.0-or-later",
+ "description": "Browse the component catalogue and load a type into the project."
+}

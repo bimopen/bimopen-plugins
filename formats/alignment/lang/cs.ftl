@@ -9,3 +9,5 @@ s004 = Zachovat souřadnice souboru
 s005 = Vyberte soubor LandXML
 s006 = Soubor nemá osy
 s007 = {n} os, {m} m
+plugin-name = Osa trasy
+plugin-description = Alignments from civil design data (LandXML): their horizontal geometry as model lines.

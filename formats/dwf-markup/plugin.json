@@ -1,1 +1,10 @@
-{ "id": "dwf-markup", "version": "0.1.0", "api": "0.4", "world": "command", "name": "DWF markup", "description": { "en": "Import DWF markups: the comments and clouds drawn on an exported DWFx come back on their sheets and views.", "it": "Importa markup DWF: commenti e nuvole disegnati su un DWFx esportato tornano sulle loro tavole e viste." }, "author": "Antonio Sanna", "license": "AGPL-3.0-or-later" }
+{
+ "id": "dwf-markup",
+ "version": "0.1.0",
+ "api": "0.4",
+ "world": "command",
+ "name": "DWF markup",
+ "description": "Import DWF markups: the comments and clouds drawn on an exported DWFx come back on their sheets and views.",
+ "author": "Antonio Sanna",
+ "license": "AGPL-3.0-or-later"
+}

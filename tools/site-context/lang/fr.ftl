@@ -11,3 +11,5 @@ s006 = Pas de réseau ou pas de réponse d’OpenStreetMap
 s007 = OpenStreetMap n’a ni bâtiments ni routes dans le rayon
 s008 = {n} bâtiments, {m} routes ajoutés
 s009 = Emplacement…
+plugin-name = Contexte du site
+plugin-description = Surrounding context: buildings and roads around the project from OpenStreetMap (© OpenStreetMap contributors, ODbL).

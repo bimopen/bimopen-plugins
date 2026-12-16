@@ -11,3 +11,5 @@ s006 = Markup DWF
 s007 = Salva markup DWF
 s008 = Commenti e nuvole delle viste, modificati nel progetto, riscritti in una copia del DWFx
 s009 = {n} markup salvati
+plugin-name = Revisioni DWF
+plugin-description = Importa markup DWF: commenti e nuvole disegnati su un DWFx esportato tornano sulle loro tavole e viste.
