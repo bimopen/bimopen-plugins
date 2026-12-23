@@ -1046,7 +1046,7 @@ fn leaf_colour(ip: V, ipb: V, lk: &Look, cc: V, h: f64) -> [f32; 3] {
     c.map(|v| v as f32)
 }
 
-/// A leaf card template (`dir`: rooted at its bottom edge), curled as the mockup's cardC/cardB;
+/// A leaf card template (`dir`: rooted at its bottom edge), curled (cardC/cardB);
 /// image coordinates of a quadrant image (v up).
 fn card_template(dir: bool) -> Mesh {
     let mut m = empty();
@@ -1133,7 +1133,7 @@ fn bark_mesh(b: &Built, idx: &[u32], y_off: f64) -> Mesh {
         let p = at(i);
         m.pos.extend(zup([p[0], p[1] + y_off, p[2]]));
         m.nrm.extend(zup(norm(nr[i])));
-        // (The bark's relief repeats 2 × 3 times a unit, as the mockup's.)
+        // (The bark's relief repeats 2 × 3 times a unit.)
         m.uv.extend([b.bark_uv[i * 2] as f32 * 2.0, b.bark_uv[i * 2 + 1] as f32 * 3.0]);
         m.sway.push((1.0 - ((b.bark_rad[i].max(rt) / rt).ln() / (rr / rt).ln())).clamp(0.0, 1.0) as f32);
     }
@@ -1141,7 +1141,7 @@ fn bark_mesh(b: &Built, idx: &[u32], y_off: f64) -> Mesh {
     m
 }
 
-/// The mockup's leaf-texture shape for a species leaf description.
+/// The leaf-texture shape for a species leaf description.
 pub fn js_shape(leaf: &str) -> &'static str {
     match leaf.split(' ').next().unwrap_or("") {
         "lobed" => "lobed", "cordate" => "heart", "palmate" => "palmate", "lanceolate" => "narrow", "fan" => "fan",
@@ -1168,7 +1168,7 @@ pub fn tree_meshes(s: &Species, lod: u8, seed: u32) -> (Mesh, [Mesh; 8]) {
 /// templates, [kind * 4 + quadrant]), flower cups and fruits (instances, rows z up + rgb).
 pub struct Parts { pub bark: Mesh, pub leaves: [Mesh; 8], pub flowers: [Mesh; 8], pub cups: Mesh, pub fruits: Mesh }
 
-/// The mockup's bark kind of a species.
+/// The bark kind of a species.
 pub fn bark_kind(s: &Species) -> &'static str {
     preset(s).bark
 }
@@ -1216,7 +1216,7 @@ fn plant_parts_with(s: &Species, d: f64, seed: u32, ss: &crate::season::SeasonSt
     }
     let y_off = -0.15;
     let (lk, fk, bloom) = apply_season_g(sp.id, &sp, ss, s.leaf_colour.as_deref().zip(s.leaf_colour_2.as_deref()));
-    // Twigs only at the finest level; the main branches otherwise (the mockup's far bark).
+    // Twigs only at the finest level; the main branches otherwise (far bark).
     let bark = bark_mesh(&o, if st.bark_full || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
     let mut leaves: [Mesh; 8] = std::array::from_fn(|_| empty());
     if st.im { leaf_instances(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off, &lk, o.h); }
@@ -1321,7 +1321,7 @@ fn lathe_y(pts: &[(f64, f64)], seg: usize, rot: f64, m: &mut Mesh) {
     }
 }
 
-/// The mockup's cup flower: four nested lathe shells.
+/// A cup flower: four nested lathe shells.
 fn cup_geo() -> Mesh {
     let mut m = empty();
     for r in 0..4 {
@@ -1333,7 +1333,7 @@ fn cup_geo() -> Mesh {
     m
 }
 
-/// The mockup's fruit: unit-diameter sphere shaped per species, blush as vertex colours.
+/// A fruit: unit-diameter sphere shaped per species, blush as vertex colours.
 fn fruit_geo(id: &str, shape: &str) -> Mesh {
     let blush: Option<V> = match id { "peach" => Some(v3(0.95, 0.32, 0.22)), "apricot" => Some(v3(1.0, 0.5, 0.3)), "apple" => Some(v3(0.75, 0.25, 0.2)), "pear" => Some(v3(1.0, 0.75, 0.5)), "plum" | "cherry" => Some(v3(1.0, 1.0, 1.0)), _ => None };
     let mut m = empty();
@@ -1393,7 +1393,7 @@ pub struct Look { pub leaf: f64, pub aut: f64, pub young: f64, pub g1: V, pub g2
 
 fn hexv(h: &str) -> V {
     let n = u32::from_str_radix(h.trim_start_matches('#'), 16).unwrap_or(0x56703a);
-    // Linear, as the mockup's colours (sRGB hex converted to linear).
+    // Linear colours (sRGB hex converted to linear).
     let lin = |b: u32| { let c = b as f64 / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) } };
     v3(lin((n >> 16) & 255), lin((n >> 8) & 255), lin(n & 255))
 }
@@ -1421,7 +1421,7 @@ fn warm_clamp(c: V) -> V { let h = to_hsl(c); if h[0] > 0.17 && h[0] < 0.97 { fr
 
 fn dry_look() -> Look { let (a, b) = (hexv("#6e5a38"), hexv("#8a7448")); Look { leaf: 1.0, aut: 0.0, young: 0.0, g1: a, g2: b, a: [a, b, [0.0; 3], [0.0; 3]] } }
 
-/// applySeason: leaf and flower looks of species (or hedge type) the species
+/// applySeason: leaf and flower looks of species (or hedge type) `id` on the season state, and bloom.
 pub fn apply_season(id: &str, sp: &Sp, ss: &crate::season::SeasonState) -> (Look, Look, bool) { apply_season_g(id, sp, ss, None) }
 
 /// applySeason with a type's own greens `g` (addType's g1, g2 over its species').
@@ -1702,11 +1702,11 @@ mod tests {
     }
 
     /// Every species, seeds 1 and 2: branch segments, branch length, cards, card sizes,
-    /// crown extents and height equal the mockup's own values (exported from its JavaScript).
+    /// crown extents and height equal the JavaScript generator's own values (species_metrics.txt).
     #[test]
-    fn mockup_metrics() {
+    fn species_metrics() {
         let mut n = 0;
-        for l in include_str!("mockup_metrics.txt").lines() {
+        for l in include_str!("species_metrics.txt").lines() {
             let f: Vec<&str> = l.split('|').collect();
             let m: Vec<String> = metrics(f[2], f[1].parse().unwrap()).split('|').map(String::from).collect();
             let ours: Vec<&str> = m.iter().map(|s| s.as_str()).collect();
@@ -1727,7 +1727,7 @@ mod tests {
         }
     }
 }
-/// Leaf greens g1, g2 (the mockup's species and hedge rows).
+/// Leaf greens g1, g2 (the species and hedge rows).
 pub const GREENS: &[(&str, &str, &str)] = &[
     ("oak", "#56653a", "#6b7546"),
     ("beech", "#56693a", "#6f7d44"),
@@ -1898,13 +1898,13 @@ mod port_metrics {
             println!("C|{}|{n}|{:.5}|{:.5}|{:.5}", s.name, c[0] / n1, c[1] / n1, c[2] / n1);
         }
     }
-    /// Every type's mean leaf colour (vLC) on 25 October at latitude 41.9 equals the mockup's
-    /// (mockup_colours.txt: id|name|cards|r|g|b, exported from its JavaScript).
+    /// Every type's mean leaf colour (vLC) on 25 October at latitude 41.9 equals the JavaScript
+    /// generator's (species_colours.txt: id|name|cards|r|g|b).
     #[test]
-    fn mockup_colours() {
+    fn species_colours() {
         let all = crate::season::species();
         let mut n = 0;
-        for l in include_str!("mockup_colours.txt").lines() {
+        for l in include_str!("species_colours.txt").lines() {
             let f: Vec<&str> = l.split('|').collect();
             let s = all.iter().find(|s| s.name == f[2]).expect(f[2]);
             let p = plant_parts(s, 0, 1, &crate::season::season_state(41.9, 298.0));

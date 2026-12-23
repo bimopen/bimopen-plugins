@@ -89,7 +89,7 @@ pub fn table_names(o: &Options) -> Vec<&'static str> {
     names().iter().filter(|(_, k)| k.is_empty() || o.has(k)).map(|(n, _)| *n).collect()
 }
 
-/// The manifest: the command on File ➤ Export with the window of the mockup.
+/// The manifest: the command on File ➤ Export with its export window.
 pub fn manifest() -> String {
     let b = |key: &str, label: &str, d: bool| json!({ "key": key, "label": label, "kind": "bool", "default": d });
     json!({

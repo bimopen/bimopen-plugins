@@ -126,7 +126,7 @@ mod tests {
         assert!(super::bom_lines(&host, "boards").to_string().contains("A1 · GKB 12.5"));
     }
     #[test]
-    fn check_lines_follow_the_mockup() {
+    fn check_lines_give_the_wall_checks() {
         let host = serde_json::json!({ "params": crate::system::systems()[1], "shape": { "l": 4.0, "h": 2.7, "doors": [{ "x": 1.8, "w": 0.9, "h": 2.1 }] } });
         let l = super::check_lines(&host, 4.2).to_string();
         assert!(l.contains("⚠ Height 4.2 m over the maximum 4.02 m") && l.contains("\"Every vertical joint is on a stud") && l.contains("EI 60"), "{l}");

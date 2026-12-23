@@ -147,7 +147,7 @@ pub fn wool_cells(spec: &DrywallSpec, w: &WallShape) -> Vec<Vec<[f64; 2]>> {
     out
 }
 
-/// The wool hatch of a cell: waves across it every 0.1 m (the mockup's `wool` pattern).
+/// The wool hatch of a cell: waves across it every 0.1 m (a `wool` pattern).
 fn wool_hatch(c: &[[f64; 2]]) -> Vec<Vec<[f64; 2]>> {
     let (x0, x1) = c.iter().fold((f64::MAX, f64::MIN), |m, q| (m.0.min(q[0]), m.1.max(q[0])));
     let (y0, y1) = c.iter().fold((f64::MAX, f64::MIN), |m, q| (m.0.min(q[1]), m.1.max(q[1])));

@@ -15,8 +15,7 @@ const M_LAT: f64 = 110_540.0;
 const M_LON: f64 = 111_320.0;
 
 /// The public Overpass servers, tried in turn.
-pub const SERVERS: [&str; 2] =
-    ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+pub const SERVERS: [&str; 2] = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 
 /// The Overpass query (URL-encoded) of buildings and roads within `radius` m of `(lat, lon)`.
 pub fn overpass_url(server: &str, lat: f64, lon: f64, radius: f64) -> String {

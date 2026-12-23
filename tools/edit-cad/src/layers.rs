@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The Layer and Properties palette of `Edit CAD` (the mockup's layerPanel, layerTable, lmgrWin
+//! The Layer and Properties palette of `Edit CAD` (the layer panel, the layer table, the layer manager window
 //! and objProps) and what its changes do to the drawing in the host's JSON form.
 
 use serde_json::{Value, json};
 
-/// Linetypes offered (the mockup's "Continuous, Dashed, Center").
+/// Linetypes offered: Continuous, Dashed, Center.
 pub const LINETYPES: &[&str] = &["Continuous", "DASHED", "CENTER"];
 /// Lineweights offered, hundredths of a mm (-3: default).
 pub const LINEWEIGHTS: &[i64] = &[-3, 13, 18, 25, 35, 50];
-/// The colour a new layer takes (the mockup's grey).
+/// The colour a new layer takes: grey.
 pub const NEW_COLOR: [u8; 3] = [0x9a, 0xa3, 0xaf];
 
 /// The palette's own state: the name filter, the manager's filter, the layers' «on» before Isolate.

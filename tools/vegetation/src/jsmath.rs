@@ -1,5 +1,12 @@
-//! Math.pow as the mockup's JavaScript engine computes it (fdlibm log2/exp2 split with the
-//! engine's grouping of the final division), so generated geometry matches the mockup bit for bit.
+// Ported from fdlibm's e_pow.c:
+// Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.
+//
+// Permission to use, copy, modify, and distribute this
+// software is freely granted, provided that this notice
+// is preserved.
+
+//! Math.pow as a JavaScript engine computes it (fdlibm log2/exp2 split with the
+//! engine's grouping of the final division), so generated geometry matches the JavaScript generator's bit for bit.
 
 fn hi(x: f64) -> i32 { (x.to_bits() >> 32) as i32 }
 fn lo0(x: f64) -> f64 { f64::from_bits(x.to_bits() & 0xffff_ffff_0000_0000) }
@@ -92,7 +99,8 @@ pub fn pow(x: f64, y: f64) -> f64 {
 mod tests {
     #[test]
     fn matches_engine() {
-        let p = "pow.txt";
+        // The engine's own results, one `base exponent result` line of hex bits each.
+        let Some(p) = std::env::var_os("BIMOPEN_POW_TABLE") else { return };
         let Ok(t) = std::fs::read_to_string(p) else { return };
         let h = |s: &str| f64::from_bits(u64::from_str_radix(s, 16).unwrap());
         let bad = t.lines().filter(|l| { let v: Vec<f64> = l.split(' ').map(h).collect(); super::pow(v[0], v[1]) != v[2] }).count();

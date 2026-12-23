@@ -60,14 +60,14 @@ impl Guest for Site {
             let month = manual_season(&inst).map_or(crate::season::month_north(ctx.month, ctx.latitude), |d| (d / 30.44).floor() as u8 + 1);
             let base = crate::lawn::lawn_colour(month);
             let base = (base.0 * tint.0, base.1 * tint.1, base.2 * tint.2);
-            // The ground under the blades: the mockup's lawn texture times the season's colour (linear).
-            // (×1.15 as the mockup's ground; ×1.78: its lawn rendered at 15/07 14:30, mean (121,154,88), over ours, (65,90,50).)
+            // The ground under the blades: the lawn texture times the season's colour (linear).
+            // (×1.15 for the ground; ×1.78: a lawn's reference mean colour at 15/07 14:30, (121,154,88), over ours, (65,90,50).)
             let gt = [base.0, base.1, base.2].map(|c| (c.powf(2.2) * 1.15 * 1.78).min(1.0));
             out.materials.push(Material { id: "lawn-ground".into(), base_color: (1.0, 1.0, 1.0, 1.0), texture: None, image: Some(Image { width: 512, height: 512, rgba: crate::leaftex::lawn_texture(gt), alpha_cutoff: 0.0 }), roughness: 0.95, sways: false, casts_shadow: true });
             relief(&mut out, "lawn-ground", "lawn", Some(2.5));
             out.meshes.push(mesh(format!("lawn#{}/{}/{:x}", data.len(), month, fnv(ty.as_bytes())), crate::lawn::surface(&poly), "lawn-ground"));
             for v in 0..4 { out.meshes.push(mesh(format!("turf{lod}/{v}"), crate::lawn::turf_mesh(lod, v + 1), "grass")); }
-            // The lawn's ground 15 mm over the terrain, as the mockup lifts it.
+            // The lawn's ground 15 mm over the terrain.
             let id = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, z + 0.015];
             out.instances.push(Instance { mesh: format!("lawn#{}/{}/{:x}", data.len(), month, fnv(ty.as_bytes())), transform: id.to_vec(), tint: (1.0, 1.0, 1.0) });
             // (As the reference's `hardD(p) > 0.02` and `paved(p)`: no grass on what covers the ground.)
@@ -807,9 +807,9 @@ fn normal_material(out: &mut Output, id: &str, rgba: Vec<u8>, width: u32, height
     out.materials.push(Material { id: format!("{id}@normal"), base_color: (strength, 0.0, 0.0, 1.0), texture: None, image: Some(Image { width, height, rgba, alpha_cutoff: 0.0 }), roughness: 1.0, sways: false, casts_shadow: false });
 }
 
-/// The bark material of a bark `kind`, with the mockup's procedural relief (strength 1.2).
+/// The bark material of a bark `kind`, with its procedural relief (strength 1.2).
 fn bark_material(out: &mut Output, kind: &str) {
-    // (The mockup's barkMat: its canvas as the image, a grey factor, roughness 0.95.)
+    // (The bark material: its canvas as the image, a grey factor, roughness 0.95.)
     let base_color = match kind { "green" => (0.604, 0.627, 0.502, 1.0), "white" => (0.85, 0.85, 0.83, 1.0), _ => (0.62, 0.6, 0.58, 1.0) };
     let image = Some(Image { width: 128, height: 256, rgba: crate::leaftex::bark_texture(kind), alpha_cutoff: 0.0 });
     out.materials.push(Material { id: "bark".into(), base_color, texture: None, image, roughness: 0.95, sways: false, casts_shadow: true });
@@ -941,7 +941,7 @@ fn points(data: &[u8]) -> Vec<Point2> {
         .filter_map(|p| Some(Point2 { x: p[0].as_f64()?, y: p[1].as_f64()? })).collect()
 }
 
-/// A leaf shape's card texture (512 texels, cut at alpha 0.5 as the mockup's alphaTest).
+/// A leaf shape's card texture (512 texels, cut at alpha 0.5 as an alpha test).
 fn leaf_image(shape: &str) -> Image {
     Image { width: 512, height: 512, rgba: crate::leaftex::leaf_texture(shape, 512), alpha_cutoff: 0.5 }
 }
@@ -970,7 +970,7 @@ fn leaf_materials(out: &mut Output, shape: &str) {
     }
 }
 
-/// Materials `leaf0@bounce`..`leaf3@bounce`: the mockup's bounced light `b` on the leaf cards
+/// Materials `leaf0@bounce`..`leaf3@bounce`: the bounced light `b` on the leaf cards
 /// (its three.js term, `b` × albedo, is π / 0.95 times its day sky's diffuse light from above).
 fn leaf_bounce(out: &mut Output, b: f32) {
     for q in 0..4usize {
@@ -996,7 +996,7 @@ export!(Site);
 #[cfg(test)]
 mod bounce_tests {
     #[test]
-    fn bounce_as_the_mockup() {
+    fn bounce_by_crown_shape() {
         let all = crate::season::species();
         let b = |n: &str| crate::season::bounce_of(all.iter().find(|s| s.name == n).unwrap());
         assert_eq!(b("Italian cypress"), 1.0);

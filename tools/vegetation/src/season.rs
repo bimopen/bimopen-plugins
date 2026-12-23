@@ -79,7 +79,7 @@ pub fn day_of_year(y: i32, m: u8, d: u8) -> f64 {
     (cum[(m.clamp(1, 12) - 1) as usize] + d as i32 + if leap && m > 2 { 1 } else { 0 }) as f64
 }
 
-/// The mockup's uBounce of a species: 1 for narrow crowns and columnar conifers, else 0.
+/// The bounce (uBounce) of a species: 1 for narrow crowns and columnar conifers, else 0.
 pub fn bounce_of(sp: &Species) -> f32 {
     if sp.habit == "narrow" || (sp.habit == "columnar" && sp.category == "conifer") { 1.0 } else { 0.0 }
 }

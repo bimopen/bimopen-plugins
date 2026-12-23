@@ -39,7 +39,7 @@ pub fn shape_of(v: &Value) -> geom::WallShape {
 pub fn fields(spec: &system::DrywallSpec, w: &geom::WallShape) -> Value {
     let q = bom::quantities(spec, w);
     let p = bom::perf(spec);
-    // Properties groups as the mockup's (JS renderSel): Identity, Frame, Quantities, Performance.
+    // Properties groups: Identity, Frame, Quantities, Performance.
     let row = |name: &str, unit: &str, value: Value| {
         let group = match name {
             "Drywall system" => "Identity",

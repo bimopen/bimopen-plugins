@@ -8,19 +8,19 @@ use std::f64::consts::TAU;
 /// Turf patches per square metre by LOD (0 = finest); each patch holds many blades.
 pub fn density(lod: u8) -> f64 { match lod { 0 => 16.0, 1 => 4.0, _ => 0.0 } }
 
-/// Blade grid spacing, blades per cell (template), base width and height factor by LOD (the mockup's near/mid bands).
+/// Blade grid spacing, blades per cell (template), base width and height factor by LOD (near and mid bands).
 fn band(lod: u8) -> (f64, u32, f64, f64, f64) { match lod { 0 => (0.05, 1, 0.009, 1.0, 150.0), _ => (0.15, 3, 0.022, 0.9, 120.0) } }
 
 fn fract(x: f64) -> f64 { x - x.floor() }
 fn smooth(e0: f64, e1: f64, x: f64) -> f64 { let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) }
-/// The mockup's `h21` hash.
+/// The `h21` hash.
 pub fn h21(x: f64, y: f64) -> f64 {
     let (mut a, mut b) = (fract(x * 123.34), fract(y * 456.21));
     let d = a * (a + 45.32) + b * (b + 45.32);
     a += d; b += d;
     fract(a * b)
 }
-/// The mockup's value noise `vn`.
+/// The value noise `vn`.
 pub fn vn(x: f64, y: f64) -> f64 {
     let (i, j) = (x.floor(), y.floor());
     let (f, g) = (fract(x), fract(y));
@@ -32,7 +32,7 @@ pub fn vn(x: f64, y: f64) -> f64 {
 /// Meadow-grass preset: height, density, variation, wide-blade mix, flowers, clover, worn.
 const MEADOW: (f64, f64, f64, f64, f64, f64, f64) = (0.16, 140.0, 0.5, 0.35, 0.004, 0.04, 0.05);
 
-/// A turf patch (side `1/sqrt(density)`): the mockup's blade template and per-blade hashes, baked.
+/// A turf patch (side `1/sqrt(density)`): the blade template and per-blade hashes, baked.
 pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
     let mut m = Mesh { pos: vec![], nrm: vec![], uv: vec![], sway: vec![], idx: vec![], col: vec![], inst: vec![] };
     let side = 1.0 / density(lod).max(1.0).sqrt();
@@ -70,7 +70,7 @@ pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
                 let mut k = (k0.0 / 0.97, k0.1 / 1.005, k0.2 / 0.88);
                 if is_w { k = (k.0 * 0.86, k.1 * 0.95, k.2 * 0.9); }
                 if is_c { k = (k.0 * 0.75, k.1 * 0.95, k.2 * 0.8); }
-                // The mockup's colours are linear (its C() decodes the hex): relative to the base's linear value.
+                // The colours are linear (C() decodes the hex): relative to the base's linear value.
                 let lin3 = |c: (f32, f32, f32)| (c.0.powf(2.2), c.1.powf(2.2), c.2.powf(2.2));
                 let rb = lin3(srgb(0x56703a));
                 let rel = |c: (f32, f32, f32)| (c.0 / rb.0, c.1 / rb.1, c.2 / rb.2);
@@ -106,7 +106,7 @@ pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
 fn srgb(c: u32) -> (f32, f32, f32) { (((c >> 16) & 255) as f32 / 255.0, ((c >> 8) & 255) as f32 / 255.0, (c & 255) as f32 / 255.0) }
 fn mixc(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> (f32, f32, f32) { let t = t.clamp(0.0, 1.0); (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t) }
 
-/// Lawn colour by northern month (the mockup's seasonState grass colour, mid-month day).
+/// Lawn colour by northern month (the season state's grass colour, mid-month day).
 pub fn lawn_colour(month: u8) -> (f32, f32, f32) {
     let d = (month.clamp(1, 12) as f32 - 1.0) * 30.42 + 15.0;
     let (summer, spring, autumn, winter) = (srgb(0x56703a), srgb(0x64803e), srgb(0x6e7240), srgb(0x76724e));

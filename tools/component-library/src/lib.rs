@@ -67,17 +67,15 @@ use serde_json::{Value, json};
 
 /// The catalogue's address.
 pub const CATALOG_URL: &str = "https://bimopen.it/";
-/// The local catalogue used while the online one is not published.
-pub const LOCAL_CATALOG: &str = "bimopen-component";
 
 /// Components loaded into the project in this session.
 pub static LOADED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 /// Folders added with "Add folder…".
 pub static FOLDERS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
-/// Where the catalogue is looked for, in order: `BIMOPEN_CATALOG`, the local folder, the site.
+/// Where the catalogue is looked for, in order: `BIMOPEN_CATALOG`, then the site.
 pub fn sources() -> Vec<String> {
-    std::env::var("BIMOPEN_CATALOG").into_iter().chain([LOCAL_CATALOG.to_owned(), CATALOG_URL.to_owned()]).collect()
+    std::env::var("BIMOPEN_CATALOG").into_iter().chain([CATALOG_URL.to_owned()]).collect()
 }
 
 /// `rel` under `base` (a folder or a URL).
@@ -173,10 +171,19 @@ fn parts(t: &Value) -> Vec<Part> {
         .collect()
 }
 
-/// The keywords of `id` in every language (the page's `KW`).
-fn keywords(id: &str) -> Vec<String> {
-    static KW: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| serde_json::from_str(include_str!("library_keywords.json")).unwrap_or_default());
-    KW[id].as_array().into_iter().flatten().filter_map(|w| w.as_str().map(str::to_owned)).collect()
+/// `s` in lower case with a space around each word.
+fn spaced(s: &str) -> String {
+    format!(" {} ", s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "))
+}
+
+/// The names in every language of what `c` is, found by its name or category in any of them.
+fn keywords(c: &Entry) -> Vec<&'static str> {
+    static WORDS: std::sync::LazyLock<Vec<Vec<String>>> = std::sync::LazyLock::new(|| {
+        let v: Value = serde_json::from_str(include_str!("library_keywords.json")).unwrap_or_default();
+        serde_json::from_value(v["words"].clone()).unwrap_or_default()
+    });
+    let name = spaced(&format!("{} {}", c.name, c.cat));
+    WORDS.iter().filter(|row| row.iter().any(|w| name.contains(&spaced(w)))).flatten().map(String::as_str).collect()
 }
 
 /// The component's file in UI language `lang` (the catalogue's default otherwise).
@@ -201,7 +208,7 @@ pub fn list<'a>(entries: &'a [Entry], a: &Value, h: &Host) -> (Vec<&'a Entry>, V
                 && (auth.is_empty() || c.author == auth)
                 && (q.is_empty() || {
                     let types: Vec<&str> = c.types.iter().map(|t| t.name.as_str()).collect();
-                    format!("{} {} {} {}", c.name, c.cat, types.join(" "), keywords(&c.id).join(" ") + " " + &c.keywords.join(" ")).to_lowercase().contains(&q)
+                    format!("{} {} {} {}", c.name, c.cat, types.join(" "), keywords(c).join(" ") + " " + &c.keywords.join(" ")).to_lowercase().contains(&q)
                 })
         })
         .collect();

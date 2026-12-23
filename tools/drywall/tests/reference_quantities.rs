@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The quantities equal the approved mockup's on its 4 × 2.70 wall with a 0.90 × 2.10 door
-//! (values from running the mockup's own functions).
+//! The quantities of a 4 × 2.70 wall with a 0.90 × 2.10 door equal the reference values
+//! (from running the JavaScript version of the same functions).
 
 use drywall::system::{FrameKind, systems};
 use drywall::bom::{perf, quantities};
@@ -70,7 +70,7 @@ fn host_drawing_has_a_box_per_stud_and_plan_symbols_at_the_cut() {
 }
 
 #[test]
-fn picker_filters_as_the_mockup_cards() {
+fn picker_filters_the_systems_by_performance_and_category() {
     use drywall::manifest::pick;
     use serde_json::json;
     assert_eq!(pick(&json!({})).len(), 11);
@@ -81,7 +81,7 @@ fn picker_filters_as_the_mockup_cards() {
 }
 
 #[test]
-fn section_band_edges_match_the_mockup_thickness() {
+fn section_band_edges_match_the_system_thickness() {
     let s = systems()[1].clone();
     let e = drywall::host::band_edges(&s);
     assert_eq!(e.len(), 6);

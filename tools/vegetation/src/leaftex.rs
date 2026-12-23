@@ -501,7 +501,7 @@ fn blur(src: &[[f32; 4]], n: usize, sigma: f32) -> Vec<[f32; 4]> {
     a
 }
 
-/// The texture of `shape` (the mockup's leaf shapes): `side` texels square, sRGB rgba,
+/// The texture of `shape` (the leaf shapes): `side` texels square, sRGB rgba,
 /// its 2 × 2 quadrants the four card variants, the first row the top.
 pub fn leaf_texture(shape: &str, side: u32) -> Vec<u8> {
     thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<(String, u32), Vec<u8>>> = Default::default(); }
@@ -526,7 +526,7 @@ fn leaf_canvas(shape: &str, side: u32) -> Canvas {
     cv
 }
 
-/// The mockup's `normalFrom`: a tangent-space normal map (rgba, +y up the image) of a canvas
+/// `normalFrom`: a tangent-space normal map (rgba, +y up the image) of a canvas
 /// read as heights (its red channel as an image stores it, 0 where transparent), wrapping at the
 /// edges, the slopes times `str`.
 fn normal_from(red: &[f32], w: usize, h: usize, str: f32) -> Vec<u8> {
@@ -570,7 +570,7 @@ fn leaf_normal_paint(shape: &str, side: u32, cut: Option<&[u8]>) -> Vec<u8> {
     normal_from(&red, cv.n, cv.n, 2.5)
 }
 
-/// The mockup's procedural bark of `kind` (`barkTextures`, 128 × 256): its normal map
+/// The procedural bark of `kind` (`barkTextures`, 128 × 256): its normal map
 /// (strength 3), rgba, the first row the top.
 pub fn bark_normal(kind: &str) -> Vec<u8> {
     thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<String, Vec<u8>>> = Default::default(); }
@@ -682,7 +682,7 @@ fn bark_normal_paint(kind: &str) -> Vec<u8> {
     out
 }
 
-/// The mockup's bark canvas of a bark `kind` (128 x 256 texels, opaque sRGB): the image its
+/// The bark canvas of a bark `kind` (128 x 256 texels, opaque sRGB): the image its
 /// relief is made from, as `barkTextures(kind).map`.
 pub fn bark_texture(kind: &str) -> Vec<u8> {
     let t = bark_both(kind);
@@ -718,7 +718,7 @@ fn paint(shape: &str, side: u32) -> Vec<u8> {
     out
 }
 
-/// The mockup's `groundTexture('lawn')`: 512 texels of short strokes on a grey green, times
+/// `groundTexture('lawn')`: 512 texels of short strokes on a grey green, times
 /// `tint` (linear), written as sRGB, opaque.
 pub fn lawn_texture(tint: [f32; 3]) -> Vec<u8> {
     let n = 512usize;
@@ -729,7 +729,7 @@ pub fn lawn_texture(tint: [f32; 3]) -> Vec<u8> {
         let (x, y, a) = (r.f() * n as f32, r.f() * n as f32, r.f() * PI);
         cv.line([x, y], [x + a.cos() * 5.0, y + a.sin() * 5.0], 1.0, rgba(v * 0.85, v, v * 0.7, 0.5));
     }
-    // The canvas read as linear (as the mockup's map) times the linear tint, written as sRGB.
+    // The canvas read as linear (as a colour map) times the linear tint, written as sRGB.
     let enc = |v: f32| (v.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
     cv.px.iter().flat_map(|p| [enc(p[0] * tint[0]), enc(p[1] * tint[1]), enc(p[2] * tint[2]), 255]).collect()
 }

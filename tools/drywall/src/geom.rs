@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The frame and the board pieces of a drywall wall in its own plane (x along the wall from its
-//! start, y up from its base, m), ported from the approved mockup: studs trimmed to the outline
+//! start, y up from its base, m): studs trimmed to the outline
 //! and split at holes and doors, a track on every non-vertical edge, board strips cut to the
 //! outline, guillotine packing into full boards.
 

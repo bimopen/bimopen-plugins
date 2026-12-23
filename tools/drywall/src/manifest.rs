@@ -67,7 +67,7 @@ pub fn thumb(code: &str) -> Value {
     json!((0..n).map(|i| json!({ "c": colour(i), "t": quad(e[i] * 4.0, e[i + 1] * 4.0, 0.6) })).collect::<Vec<_>>())
 }
 
-/// The systems the picker shows for its filters (the mockup's cards), with their performance.
+/// The systems the picker shows for its filters (as cards), with their performance.
 pub fn pick(args: &Value) -> Vec<(DrywallSpec, crate::bom::Perf)> {
     let cat = args["category"].as_str().unwrap_or("all");
     let n = |k: &str| args[k].as_f64().unwrap_or(0.0);

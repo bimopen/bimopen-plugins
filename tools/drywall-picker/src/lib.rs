@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The drywall system picker (command plugin): filters the catalogue by category, Rw, EI and
-//! height as the mockup's cards, and gives the selected walls the chosen system's type.
+//! height as cards, and gives the selected walls the chosen system's type.
 
 use serde_json::{Value, json};
 
