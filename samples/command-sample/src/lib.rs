@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev>
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 //! The smallest command plugin: `count` reads the project's elements, offers a text file with
 //! their number and queues an engine command; the host test runs it.
 

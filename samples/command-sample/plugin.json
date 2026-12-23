@@ -4,6 +4,6 @@
  "api": "0.4",
  "world": "command",
  "name": "Command sample",
- "license": "AGPL-3.0-or-later",
+ "license": "MIT",
  "description": "An example of a command plugin: counts the elements and opens a sample mode."
 }

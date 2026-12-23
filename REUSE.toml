@@ -26,3 +26,9 @@ path = ["tools/site-context/tests/osm-cagliari.json", "tools/site-context/tests/
 precedence = "override"
 SPDX-FileCopyrightText = "OpenStreetMap contributors (https://www.openstreetmap.org/copyright)"
 SPDX-License-Identifier = "ODbL-1.0"
+
+[[annotations]]
+path = ["samples/command-sample/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Antonio Sanna <atsanna@antoniosanna.dev>"
+SPDX-License-Identifier = "MIT"

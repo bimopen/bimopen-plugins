@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: 2026 Antonio Sanna <atsanna@antoniosanna.dev> -->
-<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # Command sample
 
@@ -147,4 +147,5 @@ The **Add-In Manager** says whether the plugin is loaded, and can disable or rem
 
 ## Licence
 
-AGPL-3.0-or-later.
+MIT, unlike the other plugins of BIMopen: copy it, change it and give your plugin the licence you
+want, closed source included. Keep the notice in [LICENSE](LICENSE) with what you copy.
