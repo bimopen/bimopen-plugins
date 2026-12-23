@@ -46,6 +46,21 @@ A plugin is a folder: a `plugin.json`, a WebAssembly component, its texts, icons
 BIMopen loads it when it starts, and its commands, elements and properties work beside the
 built-in ones. [`samples/command-sample`](samples/command-sample) is the smallest one to start from.
 
+## Your plugin, your licence
+
+**A plugin you write for BIMopen can have any licence you choose, closed source and commercial ones
+included.** You can sell it, and you do not have to publish its source code.
+
+BIMopen is under the AGPL, but a plugin does not fall under it only because it uses the plugin
+interface and runs in BIMopen. The interface is under the Apache License 2.0, and BIMopen's licence
+will carry this exception for plugins when its source code is released.
+
+The exception is for plugins only:
+
+- BIMopen itself, and any modified version of it, stay under the AGPL.
+- The plugins in this repository are under the AGPL too. A plugin that copies or changes their code
+  follows their licence.
+
 ## Status
 
 These are the sources of the plugins under development for the next version of BIMopen. The contract
@@ -56,6 +71,6 @@ Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-[AGPL-3.0-or-later](LICENSE). Textures and map data keep the licences of their sources: see
+The plugins in this repository are under [AGPL-3.0-or-later](LICENSE). Textures and map data keep the licences of their sources: see
 [`tools/vegetation/assets/ATTRIBUTION.md`](tools/vegetation/assets/ATTRIBUTION.md) and
 [`tools/site-context/tests/ATTRIBUTION.md`](tools/site-context/tests/ATTRIBUTION.md).

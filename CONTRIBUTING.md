@@ -7,6 +7,8 @@ origin is clean.
 
 - **Licence.** Code is the contributor's own work, or comes from software under an open-source
   licence compatible with this repository's (AGPL-3.0-or-later), with its notices kept.
+  A plugin of yours under another licence, closed source included, is welcome in BIMopen: keep it
+  in a repository of your own.
 - **Origin of format knowledge.** What a plugin knows about a file format comes from published
   specifications, open standards, or a documented clean-room process: the people who study a
   format and the people who write the code are kept apart, and only a written description passes
