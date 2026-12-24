@@ -109,8 +109,8 @@ cargo build --release --target wasm32-wasip2
 ```
 
 `Cargo.toml` asks for a `cdylib` and depends only on `wit-bindgen`. The interface it is
-built for is [`plugin.wit`](../../crates/plugin/api/wit/plugin.wit). Then make the plugin's folder. Rust
-writes the file with an underscore, so rename it:
+built for is [`plugin.wit`](../../crates/plugin/api/wit/plugin.wit). Then make the plugin's folder.
+Rust writes the file with an underscore, so rename it:
 
 ```sh
 mkdir -p out/command-sample

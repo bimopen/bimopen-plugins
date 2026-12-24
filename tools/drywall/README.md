@@ -7,6 +7,8 @@ Drywall partitions, counter-walls, linings and shaft walls as ordinary wall type
 out the frame, boards, insulation and consumables of each wall, draws them, and offers the
 quantities as schedule fields.
 
+![A drywall partition with its frame and insulation, one board left on](docs/drywall.webp)
+
 ## What it does
 
 - Adds 11 wall types to a new project, in the **Drywall** family. They are drawn with the Wall tool,
@@ -104,7 +106,7 @@ layers: change them in its structure, on either side of the core.
 The tests in `tests/` compare the quantities of a 4 × 2.70 m wall with a door against known values;
 others are in `src/tools.rs`. `package.sh <output folder>` builds the plugin's folder, with one
 WebAssembly file for the walls and one for the commands. The build reads the plugin interface,
-`plugin.wit`, from BIMopen's source tree.
+[`plugin.wit`](../../crates/plugin/api/wit/plugin.wit).
 
 ## Licence
 

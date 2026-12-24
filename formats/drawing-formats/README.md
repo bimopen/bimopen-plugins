@@ -5,6 +5,8 @@
 Turns plans, sections, sheets and schedules into files for other people: CAD drawings, PDF, web pages, images and
 tables.
 
+![A floor plan exported as an image](docs/plan.webp)
+
 ## What it does
 
 | Format | Extensions | What goes in |

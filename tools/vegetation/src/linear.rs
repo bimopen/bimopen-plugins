@@ -161,7 +161,7 @@ fn seg_hit(p: (f64, f64), q: (f64, f64), a: (f64, f64), b: (f64, f64)) -> Option
     if den.abs() < 1e-12 { return None }
     let t = ((a.0 - p.0) * (b.1 - a.1) - (a.1 - p.1) * (b.0 - a.0)) / den;
     let u = ((a.0 - p.0) * (q.1 - p.1) - (a.1 - p.1) * (q.0 - p.0)) / den;
-    (t > 1e-6 && t < 1.0 - 1e-6 && u > 1e-6 && u < 1.0 - 1e-6).then(|| (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t))
+    (t > 1e-6 && t < 1.0 - 1e-6 && u > 1e-6 && u < 1.0 - 1e-6).then_some((p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t))
 }
 
 /// The intervals of length where a side band on `side` (+1/-1) stays, `gap` cut each side of every junction.
@@ -188,14 +188,13 @@ pub fn corner(c: (f64, f64), u: (f64, f64), v: (f64, f64), r: f64) -> Vec<(f64, 
 /// `line` cut where it first enters one of `regions` (an access road ends at the parking boundary).
 pub fn clip_at(line: &[(f64, f64)], regions: &[Vec<(f64, f64)>]) -> Vec<(f64, f64)> {
     let mut out = vec![];
-    for i in 0..line.len() {
-        if regions.iter().any(|r| crate::lawn::inside(line[i], r)) {
-            if let Some(&p) = out.last() {
-                if let Some(x) = regions.iter().filter_map(|r| first_hit(p, line[i], r)).min_by(|a, b| d2(p, *a).total_cmp(&d2(p, *b))) { out.push(x); }
-            }
+    for &q in line {
+        if regions.iter().any(|r| crate::lawn::inside(q, r)) {
+            if let Some(&p) = out.last()
+                && let Some(x) = regions.iter().filter_map(|r| first_hit(p, q, r)).min_by(|a, b| d2(p, *a).total_cmp(&d2(p, *b))) { out.push(x); }
             return out;
         }
-        out.push(line[i]);
+        out.push(q);
     }
     out
 }
@@ -359,7 +358,7 @@ mod tests {
 /// The sides (+1 left, -1 right) a lamp or tree stands on, by its `arrangement` and its count `k` along the road.
 pub fn sides(arrangement: &str, k: usize) -> &'static [f64] {
     match arrangement {
-        "Alternating" => if k % 2 == 0 { &[1.0] } else { &[-1.0] },
+        "Alternating" => if k.is_multiple_of(2) { &[1.0] } else { &[-1.0] },
         "Left only" => &[1.0],
         "Right only" => &[-1.0],
         _ => &[-1.0, 1.0],

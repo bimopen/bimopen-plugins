@@ -179,10 +179,15 @@ pub fn shown_boards(spec: &DrywallSpec, w: &WallShape, show: &str) -> (String, V
     on.get(i).map_or((String::new(), Vec::new()), |l| (l.board.clone(), geom::boards(spec, l, i, w)))
 }
 
+/// A drawn line: its points, whether it is closed, and its fill colour.
+pub type Fill2 = (Vec<[f64; 2]>, bool, Option<(f32, f32, f32)>);
+/// A section line in 3D: points, closed, fill colour and line weight.
+pub type Fill3 = (Vec<[f64; 3]>, bool, Option<(f32, f32, f32)>, u8);
+
 /// The elevation (wall plane, along and up, JS `renderElev`): studs and tracks; at fine the wool
 /// hatch in the cells, or with a board layout chosen that layer's pieces filled with its colour.
-pub fn elevation_lines(spec: &DrywallSpec, w: &WallShape, fine: bool) -> Vec<(Vec<[f64; 2]>, bool, Option<(f32, f32, f32)>)> {
-    let mut out: Vec<(Vec<[f64; 2]>, bool, Option<(f32, f32, f32)>)> = Vec::new();
+pub fn elevation_lines(spec: &DrywallSpec, w: &WallShape, fine: bool) -> Vec<Fill2> {
+    let mut out: Vec<Fill2> = Vec::new();
     if fine && !spec.show.is_empty() {
         let (board, pcs) = shown_boards(spec, w, &spec.show);
         for p in pcs {
@@ -293,7 +298,7 @@ pub fn board_labels(spec: &DrywallSpec, w: &WallShape) -> Vec<([f64; 2], String)
 
 /// The plan cut's layers at fine (JS `renderPlan`): each board layer filled with its colour and the
 /// cavity's wool as a wave, on the wall's runs at the cut height (doors cut them).
-pub fn plan_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame) -> Vec<(Vec<[f64; 2]>, bool, Option<(f32, f32, f32)>)> {
+pub fn plan_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame) -> Vec<Fill2> {
     let e = band_edges(spec);
     let a: Vec<_> = spec.layers.iter().filter(|l| l.side == Side::A).rev().collect();
     let b: Vec<_> = spec.layers.iter().filter(|l| l.side == Side::B).collect();
@@ -329,7 +334,7 @@ pub fn plan_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame) -> Vec<(Vec<[f64
 
 /// The section's bands (JS `renderSec`): boards filled with their colour, the cavity's wool as a hatch,
 /// at fine the U tracks top and bottom and the seal tape under the wall; drawn across the wall at mid length.
-pub fn section_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame, fine: bool) -> Vec<(Vec<[f64; 3]>, bool, Option<(f32, f32, f32)>, u8)> {
+pub fn section_fills(spec: &DrywallSpec, w: &WallShape, f: &Frame, fine: bool) -> Vec<Fill3> {
     let top = w.outer_pts().iter().map(|q| q[1]).fold(0.0, f64::max);
     let x = w.l / 2.0;
     let p = |y: f64, z: f64| {

@@ -105,7 +105,7 @@ grass pavers and decking.
 | `assets/`, `thumbs/`, `icons/`, `lang/` | textures, plant pictures, icons, name and description in 15 languages |
 
 The tests are at the end of the source files. `package.sh <output folder>` builds the plugin's
-folder. The build reads the plugin interface, `plugin.wit`, from BIMopen's source tree.
+folder. The build reads the plugin interface, [`plugin.wit`](../../crates/plugin/api/wit/plugin.wit).
 
 ## Licence
 

@@ -109,7 +109,7 @@ pub fn parts(s: &Spec) -> Vec<Part> {
         }
     } else {
         // The junction's square of carriageway where the arms meet.
-        let w = s.arms.iter().map(|a| half(a)).fold(d.lane, f64::max);
+        let w = s.arms.iter().map(&half).fold(d.lane, f64::max);
         out.push(Part { poly: vec![(c.0 - w, c.1 - w), (c.0 + w, c.1 - w), (c.0 + w, c.1 + w), (c.0 - w, c.1 + w)], h: 0.02, mat: "asphalt" });
         for a in &s.arms {
             let dir = (a.dx, a.dy);
@@ -146,7 +146,7 @@ pub fn parts(s: &Spec) -> Vec<Part> {
     }
     // Pedestrian crossings: stripes 0.5 m wide every metre across each arm, set back.
     if s.crossings {
-        let r0 = if s.roundabout { d.diameter / 2.0 + d.setback } else { s.arms.iter().map(|a| half(a)).fold(d.lane, f64::max) + d.setback };
+        let r0 = if s.roundabout { d.diameter / 2.0 + d.setback } else { s.arms.iter().map(&half).fold(d.lane, f64::max) + d.setback };
         for a in &s.arms {
             let dir = (a.dx, a.dy);
             let hw = half(a) + if s.exit_entry && a.major { d.special } else { 0.0 };

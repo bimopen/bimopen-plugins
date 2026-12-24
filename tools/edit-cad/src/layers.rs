@@ -88,7 +88,7 @@ pub fn layer_view(d: &Value, ui: &Ui) -> Value {
             { "key": "current", "label": "Current layer", "kind": "choice", "value": cur, "choices": thawed },
             { "key": "filter", "label": "Filter", "kind": "text", "value": ui.filter },
             { "key": "show", "label": "Show", "kind": "choice", "value": if ui.show.is_empty() { "All" } else { ui.show.as_str() },
-              "choices": [format!("All"), format!("Used"), format!("Empty")] }
+              "choices": ["All".to_string(), "Used".to_string(), "Empty".to_string()] }
         ],
         "columns": [
             col("cur", "St.", "Status (current)", "current"), col("name", "Name", "Name", "edit"), col("on", "On", "On / off", "toggle"),

@@ -491,7 +491,7 @@ fn linear_regen(kind: &str, ty: &str, data: &[u8], pts: &[Point2], lod: u8, ss: 
             // "Evergreen": the summer foliage the whole year.
             let summer = crate::season::season_state(45.0, 200.0);
             let look_ss = if tyv["evergreen"].as_bool().unwrap_or(false) { &summer } else { ss };
-            crate::tree::leaf_instances(&mut leaves, &inst, 1.0, 1.0, cc, 0.0, &crate::tree::hedge_look(id, &t, look_ss), t.h);
+            crate::tree::leaf_instances(&mut leaves, &inst, (1.0, 1.0), cc, 0.0, &crate::tree::hedge_look(id, &t, look_ss), t.h);
             // Leaf colours 1 / 2 on alternate cards; flowers in their months and fruit in autumn as tinted sprigs.
             let r = |k: &str, d: &str| { let (a, b) = (hex(tyv[k].as_str().unwrap_or(d)), hex(d)); [a.0 / b.0, a.1 / b.1, a.2 / b.2] };
             let g = [r("leaf_colour", "#56703a"), r("leaf_colour_2", "#6b7546")];

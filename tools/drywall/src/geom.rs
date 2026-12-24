@@ -201,7 +201,7 @@ pub fn v_int(x: f64, polys: &[Vec<P>]) -> Vec<(f64, f64)> {
         }
     }
     ys.sort_by(f64::total_cmp);
-    ys.chunks_exact(2).filter(|c| c[1] - c[0] > 0.02).map(|c| (c[0], c[1])).collect()
+    ys.as_chunks::<2>().0.iter().filter(|c| c[1] - c[0] > 0.02).map(|c| (c[0], c[1])).collect()
 }
 
 fn pattern_start(spec: &DrywallSpec, l: f64) -> f64 {

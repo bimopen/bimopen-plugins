@@ -287,7 +287,9 @@ fn leaf_path(p: &mut Path, shape: &str, l: f32) {
 }
 
 /// One leaf at (x, y), turned by `ang`, with its gradient, midrib and side veins.
-fn draw_leaf(cv: &mut Canvas, r: &mut Rng, base: Tf, x: f32, y: f32, ang: f32, l: f32, sh: &str, k: f32) {
+/// `at` is the leaf's x, y and angle.
+fn draw_leaf(cv: &mut Canvas, r: &mut Rng, base: Tf, at: [f32; 3], l: f32, sh: &str, k: f32) {
+    let [x, y, ang] = at;
     let tf = base.tr(x, y).rot(ang);
     let mut p = Path::new(tf);
     leaf_path(&mut p, sh, l);
@@ -306,7 +308,7 @@ fn draw_leaf(cv: &mut Canvas, r: &mut Rng, base: Tf, x: f32, y: f32, ang: f32, l
 /// One quadrant (`s` texels) of the texture of `shape`, at `base`.
 fn quadrant(cv: &mut Canvas, shape: &str, q: u32, base: Tf, s: f32) {
     let k = s / 256.0;
-    let mut r = Rng((shape.len() as u32 * 97 + 3 + q * 131) as u32);
+    let mut r = Rng(shape.len() as u32 * 97 + 3 + q * 131);
     let at = |x: f32, y: f32| base.ap([x, y]);
     let single = ["frond", "fan", "broad", "blade", "thick", "plume", "petal", "leaflet"].contains(&shape);
     if shape == "leaflet" {
@@ -340,7 +342,7 @@ fn quadrant(cv: &mut Canvas, shape: &str, q: u32, base: Tf, s: f32) {
             let side = if j % 2 == 1 { 1.0 } else { -1.0 };
             let ang = dir + PI / 2.0 + side * (0.55 + r.f() * 0.45);
             let l = s * (0.15 + r.f() * 0.06) * (1.0 - u * 0.25) * mul;
-            draw_leaf(cv, &mut r, base, pa[0], pa[1], ang, l, shape, k);
+            draw_leaf(cv, &mut r, base, [pa[0], pa[1], ang], l, shape, k);
         }
         return;
     }
@@ -565,7 +567,7 @@ fn leaf_normal_paint(shape: &str, side: u32, cut: Option<&[u8]>) -> Vec<u8> {
     let cv = leaf_canvas(shape, side);
     let mut red = red_of(&cv.px);
     if let Some(c) = cut {
-        red.iter_mut().zip(c.chunks_exact(4)).filter(|(_, p)| p[3] == 0).for_each(|(r, _)| *r = 0.0);
+        red.iter_mut().zip(c.as_chunks::<4>().0).filter(|(_, p)| p[3] == 0).for_each(|(r, _)| *r = 0.0);
     }
     normal_from(&red, cv.n, cv.n, 2.5)
 }
@@ -758,7 +760,7 @@ pub fn pave_height(kind: &str) -> Vec<u8> {
         // Chips: rotated 5-10 x 1.5-3 px bars.
         for _ in 0..1400 {
             let v = 0.45 + r.f() * 0.55;
-            let (cx, cy, a) = (r.f() * S as f32, r.f() * S as f32, r.f() * 3.14);
+            let (cx, cy, a) = (r.f() * S as f32, r.f() * S as f32, r.f() * (314.0 / 100.0));
             let (w, h) = (5.0 + r.f() * 5.0, 1.5 + r.f() * 1.5);
             let c = [(96.0 * v) as u8, (66.0 * v) as u8, (42.0 * v) as u8];
             let (ca, sa) = (a.cos(), a.sin());

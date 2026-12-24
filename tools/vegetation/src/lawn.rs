@@ -54,7 +54,7 @@ pub fn turf_mesh(lod: u8, seed: u32) -> Mesh {
             let worn = smooth(worn0, worn0 - 0.12, vn(q.0 * 0.16 + sd * 3.0, q.1 * 0.16 + sd * 3.0) + 0.25 * vn(q.0 * 0.9, q.1 * 0.9));
             let (is_f, is_w) = (h6 < flow, h7 < mix);
             let is_c = !is_f && h6 < flow + clover;
-            if !(h3 < ud * (0.55 + 0.7 * clump) * (1.0 - 0.7 * worn)) { continue; }
+            if h3.partial_cmp(&(ud * (0.55 + 0.7 * clump) * (1.0 - 0.7 * worn))) != Some(std::cmp::Ordering::Less) { continue; }
             let mut bh = uh * (0.45 + 1.1 * clump) * (1.0 + (h1 - 0.5) * 2.0 * var);
             if is_c { bh *= 0.45; }
             if is_f { bh *= 1.25; }

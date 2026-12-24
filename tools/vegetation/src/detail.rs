@@ -157,6 +157,6 @@ mod tests {
     #[test]
     fn roughness_never_glossy() {
         let r = roughness(&height("fruit"));
-        assert!(r.chunks_exact(4).all(|p| p[1] >= 216));
+        assert!(r.as_chunks::<4>().0.iter().all(|p| p[1] >= 216));
     }
 }

@@ -7,6 +7,8 @@ Edit an imported or linked DWG or DXF without leaving the project. The drawing o
 environment with a dark background, a layer table and short typed commands; the model stays grey
 underneath. A linked file is saved back, with a copy of the old one.
 
+![A DXF drawing open in the editing environment](docs/drawing.webp)
+
 ## What it does
 
 | Tab | Commands |
@@ -103,7 +105,7 @@ follow the layer. With nothing selected it shows the drawing's units and counts.
 
 The drawing tools are the program's own; the plugin arranges them for CAD work.
 `package.sh <output folder>` builds the plugin's folder. The build reads the plugin interface,
-`plugin.wit`, from BIMopen's source tree.
+[`plugin.wit`](../../crates/plugin/api/wit/plugin.wit).
 
 ## Licence
 

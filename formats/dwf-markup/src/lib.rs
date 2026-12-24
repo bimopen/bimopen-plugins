@@ -64,7 +64,7 @@ pub fn commands(bytes: &[u8]) -> Result<Vec<(String, Value)>, String> {
             for p in tags(body, "Path") {
                 let Some(d) = attr(p, "Data") else { continue };
                 let n: Vec<f64> = d.split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-')).filter_map(|t| t.parse().ok()).collect();
-                let pts: Vec<[f64; 2]> = n.chunks_exact(2).map(|c| at(c[0], c[1])).collect();
+                let pts: Vec<[f64; 2]> = n.as_chunks::<2>().0.iter().map(|c| at(c[0], c[1])).collect();
                 if pts.len() < 2 {
                     continue;
                 }

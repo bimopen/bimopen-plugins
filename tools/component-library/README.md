@@ -79,7 +79,7 @@ For each component, `catalog.json` gives:
 
 The tests, in `src/lib.rs`, cover the search in several languages, the filters, the sorting, **My
 folders** and the overwrite question. `package.sh <output folder>` builds the plugin's folder. The
-build reads the plugin interface, `plugin.wit`, from BIMopen's source tree.
+build reads the plugin interface, [`plugin.wit`](../../crates/plugin/api/wit/plugin.wit).
 
 ## Licence
 

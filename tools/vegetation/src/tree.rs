@@ -135,7 +135,9 @@ impl Curve {
 }
 
 // Reference preset tables: id, en, cat, habit, h, r, leaf, ls0, leaflen (0 = none), flower, bark.
-pub const SP_ROWS: &[(&str, &str, &str, &str, f64, f64, &str, f64, f64, bool, &str)] = &[
+/// A preset species row.
+pub type SpRow = (&'static str, &'static str, &'static str, &'static str, f64, f64, &'static str, f64, f64, bool, &'static str);
+pub const SP_ROWS: &[SpRow] = &[
     ("oak", "English oak", "tree", "spreading", 16.0, 7.0, "lobed", 0.42, 0.1, false, "brown"),
     ("beech", "European beech", "tree", "round", 20.0, 7.0, "oval", 0.36, 0.08, false, "grey"),
     ("birch", "Silver birch", "tree", "weeping", 15.0, 3.6, "oval", 0.3, 0.05, false, "white"),
@@ -218,7 +220,9 @@ pub const SP_ROWS: &[(&str, &str, &str, &str, f64, f64, &str, f64, f64, bool, &s
     ("daylily", "Daylily", "flower", "clump", 0.8, 0.5, "blade", 1.0, 0.0, true, "green"),
 ];
 // id, h, w, top, look, leaf, dens, clipped, flower, fruit
-pub const HEDGE_ROWS: &[(&str, f64, f64, &str, &str, &str, f64, bool, bool, bool)] = &[
+/// A hedge type row: its id, then `HedgeType`'s fields in order.
+pub type HedgeRow = (&'static str, f64, f64, &'static str, &'static str, &'static str, f64, bool, bool, bool);
+pub const HEDGE_ROWS: &[HedgeRow] = &[
     ("h_laurel", 2.0, 0.9, "flat", "laurelhedge", "oval", 1.0, true, true, true),
     ("h_privet", 1.8, 0.7, "flat", "privet", "narrow", 1.0, true, true, true),
     ("h_box", 0.8, 0.5, "rounded", "boxhedge", "round", 1.0, true, false, false),
@@ -397,10 +401,14 @@ fn env_of(id: &str, habit: &str) -> &'static str {
 
 struct Node { p: V, par: i64, kids: Vec<usize>, r: f64 }
 
+/// The generator's full turn, 6.28 (not 2π), so angles match its output; 6.283 where it writes that.
+const TURN: f64 = 628.0 / 100.0;
+const TURN_FINE: f64 = 6283.0 / 1000.0;
+
 /// The plant generator: bark tubes and leaf list for one preset species and instance.
 pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
     let r = Rng::new((p.seed as f64 * 7919.0 + 1.0) as i64 as u32);
-    let ph = (p.seed % 97) as f64 / 97.0 * 6.28;
+    let ph = (p.seed % 97) as f64 / 97.0 * TURN;
     let mut g = G { pos: vec![], rad: vec![], uvs: vec![], idx: vec![], idx_m: vec![], leaves: vec![], flowers: vec![], cups: vec![], dry: vec![], crown: vec![], r, ph, h0: 0.0, ls: card_size(sp), sp };
     let h = p.height * (1.0 + (g.rf() - 0.5) * p.variation * 0.4);
     g.h0 = h;
@@ -451,7 +459,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         if let Some((ns, s1)) = scaf {
             let top = nodes.len() - 1;
             for k in 0..ns {
-                let t = k as f64 / ns as f64 * 6.283 + g.rf() * 0.8;
+                let t = k as f64 / ns as f64 * TURN_FINE + g.rf() * 0.8;
                 let mut d = norm(v3(t.cos() * s1, 1.0, t.sin() * s1));
                 let mut pi = top;
                 for _ in 0..4 { d[1] += 0.05; d = norm(d); let np = add(nodes[pi].p, mul(d, dd)); pi = push(&mut nodes, np, pi); }
@@ -544,7 +552,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
             for _ in 0..900 {
                 let y = h * (0.05 + 0.93 * crate::jsmath::pow(g.rf(), 0.85));
                 let prof = ((y / h * 1.2 + 0.08).min(1.0) * PI * 0.95).sin() * ra * if y / h < 0.15 { y / h / 0.15 } else { 1.0 };
-                let a = g.rf() * 6.28;
+                let a = g.rf() * TURN;
                 let rr = prof * g.rf().sqrt();
                 g.leaf(v3(a.cos() * rr, y, a.sin() * rr));
             }
@@ -591,7 +599,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
                 let hh = h * (0.45 + g.rf() * 0.2);
                 g.seg(o, add(o, v3(0.0, hh, 0.0)), 0.1, 0.07, 0.0);
                 for f in 0..6 {
-                    let a = f as f64 / 6.0 * 6.28 + g.rf();
+                    let a = f as f64 / 6.0 * TURN + g.rf();
                     let d = v3(a.cos() * 0.7, 0.6 + g.rf() * 0.3, a.sin() * 0.7);
                     let tw = g.rf() * 0.4;
                     g.card(add(o, v3(0.0, hh * 0.9, 0.0)), d, h * 0.5, 0.55, tw);
@@ -653,7 +661,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
                 }
                 if sp.habit == "fan" {
                     for _ in 0..30 {
-                        let a = g.rf() * 6.28;
+                        let a = g.rf() * TURN;
                         let y = -0.4 - g.rf() * 1.6;
                         g.card(add(q, v3(0.0, y, 0.0)), v3(a.cos() * 0.3, -1.0, a.sin() * 0.3), 1.3, 1.0, 0.0);
                     }
@@ -708,7 +716,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         let flw = sp.cat == "flower";
         let n = if sp.fl && flw { 22 } else { 40 };
         for _ in 0..n {
-            let a = g.rf() * 6.28;
+            let a = g.rf() * TURN;
             let tilt = 0.15 + g.rf() * 0.55;
             let d = v3(a.cos() * tilt, 1.0, a.sin() * tilt);
             let px = (g.rf() - 0.5) * ra * 0.3;
@@ -753,7 +761,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         }
     } else if sp.habit == "cane" {
         for _ in 0..9 {
-            let a0 = g.rf() * 6.28;
+            let a0 = g.rf() * TURN;
             let mut q = v3(a0.cos() * 0.08, 0.0, a0.sin() * 0.08);
             let mut d = norm(v3(a0.cos() * 0.25, 1.0, a0.sin() * 0.25));
             for _ in 0..6 {
@@ -775,7 +783,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
     } else {
         let stems = if sp.habit == "mound" { 9 } else { 6 };
         for k in 0..stems {
-            let t = k as f64 / stems as f64 * 6.28 + g.rf();
+            let t = k as f64 / stems as f64 * TURN + g.rf();
             g.branch_s(v3(0.0, 0.0, 0.0), norm(v3(t.cos() * 0.5, 1.0, t.sin() * 0.5)), h * 0.4, 0.025, 3);
         }
     }
@@ -826,7 +834,7 @@ pub fn generate_plant(sp: &Sp, p: &Plant) -> Gen {
         }
         let mut i = 0.0;
         while i < n * 0.25 {
-            let a = g.rf() * 6.28;
+            let a = g.rf() * TURN;
             let r = g.rf().sqrt() * ra * 0.9;
             let s = fr.2 * (0.85 + g.rf() * 0.3);
             fruits.push(FruitPt { p: v3(a.cos() * r, 0.15 + fr.2 * 0.45, a.sin() * r), s, v: g.rf(), ground: true });
@@ -1075,7 +1083,7 @@ fn card_template(dir: bool) -> Mesh {
 /// The leaf cards of `list` as instances of the card templates: `out[kind * 4 + quadrant]`
 /// (kind 1: rooted cards), each instance its map (rows, z up) and colour, as LEAF_BEGIN keeps,
 /// sizes and colours them.
-pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc: V, y_off: f64, lk: &Look, h: f64) {
+pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], (keep, sz): (f64, f64), cc: V, y_off: f64, lk: &Look, h: f64) {
     for l in list {
         let ip = v3(l.o[0], l.o[1] + y_off, l.o[2]);
         if h21(ip[0] * 13.1 + ip[1] * 3.7, ip[2] * 13.1 + ip[1] * 3.7) > lk.leaf || h21(ip[0] * 7.9 + ip[1] * 1.3, ip[2] * 7.9 + ip[1] * 1.3) > keep { continue; }
@@ -1100,12 +1108,12 @@ pub fn leaf_instances(out: &mut [Mesh; 8], list: &[Inst], keep: f64, sz: f64, cc
 pub fn baked(ls: &[Mesh; 8]) -> Mesh {
     let mut out = empty();
     for m in ls {
-        for r in m.inst.chunks_exact(15) {
+        for r in m.inst.as_chunks::<15>().0 {
             let base = out.sway.len() as u32;
-            for v in m.pos.chunks_exact(3) {
+            for v in m.pos.as_chunks::<3>().0 {
                 out.pos.extend((0..3).map(|k| r[k * 4] * v[0] + r[k * 4 + 1] * v[1] + r[k * 4 + 2] * v[2] + r[k * 4 + 3]));
             }
-            for n in m.nrm.chunks_exact(3) {
+            for n in m.nrm.as_chunks::<3>().0 {
                 out.nrm.extend((0..3).map(|k| r[k * 4] * n[0] + r[k * 4 + 1] * n[1] + r[k * 4 + 2] * n[2]));
             }
             out.uv.extend(&m.uv);
@@ -1129,10 +1137,10 @@ fn bark_mesh(b: &Built, idx: &[u32], y_off: f64) -> Mesh {
     let rt = b.bark_rad.iter().cloned().fold(f64::MAX, f64::min).max(1e-4);
     let rr = b.bark_rad.iter().cloned().fold(0.0, f64::max).max(rt * 1.01);
     let mut m = empty();
-    for i in 0..n {
+    for (i, &ni) in nr.iter().enumerate() {
         let p = at(i);
         m.pos.extend(zup([p[0], p[1] + y_off, p[2]]));
-        m.nrm.extend(zup(norm(nr[i])));
+        m.nrm.extend(zup(norm(ni)));
         // (The bark's relief repeats 2 × 3 times a unit.)
         m.uv.extend([b.bark_uv[i * 2] as f32 * 2.0, b.bark_uv[i * 2 + 1] as f32 * 3.0]);
         m.sway.push((1.0 - ((b.bark_rad[i].max(rt) / rt).ln() / (rr / rt).ln())).clamp(0.0, 1.0) as f32);
@@ -1183,7 +1191,8 @@ fn preset(s: &Species) -> Sp {
 
 /// build_plant once per preset and seed.
 fn built(sp: &Sp, seed: u32) -> std::rc::Rc<Built> {
-    thread_local! { static CACHE: std::cell::RefCell<std::collections::HashMap<(String, u64, u64, u32), std::rc::Rc<Built>>> = Default::default(); }
+    type Cache = std::collections::HashMap<(String, u64, u64, u32), std::rc::Rc<Built>>;
+    thread_local! { static CACHE: std::cell::RefCell<Cache> = Default::default(); }
     let key = (sp.id.to_string(), sp.h.to_bits(), sp.r.to_bits(), seed);
     if let Some(b) = CACHE.with(|c| c.borrow().get(&key).cloned()) { return b; }
     let b = std::rc::Rc::new(build_plant(sp, &Plant { height: sp.h, radius: sp.r, variation: 0.25, seed }));
@@ -1219,13 +1228,13 @@ fn plant_parts_with(s: &Species, d: f64, seed: u32, ss: &crate::season::SeasonSt
     // Twigs only at the finest level; the main branches otherwise (far bark).
     let bark = bark_mesh(&o, if st.bark_full || o.idx_m.is_empty() { &o.idx } else { &o.idx_m }, y_off);
     let mut leaves: [Mesh; 8] = std::array::from_fn(|_| empty());
-    if st.im { leaf_instances(&mut leaves, &o.im, st.keep, st.sz, o.cc, y_off, &lk, o.h); }
-    if st.clump { leaf_instances(&mut leaves, &o.clump, st.clump_keep, 1.0, o.cc, y_off, &lk, o.h); }
-    leaf_instances(&mut leaves, &o.dry, 1.0, 1.0, o.cc, y_off, &dry_look(), o.h);
+    if st.im { leaf_instances(&mut leaves, &o.im, (st.keep, st.sz), o.cc, y_off, &lk, o.h); }
+    if st.clump { leaf_instances(&mut leaves, &o.clump, (st.clump_keep, 1.0), o.cc, y_off, &lk, o.h); }
+    leaf_instances(&mut leaves, &o.dry, (1.0, 1.0), o.cc, y_off, &dry_look(), o.h);
     let mut flowers: [Mesh; 8] = std::array::from_fn(|_| empty());
     // flowers follow the leaves' keep, and vanish with the clumps
     let fkeep = if st.im { st.keep * (1.0 - sstep(35.0 - 2.5, 35.0 + 2.5, d)) } else { 0.0 };
-    if bloom { leaf_instances(&mut flowers, &o.fl, fkeep, st.sz, o.cc, y_off, &fk, o.h); }
+    if bloom { leaf_instances(&mut flowers, &o.fl, (fkeep, st.sz), o.cc, y_off, &fk, o.h); }
     let mut cups = empty();
     if bloom && !o.cups.is_empty() {
         let t = cup_geo();
@@ -1241,8 +1250,8 @@ fn plant_parts_with(s: &Species, d: f64, seed: u32, ss: &crate::season::SeasonSt
         }
     }
     let mut fruits = empty();
-    if let Some(fr) = fruit_of(sp.id) {
-        if let Some(stg) = fruit_stage(fr, (ss.d - 1.0) / 30.42 + 1.0) {
+    if let Some(fr) = fruit_of(sp.id)
+        && let Some(stg) = fruit_stage(fr, (ss.d - 1.0) / 30.42 + 1.0) {
             let t = fruit_geo(sp.id, fruit_shape(sp.id));
             (fruits.pos, fruits.nrm, fruits.uv, fruits.sway, fruits.idx, fruits.col) = (t.pos, t.nrm, t.uv, t.sway, t.idx, t.col);
             let (green, ripe) = (hexv(if fr.9.is_empty() { "#5f7a2e" } else { fr.9 }), hexv(fr.1));
@@ -1261,7 +1270,6 @@ fn plant_parts_with(s: &Species, d: f64, seed: u32, ss: &crate::season::SeasonSt
                 push_inst(&mut fruits, cols, v3(f.p[0], f.p[1] + y_off, f.p[2]), col);
             }
         }
-    }
     Parts { bark, leaves, flowers, cups, fruits }
 }
 
@@ -1458,7 +1466,9 @@ pub fn hedge_look(id: &str, t: &HedgeType, ss: &crate::season::SeasonState) -> L
 }
 
 /// Season data: id, g1, g2, a1, a2, evergreen, flower colour ("" none), bloom m1, m2.
-pub const SEASON_ROWS: &[(&str, &str, &str, &str, &str, bool, &str, u8, u8)] = &[
+/// A species' seasonal row.
+pub type SeasonRow = (&'static str, &'static str, &'static str, &'static str, &'static str, bool, &'static str, u8, u8);
+pub const SEASON_ROWS: &[SeasonRow] = &[
     ("oak", "#56653a", "#6b7546", "#8f7a3e", "#6e5530", false, "", 0, 0),
     ("beech", "#56693a", "#6f7d44", "#9a6e36", "#7a5230", false, "", 0, 0),
     ("birch", "#64773e", "#7b8a4a", "#b39a48", "#9a8040", false, "", 0, 0),
@@ -1561,7 +1571,7 @@ pub const SEASON_ROWS: &[(&str, &str, &str, &str, &str, bool, &str, u8, u8)] = &
     ("h_wild", "#56683a", "#6a7a42", "#b8742e", "#9a5a2a", false, "#f0ecdc", 4, 5),
 ];
 /// Fruit: id, ripe colour, diameter m, set, ripe, drop month, count, elongation, kept in winter, unripe colour ("" default).
-pub const FRUIT_ROWS: &[(&str, &str, f64, f64, f64, f64, f64, f64, bool, &str)] = &[
+pub const FRUIT_ROWS: &[FruitRow] = &[
     ("oak", "#7a6a3a", 0.025, 5.0, 9.0, 10.0, 200.0, 1.4, false, ""),
     ("beech", "#7a5a3a", 0.015, 5.0, 9.0, 10.0, 150.0, 1.0, false, ""),
     ("plane", "#6a5a3a", 0.03, 5.0, 10.0, 3.0, 80.0, 1.0, false, ""),
@@ -1859,7 +1869,7 @@ mod port_metrics {
         let eye = [0.0, -d, h * 0.5];
         let (mut on, mut drawn) = (0, 0);
         for m in &p.leaves {
-            for r in m.inst.chunks_exact(15) {
+            for r in m.inst.as_chunks::<15>().0 {
                 on += 1;
                 let (x, y, z) = (r[3] as f64, r[11] as f64, -(r[7] as f64));
                 let dd = ((x - eye[0]).powi(2) + (r[7] as f64 - eye[1]).powi(2) + (y - eye[2]).powi(2)).sqrt();
@@ -1869,8 +1879,8 @@ mod port_metrics {
                 if (rank as f64 + 0.5) / 1024.0 <= keep { drawn += 1; }
             }
         }
-        let z0 = p.bark.pos.chunks_exact(3).map(|v| v[2]).fold(f32::MAX, f32::min);
-        let ring: Vec<&[f32]> = p.bark.pos.chunks_exact(3).filter(|v| v[2] < z0 + 0.02).collect();
+        let z0 = p.bark.pos.as_chunks::<3>().0.iter().map(|v| v[2]).fold(f32::MAX, f32::min);
+        let ring: Vec<&[f32; 3]> = p.bark.pos.as_chunks::<3>().0.iter().filter(|v| v[2] < z0 + 0.02).collect();
         let n = ring.len() as f64;
         let (cx, cy) = (ring.iter().map(|v| v[0] as f64).sum::<f64>() / n, ring.iter().map(|v| v[1] as f64).sum::<f64>() / n);
         (on, drawn, ring.iter().map(|v| (v[0] as f64 - cx).hypot(v[1] as f64 - cy)).sum::<f64>() / n)
@@ -1893,7 +1903,7 @@ mod port_metrics {
             let doy = std::env::var("DOY").ok().and_then(|d| d.parse().ok()).unwrap_or(298.0);
             let p = plant_parts(&s, 0, 1, &crate::season::season_state(41.9, doy));
             let (mut c, mut n) = ([0.0f64; 3], 0usize);
-            for m in &p.leaves { for r in m.inst.chunks_exact(15) { for k in 0..3 { c[k] += r[12 + k] as f64; } n += 1; } }
+            for m in &p.leaves { for r in m.inst.as_chunks::<15>().0 { for k in 0..3 { c[k] += r[12 + k] as f64; } n += 1; } }
             let n1 = n.max(1) as f64;
             println!("C|{}|{n}|{:.5}|{:.5}|{:.5}", s.name, c[0] / n1, c[1] / n1, c[2] / n1);
         }
@@ -1909,7 +1919,7 @@ mod port_metrics {
             let s = all.iter().find(|s| s.name == f[2]).expect(f[2]);
             let p = plant_parts(s, 0, 1, &crate::season::season_state(41.9, 298.0));
             let (mut c, mut k) = ([0.0f64; 3], 0usize);
-            for m in &p.leaves { for r in m.inst.chunks_exact(15) { for j in 0..3 { c[j] += r[12 + j] as f64; } k += 1; } }
+            for m in &p.leaves { for r in m.inst.as_chunks::<15>().0 { for j in 0..3 { c[j] += r[12 + j] as f64; } k += 1; } }
             assert_eq!(k.to_string(), f[3], "{} cards", f[2]);
             for j in 0..3 { assert!((c[j] / k.max(1) as f64 - f[4 + j].parse::<f64>().unwrap()).abs() < 2e-4, "{} channel {j}", f[2]); }
             n += 1;

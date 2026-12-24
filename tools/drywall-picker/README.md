@@ -8,6 +8,8 @@ that qualify are shown as cards, and the chosen one becomes the type of the sele
 
 It works with the *Drywall* plugin, which holds the systems and draws the walls.
 
+![The drywall systems as cards](docs/systems.webp)
+
 ## What it does
 
 - Filters the systems by category, sound reduction, fire resistance and height.
@@ -51,7 +53,7 @@ does, the dialog says "No system with these filters."
 The systems, the cards, their pictures and the dialog come from the `drywall` crate, which this plugin
 uses as a library, so both show the same numbers. The test, in `src/lib.rs`, covers the choice with
 and without filters. `package.sh <output folder>` builds the plugin's folder. The build reads the
-plugin interface, `plugin.wit`, from BIMopen's source tree.
+plugin interface, [`plugin.wit`](../../crates/plugin/api/wit/plugin.wit).
 
 ## Licence
 

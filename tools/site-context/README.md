@@ -7,6 +7,10 @@ Brings the surroundings of the project into the model: the buildings and roads a
 read from OpenStreetMap. Useful for a first massing study, a shadow check or a site plan with its
 neighbours.
 
+![Buildings and roads around a project](docs/surroundings.webp)
+
+*Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.*
+
 ## What it does
 
 - Buildings become masses, as tall as OpenStreetMap says.
@@ -79,7 +83,7 @@ The request holds nothing else of the project. To send nothing, use a saved file
 
 The tests, in `src/lib.rs`, turn both answers into buildings and roads and check the attribution,
 the cut at the radius and the encoding of the query. `package.sh <output folder>` builds the
-plugin's folder. The build reads the plugin interface, `plugin.wit`, from BIMopen's source tree.
+plugin's folder. The build reads the plugin interface, [`plugin.wit`](../../crates/plugin/api/wit/plugin.wit).
 
 ## Licence
 
