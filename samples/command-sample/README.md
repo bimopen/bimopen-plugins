@@ -108,8 +108,8 @@ rustup target add wasm32-wasip2
 cargo build --release --target wasm32-wasip2
 ```
 
-`Cargo.toml` asks for a `cdylib` and depends only on `wit-bindgen`. The path to the interface points
-into BIMopen's source tree, so the sample builds from there. Then make the plugin's folder. Rust
+`Cargo.toml` asks for a `cdylib` and depends only on `wit-bindgen`. The interface it is
+built for is [`plugin.wit`](../../crates/plugin/api/wit/plugin.wit). Then make the plugin's folder. Rust
 writes the file with an underscore, so rename it:
 
 ```sh

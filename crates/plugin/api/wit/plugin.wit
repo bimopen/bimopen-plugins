@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: Apache-2.0
+package bimopen:plugin@0.1.0;
+
+interface types {
+  record point2 { x: f64, y: f64 }
+  record point3 { x: f64, y: f64, z: f64 }
+  enum view-kind { plan, elevation, section, three-d }
+  enum detail { coarse, medium, fine }
+  record mesh {
+    key: string,
+    positions: list<f32>,
+    normals: list<f32>,
+    uvs: list<f32>,
+    sway: list<f32>,
+    /// Per-vertex linear rgb (empty: none).
+    colors: list<f32>,
+    /// Instances of this mesh, 15 floats each: its map's rows (3 × 4) then an rgb that multiplies
+    /// the tint (empty: the mesh is drawn once).
+    instances: list<f32>,
+    indices: list<u32>,
+    material: string,
+  }
+  /// An sRGB rgba image, first row on top; texels with alpha below `alpha-cutoff` are cut (0: none).
+  record image { width: u32, height: u32, rgba: list<u8>, alpha-cutoff: f32 }
+  record material {
+    id: string,
+    base-color: tuple<f32, f32, f32, f32>,
+    texture: option<string>,
+    image: option<image>,
+    roughness: f32,
+    /// Sways in the wind (3D views).
+    sways: bool,
+    /// Casts sun shadows.
+    casts-shadow: bool,
+  }
+  record instance { mesh: string, transform: list<f32>, tint: tuple<f32, f32, f32> }
+  record output {
+    meshes: list<mesh>,
+    materials: list<material>,
+    instances: list<instance>,
+    outline: list<point2>,
+  }
+  record polyline { points: list<point2>, closed: bool, fill: option<tuple<f32, f32, f32>>, weight: u8 }
+  /// A text of a symbol: where it is centred, its height on paper (mm) and the text.
+  record label { at: point2, height: f64, text: string }
+  record polyline3 { points: list<point3>, closed: bool, fill: option<tuple<f32, f32, f32>>, weight: u8 }
+  record context { year: s32, month: u8, day: u8, latitude: f64, longitude: f64 }
+}
+
+interface host {
+  use types.{point2};
+  terrain-heights: func(points: list<point2>) -> list<option<f64>>;
+  /// Outlines of this plugin's elements of `kind` on the same level (an access road stops at a parking area).
+  regions: func(kind: string) -> list<list<point2>>;
+  asset: func(path: string) -> option<list<u8>>;
+  log: func(msg: string);
+}
+
+interface element {
+  use types.{context, output, polyline, polyline3, label, view-kind, detail, point2};
+  /// Manifest JSON: kinds, Type/Instance parameter schemas, commands, presets, lang.
+  manifest: func() -> string;
+  /// Element data from type params, instance params (JSON) and placement points.
+  create: func(kind: string, type-params: string, instance-params: string, points: list<point2>) -> list<u8>;
+  upgrade: func(kind: string, schema: u32, data: list<u8>) -> list<u8>;
+  regen: func(ctx: context, kind: string, type-params: string, data: list<u8>, lod: u8) -> output;
+  symbol: func(ctx: context, kind: string, type-params: string, data: list<u8>, view: view-kind, detail: detail) -> list<polyline>;
+  /// Fields of a host element of `category` whose type the plugin added (manifest `host_types`): JSON
+  /// `[{"name", "unit": "length|area|number|text", "value"}]` from its type params and its `shape` JSON.
+  host-fields: func(category: string, type-params: string, shape: string) -> string;
+  /// Lines in world coordinates (m), projected by the host into the view (sections cut across the element).
+  symbol3: func(ctx: context, kind: string, type-params: string, data: list<u8>, view: view-kind, detail: detail) -> list<polyline3>;
+  /// Texts of the symbol, in the same frame as `symbol`'s points (offcut numbers on a board layout).
+  labels: func(ctx: context, kind: string, type-params: string, data: list<u8>, view: view-kind, detail: detail) -> list<label>;
+}
+
+/// The ground other elements cover, for an element plugin's regeneration.
+interface ground {
+  use types.{point2, point3};
+  /// Outlines of what covers the ground on the regenerated element's level within the box
+  /// `lo`..`hi` (plan): floors, pads, and plugin elements whose kind is flagged
+  /// `covers_ground` (roads, paths), as their regenerated outlines.
+  covering-footprints: func(lo: point2, hi: point2) -> list<list<point2>>;
+  /// The boxes (lo, hi corners, level coordinates) of what other elements take up of the space
+  /// over the box `lo`..`hi` (plan): walls, floors, roofs, railings and every other part built.
+  obstacles: func(lo: point2, hi: point2) -> list<tuple<point3, point3>>;
+}
+
+world plugin {
+  import host;
+  import ground;
+  export element;
+}
+
+/// What a command plugin reads of the open project and asks of the host. Queries answer from the
+/// project as it is when the command runs; `run`, `save-file` and `write-file` are carried out by
+/// the host after the command returns, in order, as one step of undo.
+interface document {
+  /// JSON answer to `what` with JSON `args`: `info`, `units`, `levels`, `elements` (id, uid,
+  /// category, type, level, name), `params` {id}, `element` {id} (its data), `host_type` {id} (a plugin type: params, shape), `materials`, `views`,
+  /// `sheets`, `selection`, `view` (the active one), `location` (latitude, longitude), `files` (paths the project uses), `all_params`
+  /// {ids?} (id → its parameters), `bboxes` (id → min and max), `drawings` {sheet?|section?|level?|all?} (views drawn for print: name, scale, display list, each item's category, type, rgb, phase), `setting` {key} (a project setting), `parts` {view?} (a 3D view's element parts: id, category, material, color, tris as x,y,z × 3 each, metres), `preview` (a PNG of {3D}, hex), `tr` {text} (the text in the
+  /// interface's language, from the plugin's `lang/*.ftl`), `data` {what} (each kind's generic data), `model_project`, `model_elements`, `model_bodies` (the
+  /// model's generic data for a format), `today` (the date).
+  query: func(what: string, args: string) -> result<string, string>;
+  /// An engine command with JSON arguments, queued.
+  run: func(command: string, args: string);
+  /// A file offered to the user: the save dialog on the desktop, a download on the web.
+  save-file: func(suggested: string, bytes: list<u8>);
+  /// A file the project uses (path as the project stores it), read on the desktop.
+  read-file: func(path: string) -> result<list<u8>, string>;
+  /// A file the project uses, written (a `.bak` copy of the old one kept), queued.
+  write-file: func(path: string, bytes: list<u8>);
+  /// Bytes of a URL (http, https) or of a local file, read now (desktop).
+  fetch: func(url: string) -> result<list<u8>, string>;
+  /// A downloaded file kept in the host's download folder under `name`; its path.
+  keep-file: func(name: string, bytes: list<u8>) -> result<string, string>;
+  /// The paths of the files kept in the download folder.
+  kept-files: func() -> list<string>;
+}
+
+interface command {
+  /// Manifest JSON: `commands` [{id, label, tip, place: "export" | "ribbon:<tab>/<panel>" |
+  /// "context:<category>", command: an app command's ribbon id it opens, dialog: [{key, label, kind: bool|choice|text|number, choices, default}]}],
+  /// `mode` (panels and a palette while a command keeps a mode open), `lang`.
+  manifest: func() -> string;
+  /// Runs command `id` with the dialog's values (JSON); a message for the status line.
+  run: func(id: string, args: string) -> result<string, string>;
+  /// What the command would change with these values, said before it runs (a preview line);
+  /// asked with `{"choices": key}`, the JSON choices of a dialog field marked `choices_from`.
+  preview: func(id: string, args: string) -> string;
+}
+
+world command-plugin {
+  import host;
+  import document;
+  export command;
+}

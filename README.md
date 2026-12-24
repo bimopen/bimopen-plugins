@@ -47,6 +47,9 @@ BIMopen loads it when it starts, and its commands, elements and properties work 
 built-in ones. [`samples/command-sample`](samples/command-sample) is the smallest one to start from:
 it is under the MIT licence, so you can copy it into a plugin of any licence.
 
+What a plugin can ask the program, and what the program asks of it, is in one file:
+[`plugin.wit`](crates/plugin/api/wit/plugin.wit). It may still change until the next version is out.
+
 ## Your plugin, your licence
 
 **A plugin you write for BIMopen can have any licence you choose, closed source and commercial ones
@@ -64,11 +67,43 @@ The exception is for plugins only:
 
 ## Status
 
-These are the sources of the plugins under development for the next version of BIMopen. The contract
-they are built against is part of the program, so **they do not build on their own yet**: they
-will as soon as BIMopen's source code is out.
+These are the sources of the plugins under development for the next version of BIMopen.
+
+- **They build from this repository:** the sample and everything in `tools`, and `alignment`,
+  `dwf-markup` and `export-db` in `formats`.
+- **They need BIMopen's source code, which is not out yet:** `drawing-formats`, `gbxml-format`,
+  `ifc-format` and `mesh-formats`, with the libraries in `formats/lib`.
+
+To run them you need the next version of BIMopen.
 
 Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Libraries and code by others
+
+The plugins are our own code. They rely on these open-source libraries, which are downloaded when a
+plugin is built and are not copied here. Thanks to the people who write them.
+
+| Library | Used for | In | Licence |
+|---|---|---|---|
+| [acadrust](https://github.com/hakanaktt/acadrust) | DWG and DXF files, and the base of SAT | `drawing-formats`, `mesh-formats` | MPL-2.0 |
+| [truck](https://github.com/ricosjp/truck) | reading STEP solids | `mesh-formats` | Apache-2.0 |
+| [las](https://github.com/gadomski/las-rs) | LAS point clouds | `mesh-formats` | MIT |
+| [laz](https://github.com/tmontaigu/laz-rs) | LAZ compression | `mesh-formats` | Apache-2.0 |
+| [tiny-skia](https://github.com/RazrFalcon/tiny-skia) | drawing images | `drawing-formats` | BSD-3-Clause |
+| [roxmltree](https://github.com/RazrFalcon/roxmltree) | reading XML | `alignment`, `gbxml-format` | MIT or Apache-2.0 |
+| [zip](https://github.com/zip-rs/zip2) | ZIP packages | `dwf-markup` | MIT |
+| [miniz_oxide](https://github.com/Frommi/miniz_oxide) | compression | `mesh-formats` | MIT, Zlib or Apache-2.0 |
+| [base64](https://github.com/marshallpierce/rust-base64) | images inside web pages | `drawing-formats` | MIT or Apache-2.0 |
+| [hidapi](https://github.com/ruabmbua/hidapi-rs) | reading the 3D mouse | `spacemouse` | MIT |
+| [libm](https://github.com/rust-lang/compiler-builtins) | mathematical functions | `vegetation` | MIT |
+| [serde_json](https://github.com/serde-rs/json) | JSON | all the plugins | MIT or Apache-2.0 |
+| [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) | the plugin interface | all but `spacemouse` | Apache-2.0 or MIT |
+
+These bring smaller libraries with them, all under open-source licences: `cargo tree` lists them.
+
+One file here comes from code by others:
+[`tools/vegetation/src/jsmath.rs`](tools/vegetation/src/jsmath.rs) is ported from fdlibm, © 2004 Sun
+Microsystems, and keeps its notice.
 
 ## Licence
 

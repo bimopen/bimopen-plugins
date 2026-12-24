@@ -32,3 +32,9 @@ path = ["samples/command-sample/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Antonio Sanna <atsanna@antoniosanna.dev>"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["crates/plugin/api/wit/plugin.wit"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Antonio Sanna <atsanna@antoniosanna.dev>"
+SPDX-License-Identifier = "Apache-2.0"
